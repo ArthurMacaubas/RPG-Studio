@@ -160,6 +160,7 @@ export default function FileEditorPage() {
         </div>
       )}
 
+      <h1 className="visually-hidden">{file.name}</h1>
       <div className={styles.headerRow}>
         <div className={styles.titleRow}>
           <span className={styles.typeBadge}>

@@ -16,3 +16,6 @@
 .typeLabel { color: var(--color-text-faint); font-family: var(--font-mono); font-size: var(--font-size-caption); letter-spacing: .05em; text-transform: uppercase; }
 
 @media (max-width: 420px) { .card { min-height: 164px; padding: var(--space-3); } .topRow { grid-template-columns: 14px 30px 1fr; } .iconBadge { width: 30px; height: 30px; } .actions { position: absolute; top: 8px; right: 8px; } .name { padding-right: 4px; font-size: var(--font-size-body); } .footer { align-items: flex-start; flex-direction: column; } }
+
+.nameLink { color: inherit; text-decoration: none; }
+.nameLink:hover { text-decoration: underline; }

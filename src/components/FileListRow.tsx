@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { MoreHorizontal, Star } from 'lucide-react';
 import { FileTypeIcon } from './fileTypeIcon';
 import type { CampaignFile } from '@/types';
@@ -33,6 +34,7 @@ export function FileListRow({ file, selected, onOpen, onSelectToggle, onToggleFa
     >
       <input
         type="checkbox"
+        aria-label={`Selecionar ${file.name}`}
         className={styles.checkbox}
         checked={selected}
         onClick={(e) => e.stopPropagation()}
@@ -41,7 +43,7 @@ export function FileListRow({ file, selected, onOpen, onSelectToggle, onToggleFa
       <span className={styles.iconCell}>
         <FileTypeIcon type={file.type} size={15} />
       </span>
-      <span className={styles.name}>{file.name}</span>
+      <span className={styles.name}><Link className={styles.nameLink} href={`/campaigns/${file.campaignId}/arquivos/${file.id}` as never} draggable={false} onClick={(event) => event.stopPropagation()}>{file.name}</Link></span>
       <span className={styles.typeCell}>{FILE_TYPE_LABELS[file.type]}</span>
       <span className={styles.dateCell}>{formatDate(file.updatedAt)}</span>
       <button
@@ -50,7 +52,8 @@ export function FileListRow({ file, selected, onOpen, onSelectToggle, onToggleFa
           e.stopPropagation();
           onToggleFavorite();
         }}
-        aria-label="Favoritar"
+        aria-label={`${file.isFavorite ? 'Tirar dos favoritos' : 'Favoritar'}: ${file.name}`}
+            aria-pressed={file.isFavorite}
       >
         <Star size={13} fill={file.isFavorite ? 'currentColor' : 'none'} />
       </button>

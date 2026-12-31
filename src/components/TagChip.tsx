@@ -1,5 +1,6 @@
 'use client';
 
+import type { CSSProperties } from 'react';
 import { X } from 'lucide-react';
 import type { Tag } from '@/types';
 import styles from './TagChip.module.css';
@@ -12,7 +13,7 @@ export function TagChip({ tag, onRemove }: { tag: Tag; onRemove?: () => void }) 
   return (
     <span
       className={styles.chip}
-      style={{ background: withAlpha(tag.color, '22'), color: tag.color }}
+      style={{ background: withAlpha(tag.color, '22'), '--tag-color': tag.color } as CSSProperties}
     >
       <span className={styles.dot} style={{ background: tag.color }} />
       {tag.name}

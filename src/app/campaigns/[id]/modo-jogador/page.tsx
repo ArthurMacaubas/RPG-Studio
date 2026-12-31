@@ -123,9 +123,9 @@ export default function PlayerModePage({ params }: { params: { id: string } }) {
     }
   }
 
-  if (!config) return <main className={styles.loading}><Skeleton width="min(90vw, 900px)" height={42} radius="md" /><Skeleton width="min(90vw, 900px)" height={170} radius="lg" /><Skeleton width="min(90vw, 900px)" height={340} radius="lg" /></main>;
+  if (!config) return <div className={styles.loading}><Skeleton width="min(90vw, 900px)" height={42} radius="md" /><Skeleton width="min(90vw, 900px)" height={170} radius="lg" /><Skeleton width="min(90vw, 900px)" height={340} radius="lg" /></div>;
 
-  return <main className={styles.page}>
+  return <div className={styles.page}>
     <PageHeader title="O que os jogadores veem" description="Ative a área do jogador e marque o que deseja liberar. O resto continua só com você." />
 
     <Panel className={styles.publishPanel} title={config.isEnabled ? 'Área do jogador ativa' : 'Área do jogador pausada'} action={<button type="button" className={`${styles.switch} ${config.isEnabled ? styles.switchOn : ''}`} onClick={() => void toggleEnabled()} aria-label="Ativar ou desativar Modo Jogador" aria-pressed={config.isEnabled}><span /></button>}>
@@ -147,5 +147,5 @@ export default function PlayerModePage({ params }: { params: { id: string } }) {
         {preview ? <div className={styles.previewResult}><div className={styles.previewSummary}><div><span>Jogador selecionado</span><strong>{preview.member.name}</strong></div><div><span>Conteúdo publicado</span><strong>{preview.publishedCount}</strong></div><div><span>Só para este jogador</span><strong>{preview.grantCount}</strong></div><div><span>Modo jogador</span><Badge tone={preview.modeEnabled ? 'success' : 'warning'}>{preview.modeEnabled ? 'Ativo' : 'Pausado'}</Badge></div></div>{preview.files.length === 0 ? <EmptyState icon={<EyeOff size={18} />} title="Nenhum conteúdo disponível" description="Este jogador não possui arquivos liberados no momento." /> : <div className={styles.previewFiles}>{preview.files.map((file) => <div key={file.id} className={styles.previewFile}><span><strong>{file.name}</strong><small>{FILE_TYPE_LABELS[file.type]}</small></span><div>{file.tags.map((tag) => <i key={tag.id} style={{ borderColor: tag.color, color: tag.color }}>{tag.name}</i>)}<Badge tone={file.access === 'GRANT' ? 'warning' : 'success'}>{file.access === 'GRANT' ? 'Só para ele' : 'Publicado'}</Badge></div></div>)}</div>}</div> : null}
       </div>}
     </Panel>
-  </main>;
+  </div>;
 }

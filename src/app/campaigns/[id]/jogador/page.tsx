@@ -53,8 +53,8 @@ export default function AuthenticatedPlayerPage({ params, searchParams }: { para
     return (!query.trim() || haystack.includes(query.toLowerCase())) && (type === 'ALL' || file.type === type);
   }), [visibleFiles, query, type]);
 
-  if (error) return <main className={styles.page}><EmptyState icon={<BookOpen size={18} />} title="Área de jogador indisponível" description="Você não tem acesso a esta campanha ou o Mestre ainda não publicou o Modo Jogador." /></main>;
-  if (!data) return <main className={styles.loading}><Skeleton width="min(90vw, 900px)" height={58} radius="lg" /><Skeleton width="min(90vw, 900px)" height={270} radius="lg" /></main>;
+  if (error) return <div className={styles.page}><EmptyState icon={<BookOpen size={18} />} title="Área de jogador indisponível" description="Você não tem acesso a esta campanha ou o Mestre ainda não publicou o Modo Jogador." /></div>;
+  if (!data) return <div className={styles.loading}><Skeleton width="min(90vw, 900px)" height={58} radius="lg" /><Skeleton width="min(90vw, 900px)" height={270} radius="lg" /></div>;
 
   const selectedImages = selected?.attachments?.filter(isImageAttachment) ?? [];
   const selectedSheet = selected ? sheetData(selected) : null;
@@ -65,7 +65,7 @@ export default function AuthenticatedPlayerPage({ params, searchParams }: { para
     {files.length === 0 ? <EmptyState icon={<Search size={18} />} title="Nenhum conteúdo publicado" description="O Mestre ainda não liberou arquivos ou seus filtros não encontraram resultados." /> : <div className={styles.grid}>{files.map((file) => { const media = file.attachments?.find(isImageAttachment); const details = sheetData(file); return <button type="button" key={file.id} className={`${styles.card} ${file.type === 'CHARACTER' ? styles.characterCard : ''}`} onClick={() => setSelected(file)}>{media && <img className={styles.cardMedia} src={media.url} alt="" />}<span className={styles.cardTop}><span className={styles.cardIcon}><FileTypeIcon type={file.type} size={16} /></span><Badge tone={file.type === 'CHARACTER' ? 'accent' : 'info'}>{FILE_TYPE_LABELS[file.type]}</Badge></span><strong>{file.name}</strong>{file.type === 'CHARACTER' && details.concept && <span className={styles.cardMeta}><Sparkles size={12} /> {details.concept}</span>}{file.description && <p>{file.description}</p>}{(file.tags ?? []).length > 0 && <span className={styles.cardTags}>{file.tags?.slice(0, 3).map(({ tag }) => `#${tag.name}`).join(' · ')}</span>}</button>; })}</div>}
   </>;
 
-  return <main className={styles.page}>
+  return <div className={styles.page}>
     <header className={styles.hero}>
       {data.campaign.coverImage ? <img className={styles.cover} src={data.campaign.coverImage} alt="" /> : <div className={styles.mark}><BookOpen size={20} /></div>}
       <div className={styles.heroCopy}><span className={styles.eyebrow}>{SYSTEM_LABELS[data.campaign.system]}</span><h1>{data.campaign.name}</h1><p>{data.campaign.description || 'Seu espaço de referência para a mesa. O conteúdo abaixo foi selecionado pelo Mestre.'}</p></div>
@@ -81,5 +81,5 @@ export default function AuthenticatedPlayerPage({ params, searchParams }: { para
     <LeaveCampaignButton campaignId={params.id} campaignName={data.campaign.name} />
 
     {selected && <div className={styles.overlay} role="presentation" onMouseDown={(event) => event.target === event.currentTarget && setSelected(null)}><article ref={dialogRef} tabIndex={-1} className={styles.detail} role="dialog" aria-modal="true" aria-label={`Conteúdo ${selected.name}`}><button type="button" onClick={() => setSelected(null)} className={styles.close} aria-label="Fechar"><X size={17} /></button><div className={styles.detailType}><FileTypeIcon type={selected.type} size={13} /> {FILE_TYPE_LABELS[selected.type]}</div><h2>{selected.name}</h2>{selected.description && <p>{selected.description}</p>}{selected.type === 'CHARACTER' && selectedSheet && <div className={styles.characterSummary}><div><span>Jogador</span><strong>{selectedSheet.playerName || 'Não informado'}</strong></div><div><span>Nível / NEX</span><strong>{selectedSheet.level ?? 1}</strong></div><div><span>Itens</span><strong>{selectedSheet.inventory?.length ?? 0}</strong></div><div><span>Habilidades</span><strong>{selectedSheet.abilities?.length ?? 0}</strong></div></div>}{selectedImages.length > 0 && <div className={styles.detailGallery}>{selectedImages.map((attachment) => <a key={attachment.id} href={attachment.url} target="_blank" rel="noreferrer"><img src={attachment.url} alt={attachment.label ?? selected.name} /></a>)}</div>}{(selected.tags ?? []).length > 0 && <div className={styles.detailTags}>{selected.tags?.map(({ tag }) => <span key={tag.id}>#{tag.name}</span>)}</div>}<div className={styles.content}>{selected.content || 'Este arquivo não possui texto adicional.'}</div></article></div>}
-  </main>;
+  </div>;
 }

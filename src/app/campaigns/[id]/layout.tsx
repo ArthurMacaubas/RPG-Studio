@@ -20,12 +20,13 @@ export default async function CampaignLayout({
 
   return (
     <div className={styles.shell}>
+      <a className="skip-link" href="#conteudo">Ir para o conteúdo</a>
       <Sidebar campaignId={campaign.id} campaignName={campaign.name} role={access.role} favoriteFolders={campaign.favoriteFolders} />
       <div className={styles.content}>
         <CampaignHeader campaignId={campaign.id} campaignName={campaign.name} role={access.role} />
-        <div className={styles.workspace}>
+        <main className={styles.workspace} id="conteudo" tabIndex={-1}>
           {access.role === 'OWNER' ? <><SectionTabs campaignId={campaign.id} />{children}</> : <PlayerRouteGuard campaignId={campaign.id}>{children}</PlayerRouteGuard>}
-        </div>
+        </main>
       </div>
     </div>
   );

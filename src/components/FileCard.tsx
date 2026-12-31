@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { Star, MoreHorizontal } from 'lucide-react';
 import { FileTypeIcon } from './fileTypeIcon';
 import { TagChip } from './TagChip';
@@ -31,6 +32,7 @@ export function FileCard({ file, selected, onOpen, onSelectToggle, onToggleFavor
       <div className={styles.topRow}>
         <input
           type="checkbox"
+          aria-label={`Selecionar ${file.name}`}
           className={styles.checkbox}
           checked={selected}
           onClick={(e) => e.stopPropagation()}
@@ -46,7 +48,8 @@ export function FileCard({ file, selected, onOpen, onSelectToggle, onToggleFavor
               e.stopPropagation();
               onToggleFavorite();
             }}
-            aria-label="Favoritar"
+            aria-label={`${file.isFavorite ? 'Tirar dos favoritos' : 'Favoritar'}: ${file.name}`}
+            aria-pressed={file.isFavorite}
           >
             <Star size={14} fill={file.isFavorite ? 'currentColor' : 'none'} />
           </button>
@@ -56,7 +59,8 @@ export function FileCard({ file, selected, onOpen, onSelectToggle, onToggleFavor
               e.stopPropagation();
               onContextMenu(e);
             }}
-            aria-label="Mais ações"
+            aria-label={`Mais ações para ${file.name}`}
+            aria-haspopup="menu"
           >
             <MoreHorizontal size={14} />
           </button>
@@ -64,7 +68,7 @@ export function FileCard({ file, selected, onOpen, onSelectToggle, onToggleFavor
       </div>
 
       <div>
-        <div className={styles.name}>{file.name}</div>
+        <div className={styles.name}><Link className={styles.nameLink} href={`/campaigns/${file.campaignId}/arquivos/${file.id}` as never} draggable={false} onClick={(event) => event.stopPropagation()}>{file.name}</Link></div>
         {file.description && <div className={styles.description}>{file.description}</div>}
       </div>
 

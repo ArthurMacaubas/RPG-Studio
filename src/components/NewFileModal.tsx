@@ -44,7 +44,7 @@ export function NewFileModal({ campaignId, defaultType, onClose, onCreated }: Ne
     setSubmitting(true);
     setError(null);
     try {
-      const file = await filesApi.create(campaignId, { type, name, description: description || undefined });
+      const file = await filesApi.create(campaignId, { type, name: name.trim(), description: description || undefined });
       onCreated(file);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao criar arquivo');
@@ -56,21 +56,23 @@ export function NewFileModal({ campaignId, defaultType, onClose, onCreated }: Ne
   return (
     <Modal title="Novo arquivo" onClose={onClose}>
       <form onSubmit={handleSubmit}>
-        {error && <div className={fieldStyles.error}>{error}</div>}
+        {error && <div className={fieldStyles.error} role="alert">{error}</div>}
 
         {!defaultType && (
           <div className={fieldStyles.field}>
-            <label className={fieldStyles.label}>Tipo</label>
-            <div className={fieldStyles.typeGrid}>
+            <div className={fieldStyles.label} id="file-type-label">Tipo</div>
+            <div className={fieldStyles.typeGrid} role="group" aria-labelledby="file-type-label">
               {CREATABLE_TYPES.map((t) => (
-                <div
+                <button
+                  type="button"
                   key={t}
+                  aria-pressed={type === t}
                   className={`${fieldStyles.typeOption} ${type === t ? fieldStyles.typeOptionActive : ''}`}
                   onClick={() => setType(t)}
                 >
                   <FileTypeIcon type={t} size={16} />
                   {FILE_TYPE_LABELS[t]}
-                </div>
+                </button>
               ))}
             </div>
           </div>
@@ -88,6 +90,7 @@ export function NewFileModal({ campaignId, defaultType, onClose, onCreated }: Ne
             placeholder={`Nome ${defaultType ? FILE_TYPE_LABELS[defaultType].toLowerCase() : 'do arquivo'}`}
             autoFocus
             required
+            maxLength={160}
           />
         </div>
 
@@ -108,7 +111,7 @@ export function NewFileModal({ campaignId, defaultType, onClose, onCreated }: Ne
           <button type="button" className={fieldStyles.cancelButton} onClick={onClose}>
             Cancelar
           </button>
-          <button type="submit" className={fieldStyles.submitButton} disabled={submitting || !name}>
+          <button type="submit" className={fieldStyles.submitButton} disabled={submitting || !name.trim()}>
             {submitting ? 'Criando...' : 'Criar arquivo'}
           </button>
         </div>

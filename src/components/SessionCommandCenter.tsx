@@ -148,9 +148,9 @@ export function SessionCommandCenter({ campaignId, initialPlanId }: SessionComma
     enqueueSave(() => filesApi.update(fileId, { data }));
   }
 
-  if (loading) return <main className={styles.loading}><div className={styles.loadingBar} /><div className={styles.loadingGrid}><div /><div /></div></main>;
+  if (loading) return <div className={styles.loading}><div className={styles.loadingBar} /><div className={styles.loadingGrid}><div /><div /></div></div>;
 
-  return <main className={styles.page}>
+  return <div className={styles.page}>
     <PageHeader title={selectedName ?? 'Sala de sessão'} description="O que você preparou, o combate e o tempo da mesa em um só lugar." actions={<>
       <Link href={`/campaigns/${campaignId}/modo-jogador`} className={styles.linkButton}><ShieldCheck size={14} /> Publicados: {publishedCount} de {publishedTotal}</Link>
       <Button variant="secondary" size="sm" icon={<RefreshCw size={14} />} onClick={() => void load()}>Atualizar</Button>
@@ -193,5 +193,5 @@ export function SessionCommandCenter({ campaignId, initialPlanId }: SessionComma
         <Panel title="Atividade recente" action={activity.length > 5 && <Button variant="ghost" size="sm" onClick={() => setShowAllActivity((value) => !value)}>{showAllActivity ? 'Ver menos' : 'Ver mais'}</Button>}>{activity.length === 0 ? <p className={styles.muted}>Nada registrado ainda.</p> : <div className={styles.activity}>{activity.slice(0, showAllActivity ? undefined : 5).map((event) => <div className={styles.activityRow} key={event.id}><span className={styles.activityDot} /><div><strong>{describeAudit(event)}</strong><small>{event.actor?.name ?? 'Sistema'} · {new Date(event.createdAt).toLocaleString('pt-BR')}</small></div></div>)}</div>}</Panel>
       </div>
     </div>
-  </main>;
+  </div>;
 }
