@@ -37,12 +37,14 @@ async function canReadFile(file: { id: string; campaignId: string; authorId: str
 }
 
 export const attachmentService = {
-  async read(id: string) {
+  /** Confere o acesso sempre; o conteúdo só é lido quando o navegador ainda não o tem. */
+  async read(id: string, alreadyCached = false) {
     const attachment = await prisma.attachment.findUnique({
       where: { id },
       select: { label: true, file: { select: { id: true, campaignId: true, authorId: true } } }
     });
     if (!attachment || !(await canReadFile(attachment.file))) throw new AccessDeniedError('Anexo não encontrado.', 404);
+    if (alreadyCached) return null;
     const stored = await prisma.attachment.findUnique({ where: { id }, select: { url: true } });
     const content = stored ? decodeDataUrl(stored.url) : null;
     if (!content) throw new AccessDeniedError('Anexo não encontrado.', 404);

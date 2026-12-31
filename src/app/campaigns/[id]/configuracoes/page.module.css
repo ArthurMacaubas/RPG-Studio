@@ -1,17 +1,5 @@
 .page {
-  padding: 24px 32px 60px;
-  max-width: 720px;
-}
-
-.title {
-  font-size: 20px;
-  margin-bottom: 4px;
-}
-
-.subtitle {
-  color: var(--color-text-muted);
-  font-size: 13px;
-  margin-bottom: 24px;
+  max-width: 980px;
 }
 
 .panel {
@@ -125,7 +113,7 @@
 .addButton {
   background: var(--color-accent);
   border: none;
-  color: #fff;
+  color: var(--color-on-accent);
   border-radius: var(--radius-sm);
   padding: 8px 14px;
   font-size: 12.5px;
@@ -143,6 +131,14 @@
   font-size: 12.5px;
 }
 
-.accessNote { display: flex; margin-bottom: 14px; align-items: flex-start; gap: 9px; margin-top: 14px; padding: 11px 12px; border: 1px solid rgba(134,170,162,.22); border-radius: var(--radius-md); background: var(--color-accent-secondary-muted); color: var(--color-text-muted); font-size: 11px; line-height: 1.5; }
+.accessNote { display: flex; margin-bottom: 14px; align-items: flex-start; gap: 9px; margin-top: 14px; padding: 11px 12px; border: 1px solid color-mix(in srgb, var(--color-accent-secondary) 22%, transparent); border-radius: var(--radius-md); background: var(--color-accent-secondary-muted); color: var(--color-text-muted); font-size: 11px; line-height: 1.5; }
 .accessNote svg { flex: 0 0 auto; margin-top: 1px; color: var(--color-accent-secondary); }
 .accessNote strong { color: var(--color-text); }
+
+@media (max-width: 620px) {
+  .tagRow, .newTagRow { flex-wrap: wrap; }
+  .tagNameInput { min-width: 0; }
+  .tagDescInput { flex: 1 0 100%; order: 3; }
+  .nameInput { min-width: 0; }
+  .addButton { flex: 1 0 100%; min-height: 40px; }
+}

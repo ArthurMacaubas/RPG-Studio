@@ -2,14 +2,14 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ChevronRight, Layers3, Search } from 'lucide-react';
+import { ChevronRight, Search } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { openCommandPalette } from '@/components/ui/CommandPalette';
 import type { CampaignRole } from '@/lib/access';
 import styles from './CampaignHeader.module.css';
 
 const ROUTE_LABELS: Record<string, string> = {
-  arquivos: 'Biblioteca', personagens: 'Personagens', npcs: 'NPCs', ameacas: 'Ameaças', locais: 'Locais', objetos: 'Objetos', pistas: 'Pistas', puzzles: 'Puzzles', documentos: 'Documentos', eventos: 'Eventos', sessoes: 'Sessões', timeline: 'Timeline', mapa: 'Mapa', investigacao: 'Quadro de Investigação', sala: 'Sala de Sessão', arquivados: 'Arquivados', lixeira: 'Lixeira', 'modo-jogador': 'Modo Jogador', convites: 'Convites e membros', 'importar-exportar': 'Importar e exportar', 'documentacao-json': 'Template JSON', configuracoes: 'Configurações', jogador: 'Área do jogador'
+  arquivos: 'Biblioteca', personagens: 'Personagens', npcs: 'NPCs', ameacas: 'Ameaças', locais: 'Locais', objetos: 'Objetos', pistas: 'Pistas', puzzles: 'Puzzles', documentos: 'Documentos', eventos: 'Eventos', sessoes: 'Sessões', timeline: 'Linha do tempo', mapa: 'Mapas', investigacao: 'Quadro de Investigação', sala: 'Jogar', arquivados: 'Arquivados', lixeira: 'Lixeira', 'modo-jogador': 'Publicação', convites: 'Convites e membros', 'importar-exportar': 'Importar e exportar', 'documentacao-json': 'Formato do arquivo', configuracoes: 'Configurações', jogador: 'Área do jogador'
 };
 
 function resolveLocation(pathname: string, campaignId: string) {
@@ -27,7 +27,6 @@ export function CampaignHeader({ campaignId, campaignName, role }: { campaignId:
   return (
     <header className={styles.header}>
       <div className={styles.context}>
-        <span className={styles.product}><Layers3 size={13} aria-hidden="true" /> Workspace de campanha</span>
         <div className={styles.crumbs} aria-label="Localização atual">
           <Link href={`/campaigns/${campaignId}` as never}>{campaignName}</Link>
           {!isRoot && <><ChevronRight size={14} aria-hidden="true" /><span>{location}</span></>}

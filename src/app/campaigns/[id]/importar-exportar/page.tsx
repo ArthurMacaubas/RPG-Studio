@@ -1,11 +1,11 @@
 'use client';
 
-import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowUpFromLine, Check, FileJson, FileText, FolderArchive, Loader2, Upload, X } from 'lucide-react';
 import { transferApi } from '@/lib/api';
 import type { CampaignExportDocument, CampaignImportDryRun, CampaignImportIdentityMode, CampaignTransferValidation } from '@/types';
+import { PageHeader } from '@/components/ui/PageHeader';
 import styles from './page.module.css';
 
 const EXPORT_OPTIONS = [
@@ -46,7 +46,7 @@ export default function ImportarExportarPage() {
       setValidation(null);
       setDryRun(null);
       setDocument(null);
-      setError(cause instanceof Error ? cause.message : 'Não foi possível executar o dry run do JSON.');
+      setError(cause instanceof Error ? cause.message : 'Não foi possível conferir o arquivo.');
     } finally {
       setReading(false);
     }
@@ -99,24 +99,14 @@ export default function ImportarExportarPage() {
 
   return (
     <main className={styles.page}>
-      <div className={styles.headerRow}>
-        <div>
-          <span className={styles.eyebrow}>V5 · Transferência</span>
-          <h1 className={styles.title}>Importar e exportar</h1>
-          <p className={styles.subtitle}>Faça backup da campanha, compartilhe o conteúdo ou restaure um template validado.</p>
-        </div>
-        <Link href={`/campaigns/${campaignId}/documentacao-json`} className={styles.docsLink}>
-          <FileJson size={15} />
-          Documentação do JSON
-        </Link>
-      </div>
+      <PageHeader title="Importar e exportar" description="Baixe uma cópia da campanha ou crie outra a partir de um arquivo." />
 
       <section className={styles.panel}>
         <div className={styles.sectionHeading}>
           <div className={styles.headingIcon}><ArrowDownToLine size={16} /></div>
           <div>
             <h2>Exportar campanha</h2>
-            <p>Todos os formatos são gerados a partir do mesmo snapshot consistente da campanha.</p>
+            <p>O JSON completo serve de backup. Os outros formatos são para ler ou consultar fora do sistema.</p>
           </div>
         </div>
         <div className={styles.exportGrid}>
@@ -136,17 +126,17 @@ export default function ImportarExportarPage() {
           <div className={styles.headingIcon}><ArrowUpFromLine size={16} /></div>
           <div>
             <h2>Importar campanha</h2>
-            <p>Selecione um JSON oficial. Primeiro executaremos um dry run; a campanha só será criada após validação concluída e confirmação explícita.</p>
+            <p>O arquivo é conferido primeiro. Nada é criado até você confirmar.</p>
           </div>
         </div>
 
-        <div className={styles.identityControl}><label htmlFor="identity-mode">Modo de importação</label><select id="identity-mode" value={identityMode} disabled={reading || importing} onChange={(event) => changeIdentityMode(event.target.value as CampaignImportIdentityMode)}><option value="REMAP">Remapear todos os IDs</option><option value="PRESERVE_WHEN_AVAILABLE">Preservar IDs quando disponíveis</option></select><small>{sourceDocument ? 'A troca de modo executa um novo dry run antes de liberar a confirmação.' : 'Escolha como os IDs do arquivo serão tratados antes de selecionar o JSON.'}</small></div>
+        <div className={styles.identityControl}><label htmlFor="identity-mode">Identificadores</label><select id="identity-mode" value={identityMode} disabled={reading || importing} onChange={(event) => changeIdentityMode(event.target.value as CampaignImportIdentityMode)}><option value="REMAP">Criar novos (recomendado)</option><option value="PRESERVE_WHEN_AVAILABLE">Manter os originais quando possível</option></select><small>{sourceDocument ? 'Ao trocar, o arquivo é conferido de novo.' : 'Na dúvida, deixe como está.'}</small></div>
 
         <label className={styles.dropzone}>
           <input ref={inputRef} type="file" accept="application/json,.json" onChange={(event) => event.target.files?.[0] && readFile(event.target.files[0])} />
           <Upload size={20} />
           <strong>{reading ? 'Validando arquivo...' : 'Escolher arquivo JSON'}</strong>
-          <span>O conteúdo é verificado no servidor antes da importação.</span>
+          <span>O arquivo precisa ter sido exportado daqui ou seguir o mesmo formato.</span>
         </label>
 
         {fileName && (
@@ -157,7 +147,7 @@ export default function ImportarExportarPage() {
           </div>
         )}
 
-        {reading && <div className={styles.loading}><Loader2 size={15} className={styles.spin} /> Lendo e validando o template...</div>}
+        {reading && <div className={styles.loading}><Loader2 size={15} className={styles.spin} /> Conferindo o arquivo...</div>}
         {error && <div className={styles.error}><X size={15} /> {error}</div>}
         {message && <div className={styles.success}><Check size={15} /> {message}</div>}
 
@@ -165,7 +155,7 @@ export default function ImportarExportarPage() {
           <div className={`${styles.validation} ${validation.valid ? styles.validationOk : styles.validationError}`}>
             <div className={styles.validationHeader}>
               {validation.valid ? <Check size={17} /> : <X size={17} />}
-              <strong>{validation.valid ? 'JSON pronto para importar' : 'JSON precisa de ajustes'}</strong>
+              <strong>{validation.valid ? 'Arquivo pronto para importar' : 'O arquivo precisa de ajustes'}</strong>
             </div>
             <div className={styles.summaryGrid}>
               <span><b>{validation.summary.files}</b> arquivos</span>
@@ -173,10 +163,10 @@ export default function ImportarExportarPage() {
               <span><b>{validation.summary.relationships}</b> relacionamentos</span>
               <span><b>{validation.summary.sessions}</b> sessões</span>
               <span><b>{validation.summary.timelineEvents}</b> eventos</span>
-              <span><b>{validation.summary.boardNodes}</b> nós no quadro</span>
+              <span><b>{validation.summary.boardNodes}</b> itens no quadro</span>
             </div>
             {dryRun && <div className={styles.importPlan}>
-              <div><strong>Plano de identidade</strong><span>{dryRun.identityPlan.strategy === 'REMAP_ALL' ? 'Todos os IDs serão remapeados para a nova campanha.' : 'IDs disponíveis serão preservados; colisões serão remapeadas.'}</span></div>
+              <div><strong>Identificadores</strong><span>{dryRun.identityPlan.strategy === 'REMAP_ALL' ? 'A nova campanha recebe identificadores novos.' : 'Os originais são mantidos; os que já existem são trocados.'}</span></div>
               <small>{dryRun.identityPlan.files} arquivos · {dryRun.identityPlan.tags} tags · {dryRun.identityPlan.relationshipTypes} tipos · {dryRun.identityPlan.relationships} relações · {dryRun.identityPlan.customSystemEntities} itens de sistema personalizado</small>
             </div>}
             {validation.errors.length > 0 && (

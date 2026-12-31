@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { PageHeader } from '@/components/ui/PageHeader';
 import styles from './page.module.css';
 
 const example = `{
@@ -53,18 +54,11 @@ const example = `{
 export default function JsonDocumentationPage({ params }: { params: { id: string } }) {
   return (
     <main className={styles.page}>
-      <div className={styles.header}>
-        <div>
-          <span className={styles.eyebrow}>V5 · Contrato oficial</span>
-          <h1 className={styles.title}>Template JSON de campanhas</h1>
-          <p className={styles.subtitle}>Use este formato para backups, integrações e campanhas geradas por IA.</p>
-        </div>
-        <Link href={`/campaigns/${params.id}/importar-exportar`} className={styles.backLink}>Voltar para importação e exportação</Link>
-      </div>
+      <PageHeader title="Formato do arquivo" description="Referência técnica do JSON usado para backups, integrações e campanhas geradas por IA." actions={<Link href={`/campaigns/${params.id}/importar-exportar`} className={styles.backLink}>Importar e exportar</Link>} />
 
       <section className={styles.panel}>
         <h2>Princípios do formato</h2>
-        <p>O template é um snapshot independente dos IDs internos do banco. Os IDs de origem são preservados no arquivo para que o importador consiga reconstruir tags, relacionamentos, favoritos, sessões, timeline e quadro de investigação com novos IDs.</p>
+        <p>O arquivo é uma cópia independente dos IDs internos do banco. Os IDs de origem são preservados no arquivo para que o importador consiga reconstruir tags, relacionamentos, favoritos, sessões, linha do tempo e quadro de investigação com novos IDs.</p>
         <p>O campo <code>format</code> deve ser <code>rpg-campaign-studio</code> e <code>version</code> deve ser <code>1</code>. O importador valida toda a estrutura antes de criar qualquer registro.</p>
         <p>O campo <code>authorId</code> preserva a autoria textual do arquivo, comentários e histórico. Em fichas de sistema personalizado, referências como <code>classId</code>, <code>raceId</code>, <code>attributeId</code>, <code>skillId</code> e as chaves de <code>attributes</code>/<code>skills</code> são remapeadas para os novos IDs criados durante a importação.</p>
       </section>
@@ -74,7 +68,7 @@ export default function JsonDocumentationPage({ params }: { params: { id: string
         <div className={styles.fieldGrid}>
           <div><code>campaign</code><span>Metadados da campanha, sistema e capa.</span></div>
           <div><code>customSystem</code><span>Atributos, perícias, classes e raças quando o sistema é personalizado.</span></div>
-          <div><code>files</code><span>Arquivos polimórficos, conteúdo, dados específicos, tags, anexos e histórico.</span></div>
+          <div><code>files</code><span>Arquivos, conteúdo, dados específicos, tags, anexos e histórico.</span></div>
           <div><code>tags</code><span>Catálogo de tags referenciadas pelos arquivos.</span></div>
           <div><code>relationships</code><span>Ligações direcionais entre IDs de arquivos.</span></div>
           <div><code>favoriteFolders</code><span>Pastas e posições dos arquivos favoritos.</span></div>

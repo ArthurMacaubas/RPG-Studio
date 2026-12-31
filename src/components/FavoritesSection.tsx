@@ -3,7 +3,9 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ChevronRight, Plus, Pencil, Trash2, ArrowUp, ArrowDown, Star } from 'lucide-react';
-import { favoriteFoldersApi } from '@/lib/api';
+import { FAVORITES_CHANGED, favoriteFoldersApi } from '@/lib/api';
+import { useAction } from '@/hooks/useAction';
+import { useConfirm } from '@/components/ui/ConfirmProvider';
 import type { FavoriteFolder } from '@/types';
 import styles from './FavoritesSection.module.css';
 import sidebarStyles from './Sidebar.module.css';
@@ -23,13 +25,20 @@ export function FavoritesSection({ campaignId, initialFolders }: FavoritesSectio
   const [renameValue, setRenameValue] = useState('');
   const [open, setOpen] = useState(true);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
+  const run = useAction();
+  const confirm = useConfirm();
+  const FAILED = 'Não foi possível alterar os favoritos';
 
   async function refresh() {
-    setFolders(await favoriteFoldersApi.list(campaignId));
+    const next = await favoriteFoldersApi.list(campaignId).catch(() => null);
+    if (next) setFolders(next);
   }
 
+  // A lista já vem pronta do servidor; só recarrega quando um favorito muda em outra tela.
   useEffect(() => {
-    refresh();
+    const onChange = () => void refresh();
+    window.addEventListener(FAVORITES_CHANGED, onChange);
+    return () => window.removeEventListener(FAVORITES_CHANGED, onChange);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [campaignId]);
 
@@ -47,7 +56,7 @@ export function FavoritesSection({ campaignId, initialFolders }: FavoritesSectio
       setCreating(false);
       return;
     }
-    await favoriteFoldersApi.create({ campaignId, name: newName.trim() });
+    if (!(await run(() => favoriteFoldersApi.create({ campaignId, name: newName.trim() }), FAILED))) return;
     setNewName('');
     setCreating(false);
     refresh();
@@ -55,19 +64,20 @@ export function FavoritesSection({ campaignId, initialFolders }: FavoritesSectio
 
   async function commitRename(id: string) {
     if (renameValue.trim()) {
-      await favoriteFoldersApi.update(id, { name: renameValue.trim() });
+      await run(() => favoriteFoldersApi.update(id, { name: renameValue.trim() }), FAILED);
     }
     setRenamingId(null);
     refresh();
   }
 
   async function toggleCollapse(folder: FavoriteFolder) {
-    await favoriteFoldersApi.update(folder.id, { isCollapsed: !folder.isCollapsed });
+    await run(() => favoriteFoldersApi.update(folder.id, { isCollapsed: !folder.isCollapsed }), FAILED);
     refresh();
   }
 
   async function removeFolder(id: string) {
-    await favoriteFoldersApi.remove(id);
+    if (!(await confirm({ title: 'Excluir separador?', message: 'Os arquivos dele saem dos favoritos, mas continuam na Biblioteca.', confirmLabel: 'Excluir separador' }))) return;
+    await run(() => favoriteFoldersApi.remove(id), FAILED);
     refresh();
   }
 
@@ -81,7 +91,7 @@ export function FavoritesSection({ campaignId, initialFolders }: FavoritesSectio
     reordered[index] = b;
     reordered[target] = a;
     setFolders(reordered);
-    await favoriteFoldersApi.reorder(reordered.map((f) => f.id));
+    if (!(await run(() => favoriteFoldersApi.reorder(reordered.map((f) => f.id)), FAILED))) refresh();
   }
 
   async function handleDrop(e: React.DragEvent, folderId: string) {
@@ -89,12 +99,12 @@ export function FavoritesSection({ campaignId, initialFolders }: FavoritesSectio
     setDragOverId(null);
     const fileId = e.dataTransfer.getData('text/file-id');
     if (!fileId) return;
-    await favoriteFoldersApi.addEntry(folderId, fileId);
+    await run(() => favoriteFoldersApi.addEntry(folderId, fileId), FAILED);
     refresh();
   }
 
   async function removeEntry(folderId: string, fileId: string) {
-    await favoriteFoldersApi.removeEntry(folderId, fileId);
+    await run(() => favoriteFoldersApi.removeEntry(folderId, fileId), FAILED);
     refresh();
   }
 

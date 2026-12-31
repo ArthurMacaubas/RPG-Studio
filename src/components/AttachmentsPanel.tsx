@@ -4,6 +4,7 @@
 import { useState, type ChangeEvent } from 'react';
 import { ImagePlus, Paperclip, Upload, X } from 'lucide-react';
 import { filesApi } from '@/lib/api';
+import { useConfirm } from '@/components/ui/ConfirmProvider';
 import { useToast } from '@/components/ui/ToastProvider';
 import type { Attachment } from '@/types';
 import styles from './AttachmentsPanel.module.css';
@@ -24,6 +25,7 @@ export function AttachmentsPanel({ fileId, attachments, onChanged }: Attachments
   const [submitting, setSubmitting] = useState(false);
   const [uploading, setUploading] = useState(false);
   const { toast } = useToast();
+  const confirm = useConfirm();
 
   async function addAttachment() {
     if (!url.trim()) return;
@@ -59,6 +61,7 @@ export function AttachmentsPanel({ fileId, attachments, onChanged }: Attachments
   }
 
   async function removeAttachment(id: string) {
+    if (!(await confirm({ title: 'Remover anexo?', message: 'Ele sai desta ficha. Não dá para desfazer.', confirmLabel: 'Remover anexo' }))) return;
     try {
       await filesApi.removeAttachment(fileId, id);
       onChanged();
@@ -69,8 +72,8 @@ export function AttachmentsPanel({ fileId, attachments, onChanged }: Attachments
   }
 
   return <section className={styles.panel} aria-labelledby="attachments-title">
-    <div className={styles.panelHeader}><div><div id="attachments-title" className={styles.panelTitle}>Imagens e anexos</div><div className={styles.panelHint}>Adicione retratos, mapas, handouts ou referências visuais.</div></div><ImagePlus size={17} className={styles.headerIcon} /></div>
+    <div className={styles.panelHeader}><div><div id="attachments-title" className={styles.panelTitle}>Imagens e anexos</div><div className={styles.panelHint}>Adicione retratos, mapas ou documentos para mostrar na mesa.</div></div><ImagePlus size={17} className={styles.headerIcon} /></div>
     {attachments.length === 0 ? <div className={styles.empty}>Nenhum anexo ainda. Envie uma imagem ou cole uma URL abaixo.</div> : <div className={styles.list}>{attachments.map((attachment) => <article key={attachment.id} className={styles.row}>{isImage(attachment) ? <a href={attachment.url} target="_blank" rel="noreferrer" className={styles.previewLink} aria-label={`Abrir imagem ${attachment.label ?? 'anexo'}`}><img src={attachment.url} alt={attachment.label ?? 'Imagem anexada'} className={styles.thumbnail} /></a> : <Paperclip size={14} className={styles.fileIcon} />}<div className={styles.attachmentMeta}><a href={attachment.url} target="_blank" rel="noreferrer" className={styles.link}>{attachment.label || attachment.url}</a><small>{attachment.mimeType || 'Anexo externo'}</small></div><button className={styles.removeButton} onClick={() => void removeAttachment(attachment.id)} aria-label={`Remover ${attachment.label ?? 'anexo'}`}><X size={13} /></button></article>)}</div>}
-    <div className={styles.form}><input className={styles.input} placeholder="URL de imagem, áudio ou documento" value={url} onChange={(event) => setUrl(event.target.value)} /><input className={styles.input} placeholder="Nome ou legenda (opcional)" value={label} onChange={(event) => setLabel(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && void addAttachment()} /><div className={styles.formActions}><button className={styles.addButton} onClick={() => void addAttachment()} disabled={submitting || uploading || !url.trim()}><Paperclip size={13} />{submitting ? 'Adicionando...' : 'Adicionar URL'}</button><label className={styles.uploadButton}><Upload size={13} />{uploading ? 'Enviando...' : 'Enviar imagem'}<input className={styles.fileInput} type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" onChange={uploadImage} disabled={submitting || uploading} /></label></div></div>
+    <div className={styles.form}><input className={styles.input} placeholder="Endereço (URL) de imagem, áudio ou documento" aria-label="Endereço do anexo" value={url} onChange={(event) => setUrl(event.target.value)} /><input className={styles.input} placeholder="Nome ou legenda (opcional)" aria-label="Nome do anexo" value={label} onChange={(event) => setLabel(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && void addAttachment()} /><div className={styles.formActions}><button className={styles.addButton} onClick={() => void addAttachment()} disabled={submitting || uploading || !url.trim()}><Paperclip size={13} />{submitting ? 'Adicionando...' : 'Adicionar URL'}</button><label className={styles.uploadButton}><Upload size={13} />{uploading ? 'Enviando...' : 'Enviar imagem'}<input className={styles.fileInput} type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" onChange={uploadImage} disabled={submitting || uploading} /></label></div></div>
   </section>;
 }

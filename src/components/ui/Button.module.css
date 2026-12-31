@@ -7,13 +7,13 @@
 .iconOnly { width: 40px; padding: 0; }
 .iconOnly.sm { width: 32px; }
 .iconOnly.lg { width: 48px; }
-.primary { border-color: var(--color-accent); background: var(--color-accent); color: #101512; box-shadow: 0 1px 0 rgba(255, 255, 255, .18) inset; }
+.primary { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); box-shadow: 0 1px 0 rgba(255, 255, 255, .18) inset; }
 .primary:hover:not(:disabled) { border-color: var(--color-accent-hover); background: var(--color-accent-hover); transform: translateY(-1px); }
 .secondary { border-color: var(--color-border); background: var(--color-surface-elevated); color: var(--color-text); }
 .secondary:hover:not(:disabled) { border-color: var(--color-border-strong); background: var(--color-surface-hover); }
 .ghost { border-color: transparent; background: transparent; color: var(--color-text-muted); }
 .ghost:hover:not(:disabled) { background: var(--color-surface-hover); color: var(--color-text); }
-.danger { border-color: rgba(222, 125, 120, .38); background: rgba(222, 125, 120, .1); color: var(--color-danger); }
-.danger:hover:not(:disabled) { border-color: var(--color-danger); background: rgba(222, 125, 120, .18); }
+.danger { border-color: color-mix(in srgb, var(--color-danger) 38%, transparent); background: color-mix(in srgb, var(--color-danger) 10%, transparent); color: var(--color-danger); }
+.danger:hover:not(:disabled) { border-color: var(--color-danger); background: color-mix(in srgb, var(--color-danger) 18%, transparent); }
 .spinner { width: 13px; height: 13px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }

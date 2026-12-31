@@ -28,12 +28,12 @@
 .layer strong { color: var(--color-text-muted); font-size: var(--font-size-caption); }
 .layer small { color: var(--color-text-faint); font-size: 10px; }
 .swatch { width: 9px; height: 9px; border-radius: 50%; }
-.fileSwatch { background: #86aaa2; }
-.relationshipSwatch { background: #c8a66a; }
-.edgeSwatch { background: #88c799; }
-.evidenceSwatch { background: #de7d78; box-shadow: 0 0 0 3px rgba(222,125,120,.18); }
+.fileSwatch { background: var(--color-accent-secondary); }
+.relationshipSwatch { background: var(--color-accent); }
+.edgeSwatch { background: var(--color-success); }
+.evidenceSwatch { background: var(--color-danger); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-danger) 18%, transparent); }
 .hypothesisSwatch { background: #b69ce8; }
-.annotationSwatch { background: #e5ac68; box-shadow: 0 0 0 3px rgba(229,172,104,.18); }
+.annotationSwatch { background: var(--color-warning); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-warning) 18%, transparent); }
 .emptyState { padding: 8px; border: 1px dashed var(--color-border); border-radius: var(--radius-sm); }
 @media (max-width: 980px) { .panel { top: 8px; left: 8px; width: min(260px, calc(100% - 16px)); max-height: 46%; } }
 @media (max-width: 720px) { .panel { top: auto; right: 8px; bottom: 8px; left: 8px; width: auto; max-height: 44%; } .fieldsGrid { grid-template-columns: 1fr; } }

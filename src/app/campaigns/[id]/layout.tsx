@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { campaignService } from '@/services/campaignService';
-import { getCampaignAccess } from '@/lib/access';
+import { getPageAccess } from '@/lib/pageAccess';
 import { Sidebar } from '@/components/Sidebar';
 import { PlayerRouteGuard } from '@/components/PlayerRouteGuard';
 import { SectionTabs } from '@/components/SectionTabs';
@@ -14,8 +14,8 @@ export default async function CampaignLayout({
   children: React.ReactNode;
   params: { id: string };
 }) {
-  const [campaign, access] = await Promise.all([campaignService.get(params.id), getCampaignAccess(params.id)]);
-
+  const access = await getPageAccess(params.id);
+  const campaign = await campaignService.get(params.id);
   if (!campaign) notFound();
 
   return (

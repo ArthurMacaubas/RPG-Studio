@@ -115,7 +115,7 @@
 .addButton {
   background: var(--color-accent);
   border: none;
-  color: #fff;
+  color: var(--color-on-accent);
   border-radius: var(--radius-sm);
   padding: 8px 14px;
   font-size: 12.5px;

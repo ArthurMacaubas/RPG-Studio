@@ -30,7 +30,7 @@ export const CAMPAIGN_SECTIONS: CampaignSection[] = [
     href: '/investigacao',
     tabs: [
       { href: '/investigacao', label: 'Quadro' },
-      { href: '/timeline', label: 'Timeline' },
+      { href: '/timeline', label: 'Linha do tempo' },
       { href: '/mapa', label: 'Mapas' }
     ]
   },
@@ -60,7 +60,7 @@ export const CAMPAIGN_SECTIONS: CampaignSection[] = [
     tabs: [
       { href: '/configuracoes', label: 'Geral' },
       { href: '/importar-exportar', label: 'Importar e exportar' },
-      { href: '/documentacao-json', label: 'Template JSON' }
+      { href: '/documentacao-json', label: 'Formato do arquivo' }
     ]
   }
 ];

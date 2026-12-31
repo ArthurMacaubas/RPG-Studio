@@ -1,11 +1,17 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
 import { Plus, Pencil, Trash2, ExternalLink, Eye, EyeOff } from 'lucide-react';
-import { Breadcrumb } from '@/components/Breadcrumb';
 import { TimelineEventModal } from '@/components/TimelineEventModal';
 import { timelineApi } from '@/lib/api';
+import { Button } from '@/components/ui/Button';
+import { useConfirm } from '@/components/ui/ConfirmProvider';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { useAction } from '@/hooks/useAction';
 import { useToast } from '@/components/ui/ToastProvider';
 import type { TimelineEventItem } from '@/types';
 import styles from './page.module.css';
@@ -16,14 +22,15 @@ function formatDate(iso: string) {
 
 export default function TimelinePage() {
   const params = useParams<{ id: string }>();
-  const router = useRouter();
   const campaignId = params?.id ?? '';
-  const [events, setEvents] = useState<TimelineEventItem[]>([]);
+  const [events, setEvents] = useState<TimelineEventItem[] | null>(null);
   const [modalEvent, setModalEvent] = useState<TimelineEventItem | 'new' | null>(null);
   const { toast } = useToast();
+  const run = useAction();
+  const confirm = useConfirm();
 
   async function load() {
-    setEvents(await timelineApi.list(campaignId));
+    await run(async () => setEvents(await timelineApi.list(campaignId)), 'Não foi possível carregar a linha do tempo');
   }
 
   useEffect(() => {
@@ -31,16 +38,16 @@ export default function TimelinePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [campaignId]);
 
-  async function removeEvent(id: string) {
-    await timelineApi.remove(id);
-    load();
+  async function removeEvent(event: TimelineEventItem) {
+    if (!(await confirm({ title: 'Excluir evento?', message: `“${event.title}” sai da linha do tempo. Não dá para desfazer.`, confirmLabel: 'Excluir evento' }))) return;
+    if (await run(() => timelineApi.remove(event.id), 'Não foi possível excluir o evento', 'Evento excluído')) void load();
   }
 
   async function togglePublished(event: TimelineEventItem) {
     try {
       const updated = await timelineApi.update(event.id, { isPublished: !event.isPublished });
-      setEvents((current) => current.map((item) => item.id === updated.id ? updated : item));
-      toast({ tone: updated.isPublished ? 'success' : 'info', title: updated.isPublished ? 'Evento publicado' : 'Evento retirado', message: updated.isPublished ? 'O evento agora pode aparecer na timeline do jogador.' : 'O evento voltou a ser um rascunho privado.' });
+      setEvents((current) => (current ?? []).map((item) => item.id === updated.id ? updated : item));
+      toast({ tone: updated.isPublished ? 'success' : 'info', title: updated.isPublished ? 'Evento publicado' : 'Evento retirado', message: updated.isPublished ? 'O evento agora pode aparecer para os jogadores.' : 'O evento voltou a ser um rascunho privado.' });
     } catch (error) {
       toast({ tone: 'error', title: 'Não foi possível alterar a publicação', message: error instanceof Error ? error.message : 'Tente novamente.' });
     }
@@ -48,20 +55,10 @@ export default function TimelinePage() {
 
   return (
     <div className={styles.page}>
-      <Breadcrumb items={[{ label: 'Campanha', href: `/campaigns/${campaignId}` }, { label: 'Timeline' }]} />
-      <div className={styles.headerRow}>
-        <h1 className={styles.title}>Timeline</h1>
-        <button className={styles.addButton} onClick={() => setModalEvent('new')}>
-          <Plus size={15} />
-          Novo evento
-        </button>
-      </div>
+      <PageHeader title="Linha do tempo" description="Os acontecimentos da história, em ordem. Os jogadores só veem os que você publicar." actions={<Button icon={<Plus size={15} />} onClick={() => setModalEvent('new')}>Novo evento</Button>} />
 
-      {events.length === 0 ? (
-        <div className={styles.emptyState}>
-          <h3>Nenhum evento ainda</h3>
-          <p>Adicione marcos da história da campanha para montar a linha do tempo.</p>
-        </div>
+      {!events ? <Skeleton height={120} radius="lg" /> : events.length === 0 ? (
+        <EmptyState title="Nenhum evento ainda" description="Registre os marcos da história para montar a linha do tempo." />
       ) : (
         <div className={styles.track}>
           <div className={styles.trackLine} />
@@ -80,23 +77,16 @@ export default function TimelinePage() {
                     <button type="button" className={styles.iconButton} onClick={() => setModalEvent(event)} aria-label="Editar evento">
                       <Pencil size={13} />
                     </button>
-                    <button type="button" className={styles.iconButton} onClick={() => void removeEvent(event.id)} aria-label="Excluir evento">
+                    <button type="button" className={styles.iconButton} onClick={() => void removeEvent(event)} aria-label="Excluir evento">
                       <Trash2 size={13} />
                     </button>
                   </div>
                 </div>
                 {event.file && (
-                  <a
-                    className={styles.eventFileLink}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      router.push(`/campaigns/${campaignId}/arquivos/${event.file!.id}` as never);
-                    }}
-                    href="#"
-                  >
+                  <Link className={styles.eventFileLink} href={`/campaigns/${campaignId}/arquivos/${event.file.id}` as never}>
                     <ExternalLink size={11} />
                     {event.file.name}
-                  </a>
+                  </Link>
                 )}
               </div>
             </div>

@@ -1,10 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import {
   Star,
-  StarOff,
   Archive,
   RotateCcw,
   Trash2,
@@ -27,10 +26,16 @@ import { RelationshipManager } from '@/components/RelationshipManager';
 import { Tabs } from '@/components/ui/Tabs';
 import { libraryHref } from '@/lib/campaignNavigation';
 import { filesApi, tagsApi, campaignsApi } from '@/lib/api';
-import { useDebounce } from '@/hooks/useDebounce';
+import { useAction } from '@/hooks/useAction';
+import { useAutosave } from '@/hooks/useAutosave';
+import { PageSkeleton } from '@/components/PageSkeleton';
+import { Button } from '@/components/ui/Button';
+import { EmptyState } from '@/components/ui/EmptyState';
 import type { CampaignFile, Tag, SystemType, SheetData, ChecklistItem } from '@/types';
 import { FILE_TYPE_LABELS } from '@/types';
 import styles from './page.module.css';
+
+type FilePatch = Partial<Pick<CampaignFile, 'name' | 'data'>> & { description?: string; content?: string };
 
 export default function FileEditorPage() {
   const params = useParams<{ id: string; fileId: string }>();
@@ -42,111 +47,100 @@ export default function FileEditorPage() {
   const [campaignSystem, setCampaignSystem] = useState<SystemType | null>(null);
   const [allTags, setAllTags] = useState<Tag[]>([]);
   const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [content, setContent] = useState('');
-  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
   const [newComment, setNewComment] = useState('');
+  const [loadError, setLoadError] = useState(false);
+  const run = useAction();
+  const { saver, status: saveStatus } = useAutosave<FilePatch>(async (patch) => {
+    await filesApi.update(fileId, patch);
+    setLastSavedAt(new Date());
+  });
 
-  const hydrated = useRef(false);
-
+  // Tags, anexos e favoritos recarregam a ficha: o que ainda está sendo digitado vale mais que o banco.
   const load = useCallback(async () => {
     if (!campaignId || !fileId) return;
-    const [f, tags, campaign] = await Promise.all([filesApi.get(fileId), tagsApi.list(campaignId), campaignsApi.get(campaignId)]);
-    hydrated.current = false;
-    setFile(f);
-    setName(f.name);
-    setDescription(f.description ?? '');
-    setContent(f.content ?? '');
-    setAllTags(tags);
-    setCampaignSystem(campaign.system);
-    setLastSavedAt(new Date(f.updatedAt));
-    setSaveStatus('saved');
-    hydrated.current = true;
-  }, [fileId, campaignId]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  // Autosave — debounce the three text fields together so typing doesn't
-  // spam PATCH requests, per "Salvar automaticamente (Auto Save)".
-  const debouncedName = useDebounce(name, 700);
-  const debouncedDescription = useDebounce(description, 700);
-  const debouncedContent = useDebounce(content, 700);
-
-  useEffect(() => {
-    if (!hydrated.current || !file) return;
-    if (
-      debouncedName === file.name &&
-      debouncedDescription === (file.description ?? '') &&
-      debouncedContent === (file.content ?? '')
-    ) {
-      return;
+    try {
+      await saver.flush();
+      const [loaded, tags, campaign] = await Promise.all([filesApi.get(fileId), tagsApi.list(campaignId), campaignsApi.get(campaignId)]);
+      const next = { ...loaded, ...saver.pending() };
+      setFile(next);
+      setName(next.name);
+      setAllTags(tags);
+      setCampaignSystem(campaign.system);
+      setLastSavedAt(new Date(loaded.updatedAt));
+      setLoadError(false);
+    } catch {
+      setLoadError(true);
     }
-    if (!debouncedName.trim()) return;
-    setSaveStatus('saving');
-    filesApi
-      .update(fileId, { name: debouncedName, description: debouncedDescription, content: debouncedContent })
-      .then((updated) => {
-        setFile(updated);
-        setLastSavedAt(new Date(updated.updatedAt));
-        setSaveStatus('saved');
-      })
-      .catch(() => {
-        setSaveStatus('error');
-      });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedName, debouncedDescription, debouncedContent]);
+  }, [fileId, campaignId, saver]);
 
-  if (!file) return null;
+  useEffect(() => { void load(); }, [load]);
+
+  if (!file) {
+    return loadError
+      ? <EmptyState title="Não foi possível abrir este arquivo" description="Ele pode ter sido excluído, ou a conexão falhou." action={<Button variant="secondary" onClick={() => void load()}>Tentar de novo</Button>} />
+      : <PageSkeleton />;
+  }
 
   const fileTagIds = (file.tags ?? []).map((t) => t.tag.id);
 
-  async function toggleTag(tag: Tag) {
+  function edit(patch: FilePatch) {
+    setFile((current) => (current ? { ...current, ...patch } : current));
+    saver.queue(patch);
+  }
+
+  function editName(value: string) {
+    setName(value);
+    // O nome é obrigatório: enquanto o campo está vazio, vale o último nome.
+    if (value.trim()) edit({ name: value });
+  }
+
+  async function change(work: () => Promise<unknown>, errorTitle: string, done?: string) {
+    if (await run(work, errorTitle, done)) await load();
+  }
+
+  function toggleTag(tag: Tag) {
     const next = fileTagIds.includes(tag.id) ? fileTagIds.filter((id) => id !== tag.id) : [...fileTagIds, tag.id];
-    await filesApi.setTags(fileId, next);
-    load();
+    return change(() => filesApi.setTags(fileId, next), 'Não foi possível alterar as tags');
   }
 
-  async function toggleFavorite() {
-    await filesApi.setFavorite(fileId, !file!.isFavorite);
-    load();
+  function toggleFavorite() {
+    return change(() => filesApi.setFavorite(fileId, !file!.isFavorite), 'Não foi possível alterar o favorito');
   }
 
-  async function handleArchiveToggle() {
-    if (file!.isArchived) await filesApi.restore(fileId);
-    else await filesApi.archive(fileId);
-    load();
+  function handleArchiveToggle() {
+    return file!.isArchived
+      ? change(() => filesApi.restore(fileId), 'Não foi possível restaurar', 'Arquivo restaurado')
+      : change(() => filesApi.archive(fileId), 'Não foi possível arquivar', 'Arquivo arquivado');
   }
 
   async function handleTrash() {
-    await filesApi.trash(fileId);
-    router.push(`/campaigns/${campaignId}/arquivos` as never);
+    await saver.flush();
+    if (await run(() => filesApi.trash(fileId), 'Não foi possível excluir', 'Movido para a lixeira')) router.push(`/campaigns/${campaignId}/arquivos` as never);
   }
 
-  async function handleDuplicate() {
-    const copy = await filesApi.duplicate(fileId);
-    router.push(`/campaigns/${campaignId}/arquivos/${copy.id}` as never);
+  function handleDuplicate() {
+    return run(async () => {
+      await saver.flush();
+      const copy = await filesApi.duplicate(fileId);
+      router.push(`/campaigns/${campaignId}/arquivos/${copy.id}` as never);
+    }, 'Não foi possível duplicar', 'Cópia criada');
   }
 
   async function submitComment() {
     if (!newComment.trim()) return;
-    await filesApi.addComment(fileId, newComment.trim());
-    setNewComment('');
-    load();
+    await change(async () => {
+      await filesApi.addComment(fileId, newComment.trim());
+      setNewComment('');
+    }, 'Não foi possível enviar o comentário');
   }
 
-  async function updateSheetData(next: SheetData) {
-    const merged = { ...(file!.data as Record<string, unknown>), ...next };
-    setFile((prev) => (prev ? { ...prev, data: merged } : prev));
-    await filesApi.update(fileId, { data: merged });
+  function updateSheetData(next: SheetData) {
+    edit({ data: { ...(file!.data as Record<string, unknown>), ...next } });
   }
 
-  async function updateChecklist(items: ChecklistItem[]) {
-    const merged = { ...(file!.data as Record<string, unknown>), checklist: items };
-    setFile((prev) => (prev ? { ...prev, data: merged } : prev));
-    await filesApi.update(fileId, { data: merged });
+  function updateChecklist(items: ChecklistItem[]) {
+    edit({ data: { ...(file!.data as Record<string, unknown>), checklist: items } });
   }
 
   return (
@@ -167,8 +161,8 @@ export default function FileEditorPage() {
           </span>
           <span className={`${styles.saveStatus} ${saveStatus === 'error' ? styles.saveStatusError : ''}`} role="status" aria-live="polite">
             {saveStatus === 'saving' && <><LoaderCircle size={12} className={styles.saveSpinner} /> Salvando alterações...</>}
-            {saveStatus === 'saved' && <><Check size={12} /> Salvo{lastSavedAt ? ` às ${lastSavedAt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : ''}</>}
-            {saveStatus === 'error' && <><CloudOff size={12} /> Falha ao salvar — tente editar novamente</>}
+            {(saveStatus === 'saved' || saveStatus === 'idle') && <><Check size={12} /> Salvo{lastSavedAt ? ` às ${lastSavedAt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : ''}</>}
+            {saveStatus === 'error' && <><CloudOff size={12} /> Não salvo <button type="button" className={styles.retryButton} onClick={() => void saver.flush()}>Tentar de novo</button></>}
           </span>
         </div>
         <div className={styles.toolbar}>
@@ -198,12 +192,12 @@ export default function FileEditorPage() {
         <div className={styles.editorColumn}>
           <section className={styles.editorSurface} aria-label="Texto da ficha">
             <div className={styles.fieldLabel}>Nome</div>
-            <input className={styles.nameInput} value={name} onChange={(e) => setName(e.target.value)} aria-label="Nome" />
+            <input className={styles.nameInput} value={name} onChange={(e) => editName(e.target.value)} aria-label="Nome" />
             <div className={styles.fieldLabel}>Resumo</div>
             <textarea
               className={styles.descriptionInput}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
+              value={file.description ?? ''}
+              onChange={(e) => edit({ description: e.target.value })}
               placeholder="Descrição curta..."
               rows={2}
               aria-label="Resumo"
@@ -211,8 +205,8 @@ export default function FileEditorPage() {
             <div className={styles.contentLabel}>Conteúdo</div>
             <textarea
               className={styles.contentInput}
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
+              value={file.content ?? ''}
+              onChange={(e) => edit({ content: e.target.value })}
               placeholder="Anotações, texto completo, ficha, o que for necessário para este arquivo..."
               aria-label="Conteúdo"
             />

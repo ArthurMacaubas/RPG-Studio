@@ -23,6 +23,12 @@
   --color-accent-secondary: #86aaa2;
   --color-accent-secondary-muted: rgba(134, 170, 162, 0.13);
 
+  --color-on-accent: #101512;
+  --color-well: rgba(7, 11, 13, 0.34);
+  --color-overlay: rgba(4, 8, 9, 0.72);
+  --color-board: #0d1416;
+  --panel-background: linear-gradient(145deg, rgba(23, 35, 38, 0.92), rgba(14, 23, 25, 0.94));
+
   --color-warning: #e5ac68;
   --color-danger: #de7d78;
   --color-success: #88c799;
@@ -93,19 +99,25 @@
 
   --color-text-primary: #172321;
   --color-text: var(--color-text-primary);
-  --color-text-secondary: #60716c;
+  --color-text-secondary: #52625d;
   --color-text-muted: var(--color-text-secondary);
-  --color-text-faint: #98a6a0;
+  --color-text-faint: #667670;
 
-  --color-accent: #94723a;
-  --color-accent-hover: #765721;
+  --color-accent: #846330;
+  --color-accent-hover: #6b4e1d;
   --color-accent-muted: rgba(148, 114, 58, 0.12);
-  --color-accent-secondary: #4d7b71;
+  --color-accent-secondary: #3f6b61;
   --color-accent-secondary-muted: rgba(77, 123, 113, 0.1);
 
-  --color-warning: #a96f26;
-  --color-danger: #b45450;
-  --color-success: #37875a;
+  --color-on-accent: #ffffff;
+  --color-well: rgba(42, 68, 61, 0.045);
+  --color-overlay: rgba(23, 35, 33, 0.46);
+  --color-board: #eceee7;
+  --panel-background: var(--color-surface);
+
+  --color-warning: #8f5a17;
+  --color-danger: #a8433f;
+  --color-success: #2b7049;
   --color-info: #2e7489;
 
   --shadow-panel: 0 1px 0 rgba(20, 38, 31, 0.03), 0 14px 35px rgba(28, 46, 38, 0.08);

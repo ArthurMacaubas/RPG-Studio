@@ -1,8 +1,7 @@
-import { AuthForm } from '@/components/AuthForm';
-import { safeNextPath } from '@/lib/safeNextPath';
+import { redirect } from 'next/navigation';
+import { safeNextPath, withNext } from '@/lib/safeNextPath';
 
-export const dynamic = 'force-dynamic';
-
+/** Endereço antigo do cadastro, mantido para links já compartilhados. */
 export default function RegisterPage({ searchParams }: { searchParams: { next?: string | string[] } }) {
-  return <AuthForm mode="register" next={safeNextPath(searchParams.next)} />;
+  redirect(withNext('/registro', safeNextPath(searchParams.next)) as never);
 }

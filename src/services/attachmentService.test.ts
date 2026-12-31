@@ -40,4 +40,10 @@ describe('attachmentService.read', () => {
     mocks.file.mockResolvedValue({ id: 'f1' });
     await expect(attachmentService.read('a1')).resolves.toMatchObject({ isInline: true });
   });
+
+  it('confere o acesso mesmo quando o navegador já tem a cópia', async () => {
+    await expect(attachmentService.read('a1', true)).rejects.toMatchObject({ status: 404 });
+    mocks.viewer.mockResolvedValue({ kind: 'OWNER', userId: 'u1' });
+    await expect(attachmentService.read('a1', true)).resolves.toBeNull();
+  });
 });

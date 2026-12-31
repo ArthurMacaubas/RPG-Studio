@@ -54,7 +54,7 @@ export default async function HomePage() {
               )}
               <div className={styles.cardMeta}>
                 <span>{campaign.role === 'OWNER' ? 'Mestre' : 'Jogador'}</span>
-                {campaign._count && <><span>{campaign._count.files} arquivos</span><span>{campaign._count.sessions} sessões</span></>}
+                {campaign._count && <><span>{campaign._count.files} {campaign._count.files === 1 ? 'arquivo' : 'arquivos'}</span><span>{campaign._count.sessions} {campaign._count.sessions === 1 ? 'sessão' : 'sessões'}</span></>}
               </div>
             </Link>
           ))}
