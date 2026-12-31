@@ -45,6 +45,8 @@ export async function getCampaignAccess(campaignId: string, options: AccessOptio
 
   const membership = await findMembership(campaignId, user.id);
   if (!membership) throw new AccessDeniedError();
+  // Arquivar tira a campanha dos jogadores até o Mestre restaurar.
+  if (campaign.isArchived) throw new AccessDeniedError('Campanha não encontrada.', 404);
   if (options.write) throw new AccessDeniedError('Jogadores têm acesso somente de leitura.', 403);
   return { campaign, role: 'PLAYER', user };
 }

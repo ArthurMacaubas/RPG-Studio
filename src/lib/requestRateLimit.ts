@@ -1,3 +1,5 @@
+import { plural } from '@/lib/plural';
+
 export type RateLimitPolicy = {
   windowMs: number;
   maxFailures: number;
@@ -187,7 +189,7 @@ export type RequestRateLimitAttempt = {
 const authenticationRateLimiter = new InMemoryRateLimiter();
 const distinctIpPerEmailLimiter = new DistinctIpPerEmailLimiter();
 
-export function createRequestRateLimitAttempt(input: { scope: 'login' | 'register' | 'invite-accept'; request: Request; email?: string }): RequestRateLimitAttempt {
+export function createRequestRateLimitAttempt(input: { scope: 'login' | 'register' | 'invite-accept' | 'password'; request: Request; email?: string }): RequestRateLimitAttempt {
   const email = normalizeEmail(input.email);
   const ip = getClientIp(input.request);
   const keys = Array.from(new Set([
@@ -225,5 +227,5 @@ export function rateLimitHeaders(retryAfter: number): HeadersInit {
 }
 
 export function rateLimitMessage(retryAfter: number) {
-  return `Muitas tentativas. Aguarde cerca de ${retryAfter} segundo(s) antes de tentar novamente.`;
+  return `Muitas tentativas. Aguarde cerca de ${plural(retryAfter, 'segundo', 'segundos')} antes de tentar novamente.`;
 }

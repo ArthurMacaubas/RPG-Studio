@@ -110,10 +110,19 @@ export const authApi = {
   },
   me() {
     return request<{ user: PublicUser | null }>('/api/auth/me');
+  },
+  updateName(name: string) {
+    return request<{ user: PublicUser }>('/api/auth/me', { method: 'PATCH', body: JSON.stringify({ name }) });
+  },
+  changePassword(input: { currentPassword: string; newPassword: string }) {
+    return request<{ success: true }>('/api/auth/password', { method: 'POST', body: JSON.stringify(input) });
   }
 };
 
 export const invitesApi = {
+  leave(campaignId: string) {
+    return request<{ success: true }>(`/api/campaigns/${campaignId}/members/me`, { method: 'DELETE' });
+  },
   async listReceived() {
     const response = await request<{ invites: ReceivedInvite[] }>('/api/invites');
     return response.invites ?? [];
@@ -354,6 +363,12 @@ export const campaignsApi = {
   },
   create(input: { name: string; description?: string; system: Campaign['system'] }) {
     return request<Campaign>('/api/campaigns', { method: 'POST', body: JSON.stringify(input) });
+  },
+  update(id: string, input: { name?: string; description?: string; isArchived?: boolean }) {
+    return request<Campaign>(`/api/campaigns/${id}`, { method: 'PATCH', body: JSON.stringify(input) });
+  },
+  remove(id: string) {
+    return request<{ ok: true }>(`/api/campaigns/${id}`, { method: 'DELETE' });
   }
 };
 

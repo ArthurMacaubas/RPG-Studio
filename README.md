@@ -42,6 +42,10 @@ roteiro e o checklist dele. Os arquivos do tipo Sessão continuam na Biblioteca.
 
 O jogador tem uma área própria (`/jogador`) com personagem, descobertas e mensagens do Mestre. Ao abrir uma tela do Mestre pelo endereço, ele é levado de volta para essa área; a autorização dos dados continua no servidor.
 
+Em Configurações, o Mestre renomeia, arquiva, restaura ou exclui a campanha;
+arquivada, ela sai da lista e os jogadores perdem o acesso. Nome e senha da conta
+ficam em `/conta`.
+
 ## Convenções
 
 - **Servidor:** rotas em `src/app/api` só validam a entrada e chamam
@@ -53,7 +57,7 @@ O jogador tem uma área própria (`/jogador`) com personagem, descobertas e mens
 - **Telas:** `PageHeader`, `Button`, `Panel` e `EmptyState` (`src/components/ui`).
   Ações que podem falhar passam por `useAction`; as que apagam algo pedem
   confirmação com `useConfirm`; campos com salvamento automático usam
-  `useAutosave`.
+  `useAutosave`; os quadros navegam com `useBoardCanvas` (mouse, toque e pinça).
 - **Cores** vêm das variáveis de `src/styles/globals.css`, que têm versão clara e
   escura. Não fixe cores nos componentes.
 

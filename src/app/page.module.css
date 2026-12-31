@@ -30,3 +30,7 @@
 @media (max-width: 480px) { .page { padding-inline: 16px; } .grid { grid-template-columns: 1fr; } }
 .invitesLink { color: var(--color-text-muted); font-size: 12px; font-weight: 700; text-underline-offset: 3px; }
 .invitesLink:hover { color: var(--color-accent); }
+.archived { margin-top: 32px; color: var(--color-text-muted); font-size: 13px; }
+.archived summary { cursor: pointer; font-weight: 700; }
+.archived ul { display: grid; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
+.archived a { color: var(--color-text); text-underline-offset: 3px; }

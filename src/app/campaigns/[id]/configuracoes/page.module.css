@@ -1,5 +1,7 @@
 .page {
+  display: grid;
   max-width: 980px;
+  gap: 16px;
 }
 
 .panel {

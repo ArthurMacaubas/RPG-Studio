@@ -1,14 +1,18 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useParams } from 'next/navigation';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeftRight, ExternalLink, Plus, Link2, ZoomIn, ZoomOut, Maximize, Lightbulb, SlidersHorizontal, Layers3, Bookmark, Wand2, Search, Stethoscope } from 'lucide-react';
 import { FileTypeIcon } from '@/components/fileTypeIcon';
 import { AddToBoardModal } from '@/components/AddToBoardModal';
 import { useToast } from '@/components/ui/ToastProvider';
 import { boardAnnotationsApi, boardApi, boardViewsApi, filesApi, hypothesesApi, relationshipsApi } from '@/lib/api';
 import type { BoardEdgeItem, BoardNodeItem, CampaignFile, CompilerIssue, InvestigationBoardGroup, InvestigationBoardPinItem, InvestigationBoardViewItem, InvestigationBoardViewKind, InvestigationBoardViewSnapshot, RelationshipImportance, RelationshipVisibility } from '@/types';
+import { useConfirm } from '@/components/ui/ConfirmProvider';
+import { useAction } from '@/hooks/useAction';
+import { useBoardCanvas } from '@/hooks/useBoardCanvas';
+import { plural } from '@/lib/plural';
+import { BoardEdgePanel, EDGE_COLORS } from './BoardEdgePanel';
 import HypothesesPanel from './HypothesesPanel';
 import BoardToolsMenu, { type BoardPanel } from './BoardToolsMenu';
 import InvestigationFiltersPanel, { DEFAULT_INVESTIGATION_FILTERS, type InvestigationFilterState } from './InvestigationFiltersPanel';
@@ -24,7 +28,6 @@ import InvestigationDiagnosticsPanel from './InvestigationDiagnosticsPanel';
 import { parseContextTargetId } from '../sessoes/sessionContextSelectors';
 import styles from './page.module.css';
 
-const EDGE_COLORS = ['#de7d78', '#e5ac68', '#88c799', '#c8a66a', '#86aaa2', '#edf3ee'];
 const NODE_WIDTH = 150;
 const NODE_HEIGHT = 54;
 const OFFICIAL_IMPORTANCE_LABELS: Record<RelationshipImportance, string> = { CRITICAL: 'Crítica', IMPORTANT: 'Importante', NORMAL: 'Normal', OPTIONAL: 'Opcional' };
@@ -41,8 +44,6 @@ export default function InvestigationBoardPage() {
 
   const [nodes, setNodes] = useState<BoardNodeItem[]>([]);
   const [edges, setEdges] = useState<BoardEdgeItem[]>([]);
-  const [pan, setPan] = useState({ x: 60, y: 40 });
-  const [zoom, setZoom] = useState(1);
   const [showAddModal, setShowAddModal] = useState(false);
   const [connectMode, setConnectMode] = useState(false);
   const [connectSourceId, setConnectSourceId] = useState<string | null>(null);
@@ -78,15 +79,16 @@ export default function InvestigationBoardPage() {
   const [selectedPathIndex, setSelectedPathIndex] = useState(0);
   const { toast } = useToast();
 
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const panState = useRef<{ panning: boolean; startX: number; startY: number; originX: number; originY: number }>({
-    panning: false,
-    startX: 0,
-    startY: 0,
-    originX: 0,
-    originY: 0
-  });
-  const dragState = useRef<{ nodeId: string; startX: number; startY: number; nodeX: number; nodeY: number } | null>(null);
+  const confirm = useConfirm();
+  const run = useAction();
+  const dragState = useRef<{ node: BoardNodeItem; startX: number; startY: number; x: number; y: number; moved: boolean } | null>(null);
+  const placeNode = useCallback((id: string, x: number, y: number) => setNodes((current) => current.map((node) => node.id === id ? { ...node, x, y } : node)), []);
+  const cancelDrag = useCallback(() => {
+    const drag = dragState.current;
+    dragState.current = null;
+    if (drag?.moved) placeNode(drag.node.id, drag.node.x, drag.node.y);
+  }, [placeNode]);
+  const { attach, wrapRef, worldRef, pan, zoom, panning, setPan, setZoom, zoomBy, fit, onPointerDownCapture, wasDragged } = useBoardCanvas({ onPinch: cancelDrag });
   const handledFileRequest = useRef<string | null>(null);
 
   async function load() {
@@ -158,98 +160,73 @@ export default function InvestigationBoardPage() {
     return () => { cancelled = true; };
   }, [campaignId, toast]);
 
-  // ---- pan & zoom ----
-  function onWrapMouseDown(e: React.MouseEvent) {
-    if (e.target !== wrapRef.current && !(e.target as HTMLElement).classList.contains(styles.world ?? '')) return;
-    panState.current = { panning: true, startX: e.clientX, startY: e.clientY, originX: pan.x, originY: pan.y };
-  }
-
-  const onWindowMouseMove = useCallback(
-    (e: MouseEvent) => {
-      if (panState.current.panning) {
-        const dx = e.clientX - panState.current.startX;
-        const dy = e.clientY - panState.current.startY;
-        setPan({ x: panState.current.originX + dx, y: panState.current.originY + dy });
-      }
-      if (dragState.current) {
-        const dx = (e.clientX - dragState.current.startX) / zoom;
-        const dy = (e.clientY - dragState.current.startY) / zoom;
-        const nodeId = dragState.current.nodeId;
-        const nx = dragState.current.nodeX + dx;
-        const ny = dragState.current.nodeY + dy;
-        setNodes((prev) => prev.map((n) => (n.id === nodeId ? { ...n, x: nx, y: ny } : n)));
-      }
-    },
-    [zoom]
-  );
-
-  const onWindowMouseUp = useCallback(() => {
-    panState.current.panning = false;
-    if (dragState.current) {
-      const node = nodes.find((n) => n.id === dragState.current!.nodeId);
-      if (node) boardApi.moveNode(node.fileId, node.x, node.y);
-      dragState.current = null;
-    }
-  }, [nodes]);
-
+  // ---- arrastar cartões ----
   useEffect(() => {
-    window.addEventListener('mousemove', onWindowMouseMove);
-    window.addEventListener('mouseup', onWindowMouseUp);
-    return () => {
-      window.removeEventListener('mousemove', onWindowMouseMove);
-      window.removeEventListener('mouseup', onWindowMouseUp);
+    const onMove = (event: PointerEvent) => {
+      const drag = dragState.current;
+      if (!drag) return;
+      const dx = event.clientX - drag.startX;
+      const dy = event.clientY - drag.startY;
+      // Um toque sempre treme um pouco; só vira arrasto depois de alguns pixels.
+      if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+      drag.moved = true;
+      drag.x = drag.node.x + dx / zoom;
+      drag.y = drag.node.y + dy / zoom;
+      placeNode(drag.node.id, drag.x, drag.y);
     };
-  }, [onWindowMouseMove, onWindowMouseUp]);
-
-  function onWheel(e: React.WheelEvent) {
-    e.preventDefault();
-    setZoom((z) => Math.min(2, Math.max(0.3, z - e.deltaY * 0.001)));
-  }
-
-  function resetView() {
-    setPan({ x: 60, y: 40 });
-    setZoom(1);
-  }
+    const onUp = () => {
+      const drag = dragState.current;
+      dragState.current = null;
+      if (!drag?.moved) return;
+      void run(() => boardApi.moveNode(drag.node.fileId, drag.x, drag.y), 'A posição não foi salva').then((saved) => {
+        if (!saved) placeNode(drag.node.id, drag.node.x, drag.node.y);
+      });
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', cancelDrag);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', cancelDrag);
+    };
+  }, [cancelDrag, placeNode, run, zoom]);
 
   // ---- nodes ----
-  function onNodeMouseDown(node: BoardNodeItem, e: React.MouseEvent) {
-    e.stopPropagation();
-    if (connectMode || layoutPreview) return;
-    dragState.current = { nodeId: node.id, startX: e.clientX, startY: e.clientY, nodeX: node.x, nodeY: node.y };
+  function onNodePointerDown(node: BoardNodeItem, event: React.PointerEvent) {
+    if (connectMode || layoutPreview || event.button !== 0 || !event.isPrimary) return;
+    dragState.current = { node, startX: event.clientX, startY: event.clientY, x: node.x, y: node.y, moved: false };
   }
 
-  function onNodeClick(node: BoardNodeItem, e: React.MouseEvent) {
-    e.stopPropagation();
-    if (!connectMode) return;
+  function pickForConnection(node: BoardNodeItem) {
     if (!connectSourceId) {
       setConnectSourceId(node.id);
       return;
     }
-    if (connectSourceId === node.id) {
-      setConnectSourceId(null);
-      return;
-    }
-    boardApi
-      .createEdge({ campaignId, fromNodeId: connectSourceId, toNodeId: node.id, color: EDGE_COLORS[3] })
-      .then((edge) => {
-        setEdges((prev) => [...prev, edge]);
-        toast({ tone: 'success', title: 'Conexão criada', message: 'O fio foi adicionado ao quadro.' });
-      })
-      .catch((error) => toast({ tone: 'error', title: 'Não foi possível conectar', message: error instanceof Error ? error.message : 'Tente novamente.' }));
     setConnectSourceId(null);
+    if (connectSourceId === node.id) return;
+    void run(async () => {
+      const edge = await boardApi.createEdge({ campaignId, fromNodeId: connectSourceId, toNodeId: node.id, color: EDGE_COLORS[3] });
+      setEdges((prev) => [...prev, edge]);
+    }, 'Não foi possível conectar', 'Conexão criada');
   }
 
-  async function removeNode(nodeId: string) {
-    await boardApi.removeNode(nodeId);
-    load();
+  async function removeNode(node: BoardNodeItem) {
+    const connected = edges.filter((edge) => edge.fromNodeId === node.id || edge.toNodeId === node.id).length;
+    if (connected && !(await confirm({ title: `Tirar “${node.file.name}” do quadro?`, message: `${plural(connected, 'conexão deste cartão também sai', 'conexões deste cartão também saem')}. A ficha continua na Biblioteca.`, confirmLabel: 'Tirar do quadro' }))) return;
+    if (!(await run(() => boardApi.removeNode(node.id), 'Não foi possível tirar do quadro'))) return;
+    setNodes((current) => current.filter((item) => item.id !== node.id));
+    setEdges((current) => current.filter((edge) => edge.fromNodeId !== node.id && edge.toNodeId !== node.id));
   }
 
   async function handlePickFile(file: CampaignFile) {
     const centerX = (-pan.x + (wrapRef.current?.clientWidth ?? 800) / 2) / zoom - NODE_WIDTH / 2;
     const centerY = (-pan.y + (wrapRef.current?.clientHeight ?? 500) / 2) / zoom - NODE_HEIGHT / 2;
-    const node = await boardApi.dropFile(campaignId, file.id, centerX, centerY);
-    setNodes((prev) => [...prev, node]);
     setShowAddModal(false);
+    await run(async () => {
+      const node = await boardApi.dropFile(campaignId, file.id, centerX, centerY);
+      setNodes((prev) => [...prev.filter((item) => item.id !== node.id), node]);
+    }, 'Não foi possível adicionar ao quadro');
   }
 
   const focusFile = useCallback((fileId: string) => {
@@ -265,7 +242,7 @@ export default function InvestigationBoardPage() {
     setPan({ x: width / 2 - (node.x + NODE_WIDTH / 2) * focusZoom, y: height / 2 - (node.y + NODE_HEIGHT / 2) * focusZoom });
     setHighlightedFileIds(new Set([fileId]));
     window.setTimeout(() => setHighlightedFileIds(new Set()), 1800);
-  }, [nodes, toast, zoom]);
+  }, [nodes, setPan, setZoom, toast, wrapRef, zoom]);
 
   const addEvidenceToBoard = useCallback(async (fileId: string) => {
     if (nodes.some((node) => node.fileId === fileId)) {
@@ -284,7 +261,7 @@ export default function InvestigationBoardPage() {
       toast({ tone: 'error', title: 'Não foi possível adicionar', message: 'A ficha não pôde ser adicionada ao quadro.' });
       throw error;
     }
-  }, [campaignId, focusFile, nodes, pan.x, pan.y, toast, zoom]);
+  }, [campaignId, focusFile, nodes, pan.x, pan.y, toast, wrapRef, zoom]);
 
   const boardFileIds = useMemo(() => new Set(nodes.map((node) => node.fileId)), [nodes]);
   const importantRelationshipFileIds = useMemo(() => new Set(officialRelationships.filter((relationship) => relationship.importance === 'CRITICAL' || relationship.importance === 'IMPORTANT').flatMap((relationship) => [relationship.sourceId, relationship.targetId])), [officialRelationships]);
@@ -605,7 +582,10 @@ export default function InvestigationBoardPage() {
     const length = Math.max(1, Math.sqrt(dx * dx + dy * dy));
     const midX = (from.x + to.x) / 2;
     const midY = (from.y + to.y) / 2;
-    const curve = 18;
+    // Com um fio entre as mesmas fichas, a relação faz uma curva maior para os dois continuarem clicáveis.
+    const pair = [nodes.find((node) => node.fileId === sourceId)?.id, nodes.find((node) => node.fileId === targetId)?.id];
+    const hasWire = edges.some((edge) => pair.includes(edge.fromNodeId) && pair.includes(edge.toNodeId));
+    const curve = hasWire ? 64 : 18;
     const controlX = midX - (dy / length) * curve;
     const controlY = midY + (dx / length) * curve;
     return { labelX: (from.x + 2 * controlX + to.x) / 4, labelY: (from.y + 2 * controlY + to.y) / 4, path: `M ${from.x} ${from.y} Q ${controlX} ${controlY} ${to.x} ${to.y}` };
@@ -614,21 +594,6 @@ export default function InvestigationBoardPage() {
   function officialRelationshipLabel(relationship: typeof officialRelationships[number]) {
     const direction = relationship.type.directional ? '→' : '↔';
     return `${direction} ${relationship.type.name}`;
-  }
-
-  async function updateSelectedEdge(patch: Partial<Pick<BoardEdgeItem, 'label' | 'color' | 'description' | 'curve'>>) {
-    if (!selectedEdge) return;
-    const updated = { ...selectedEdge, ...patch };
-    setSelectedEdge(updated);
-    setEdges((prev) => prev.map((e) => (e.id === updated.id ? updated : e)));
-    await boardApi.updateEdge(updated.id, patch);
-  }
-
-  async function deleteSelectedEdge() {
-    if (!selectedEdge) return;
-    await boardApi.removeEdge(selectedEdge.id);
-    setEdges((prev) => prev.filter((e) => e.id !== selectedEdge.id));
-    setSelectedEdge(null);
   }
 
   async function createPin(input: { text: string; x: number; y: number; color?: string }) {
@@ -765,14 +730,14 @@ export default function InvestigationBoardPage() {
               { panel: 'diagnostics', label: 'Diagnósticos', hint: 'Pontas soltas da investigação', icon: <Stethoscope size={15} />, badge: diagnosticIssues.length ? String(diagnosticIssues.length) : undefined, disabled: Boolean(layoutPreview) }
             ]}
           />
-          <button className={styles.toolButton} onClick={() => setZoom((z) => Math.max(0.3, z - 0.1))} aria-label="Diminuir zoom">
+          <button className={styles.toolButton} onClick={() => zoomBy(-0.1)} aria-label="Diminuir zoom">
             <ZoomOut size={13} />
           </button>
           <span className={styles.zoomLabel}>{Math.round(zoom * 100)}%</span>
-          <button className={styles.toolButton} onClick={() => setZoom((z) => Math.min(2, z + 0.1))} aria-label="Aumentar zoom">
+          <button className={styles.toolButton} onClick={() => zoomBy(0.1)} aria-label="Aumentar zoom">
             <ZoomIn size={13} />
           </button>
-          <button className={styles.toolButton} onClick={resetView} aria-label="Centralizar">
+          <button className={styles.toolButton} onClick={() => fit(filteredNodes, { width: NODE_WIDTH, height: NODE_HEIGHT })} aria-label="Ver todos os cartões" title="Ver todos os cartões">
             <Maximize size={13} />
           </button>
           {hasFocus && <button className={styles.toolButton} onClick={clearFocus} aria-label="Limpar foco e destaques">Limpar foco</button>}
@@ -780,10 +745,9 @@ export default function InvestigationBoardPage() {
       </div>
 
       <div
-        ref={wrapRef}
-        className={`${styles.canvasWrap} ${panState.current.panning ? styles.canvasWrapPanning : ''} ${connectMode ? styles.canvasWrapConnecting : ''}`}
-        onMouseDown={onWrapMouseDown}
-        onWheel={onWheel}
+        ref={attach}
+        className={`${styles.canvasWrap} ${panning ? styles.canvasWrapPanning : ''} ${connectMode ? styles.canvasWrapConnecting : ''}`}
+        onPointerDownCapture={onPointerDownCapture}
       >
         {pendingFileFocusId && allFiles.some((file) => file.id === pendingFileFocusId) && (
           <div className={styles.contextBanner} role="status">
@@ -795,7 +759,7 @@ export default function InvestigationBoardPage() {
 
         {nodes.length === 0 ? (
           <div className={styles.emptyHint} role="status">
-            Arraste arquivos para cá — clique em &quot;Adicionar&quot; para escolher o primeiro.
+            O quadro está vazio. Use &quot;Adicionar&quot; para escolher a primeira ficha.
           </div>
         ) : !filters.layers.files ? (
           <div className={styles.emptyHint} role="status">
@@ -807,7 +771,7 @@ export default function InvestigationBoardPage() {
           </div>
         ) : null}
 
-        <div className={styles.world} style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}>
+        <div ref={worldRef} className={styles.world} style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}>
           {filters.layers.annotations && visibleGroups.map((group) => <div key={group.id} className={styles.boardGroup} style={{ left: group.x, top: group.y, width: group.width, height: group.height, color: group.color, borderColor: group.color, backgroundColor: `${group.color}18` }} role="note" aria-label={`Agrupamento ${group.name}, ${group.items.length} fichas`}><strong>{group.name}</strong><small>{group.items.length} ficha{group.items.length === 1 ? '' : 's'}</small></div>)}
           {filters.layers.annotations && visiblePins.map((pin) => <div key={pin.id} className={styles.boardPin} style={{ left: pin.x, top: pin.y, background: pin.color }} role="note" aria-label={`Pin: ${pin.text}`} title={pin.text}><span>•</span></div>)}
           <svg className={styles.svgLayer} viewBox="-4000 -4000 8000 8000" preserveAspectRatio="none" aria-label="Ligações do quadro de investigação">
@@ -893,28 +857,16 @@ export default function InvestigationBoardPage() {
               tabIndex={0}
               aria-label={`${node.file.name}. ${connectMode ? 'Selecione para criar uma conexão.' : 'Pressione Enter para abrir o arquivo.'}`}
               aria-pressed={connectSourceId === node.id}
-              onMouseDown={(e) => onNodeMouseDown(node, e)}
-              onClick={(e) => onNodeClick(node, e)}
+              onPointerDown={(event) => onNodePointerDown(node, event)}
+              onClick={(event) => { if (connectMode && !wasDragged(event)) pickForConnection(node); }}
               onKeyDown={(event) => {
-                if (event.key !== 'Enter' && event.key !== ' ') return;
+                if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
                 event.preventDefault();
                 if (!connectMode) {
                   router.push(`/campaigns/${campaignId}/arquivos/${node.fileId}` as never);
                   return;
                 }
-                if (!connectSourceId) {
-                  setConnectSourceId(node.id);
-                  return;
-                }
-                if (connectSourceId === node.id) {
-                  setConnectSourceId(null);
-                  return;
-                }
-                boardApi.createEdge({ campaignId, fromNodeId: connectSourceId, toNodeId: node.id, color: EDGE_COLORS[3] }).then((edge) => {
-                  setEdges((prev) => [...prev, edge]);
-                  setConnectSourceId(null);
-                  toast({ tone: 'success', title: 'Conexão criada', message: 'O fio foi adicionado ao quadro.' });
-                }).catch((error) => toast({ tone: 'error', title: 'Não foi possível conectar', message: error instanceof Error ? error.message : 'Tente novamente.' }));
+                pickForConnection(node);
               }}
               onDoubleClick={() => !connectMode && router.push(`/campaigns/${campaignId}/arquivos/${node.fileId}` as never)}
             >
@@ -925,12 +877,15 @@ export default function InvestigationBoardPage() {
               <div className={styles.nodeName}>{node.file.name}</div>
               <button
                 className={styles.nodeRemove}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  void removeNode(node.id);
+                type="button"
+                onPointerDown={(event) => event.stopPropagation()}
+                onDoubleClick={(event) => event.stopPropagation()}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  void removeNode(node);
                 }}
                 disabled={Boolean(layoutPreview)}
-                aria-label="Remover do quadro"
+                aria-label={`Tirar ${node.file.name} do quadro`}
               >
                 ×
               </button>
@@ -1040,8 +995,8 @@ export default function InvestigationBoardPage() {
           <aside className={styles.officialRelationshipPanel} tabIndex={-1} onMouseDown={(event) => event.stopPropagation()} onKeyDown={(event) => { if (event.key === 'Escape') setSelectedOfficialRelationshipId(null); }} aria-label="Detalhes da relação oficial">
             <div className={styles.officialRelationshipPanelTitle}><div><span className={styles.officialRelationshipEyebrow}><ArrowLeftRight size={13} /> Relação oficial</span><strong>{officialRelationshipLabel(selectedOfficialRelationship)}</strong></div><button type="button" className={styles.officialRelationshipClose} onClick={() => setSelectedOfficialRelationshipId(null)} aria-label="Fechar detalhes da relação oficial">×</button></div>
             <dl className={styles.officialRelationshipDetails}>
-              <div><dt>Origem</dt><dd>{nodes.find((node) => node.fileId === selectedOfficialRelationship.sourceId)?.file.name ?? 'Fora do canvas'}</dd></div>
-              <div><dt>Destino</dt><dd>{nodes.find((node) => node.fileId === selectedOfficialRelationship.targetId)?.file.name ?? 'Fora do canvas'}</dd></div>
+              <div><dt>Origem</dt><dd>{nodes.find((node) => node.fileId === selectedOfficialRelationship.sourceId)?.file.name ?? 'Fora do quadro'}</dd></div>
+              <div><dt>Destino</dt><dd>{nodes.find((node) => node.fileId === selectedOfficialRelationship.targetId)?.file.name ?? 'Fora do quadro'}</dd></div>
               <div><dt>Tipo</dt><dd>{selectedOfficialRelationship.type.name}</dd></div>
               <div><dt>Importância</dt><dd>{OFFICIAL_IMPORTANCE_LABELS[selectedOfficialRelationship.importance]}</dd></div>
               <div><dt>Visibilidade</dt><dd>{OFFICIAL_VISIBILITY_LABELS[selectedOfficialRelationship.visibility]}</dd></div>
@@ -1056,52 +1011,14 @@ export default function InvestigationBoardPage() {
           </aside>
         )}
 
-        {selectedEdge && (
-          <div className={styles.edgePanel} tabIndex={-1} onMouseDown={(e) => e.stopPropagation()} onKeyDown={(event) => { if (event.key === 'Escape') setSelectedEdge(null); if (event.key === 'Delete') void deleteSelectedEdge(); }}>
-            <div className={styles.edgePanelTitle}>Conexão <span className={styles.edgeKeyboardHint}>Esc fecha · Delete exclui</span></div>
-            <div className={styles.edgePanelField}>
-              <label className={styles.edgePanelLabel}>Nome</label>
-              <input
-                className={styles.edgeInput}
-                value={selectedEdge.label ?? ''}
-                onChange={(e) => updateSelectedEdge({ label: e.target.value })}
-              />
-            </div>
-            <div className={styles.edgePanelField}>
-              <label className={styles.edgePanelLabel}>Cor</label>
-              <div className={styles.edgeColorRow}>
-                {EDGE_COLORS.map((color) => (
-                  <button
-                    key={color}
-                    className={`${styles.edgeColorSwatch} ${selectedEdge.color === color ? styles.edgeColorSwatchActive : ''}`}
-                    style={{ background: color }}
-                    onClick={() => updateSelectedEdge({ color })}
-                    aria-label={`Cor ${color}`}
-                  />
-                ))}
-              </div>
-            </div>
-            <div className={styles.edgePanelField}>
-              <label className={styles.edgePanelLabel}>Curvatura <output>{selectedEdge.curve ?? 0}</output></label>
-              <input className={styles.edgeRange} type="range" min={-180} max={180} step={5} value={selectedEdge.curve ?? 0} onChange={(e) => updateSelectedEdge({ curve: Number(e.target.value) })} aria-label="Curvatura da conexão" />
-            </div>
-            <div className={styles.edgePanelField}>
-              <label className={styles.edgePanelLabel}>Descrição</label>
-              <textarea
-                className={styles.edgeTextarea}
-                value={selectedEdge.description ?? ''}
-                onChange={(e) => updateSelectedEdge({ description: e.target.value })}
-              />
-            </div>
-            <div className={styles.edgePanelActions}>
-              <button className={styles.edgeDeleteButton} onClick={deleteSelectedEdge}>
-                Excluir conexão
-              </button>
-              <button className={styles.edgeCloseButton} onClick={() => setSelectedEdge(null)}>
-                Fechar
-              </button>
-            </div>
-          </div>
+        {selectedEdge && edges.some((edge) => edge.id === selectedEdge.id) && (
+          <BoardEdgePanel
+            key={selectedEdge.id}
+            edge={selectedEdge}
+            onChange={(updated) => setEdges((current) => current.map((edge) => edge.id === updated.id ? updated : edge))}
+            onRemoved={(id) => { setEdges((current) => current.filter((edge) => edge.id !== id)); setSelectedEdge(null); }}
+            onClose={() => setSelectedEdge(null)}
+          />
         )}
       </div>
 
