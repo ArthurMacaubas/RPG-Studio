@@ -15,6 +15,7 @@ import { PlayerRelationshipsPanel } from '@/components/PlayerRelationshipsPanel'
 import { PlayerBriefingTimeline } from '@/components/PlayerBriefingTimeline';
 import type { Attachment, CampaignFile, FileType, PublicCampaignData, SheetData } from '@/types';
 import { FILE_TYPE_LABELS, SYSTEM_LABELS } from '@/types';
+import { useDialog } from '@/hooks/useDialog';
 import styles from './page.module.css';
 
 function isImageAttachment(attachment: Attachment) {
@@ -31,6 +32,7 @@ export default function AuthenticatedPlayerPage({ params, searchParams }: { para
   const [query, setQuery] = useState('');
   const [type, setType] = useState<FileType | 'ALL'>('ALL');
   const [selected, setSelected] = useState<CampaignFile | null>(null);
+  const dialogRef = useDialog<HTMLElement>(Boolean(selected), () => setSelected(null));
   const [error, setError] = useState(false);
 
   useEffect(() => {
@@ -76,6 +78,6 @@ export default function AuthenticatedPlayerPage({ params, searchParams }: { para
       ...(data.briefing || data.timeline.length > 0 ? [{ id: 'messages', label: 'Mensagens do Mestre', content: <PlayerBriefingTimeline briefing={data.briefing} timeline={data.timeline} /> }] : [])
     ]} />
 
-    {selected && <div className={styles.overlay} role="presentation" onMouseDown={(event) => event.target === event.currentTarget && setSelected(null)}><article className={styles.detail} role="dialog" aria-modal="true" aria-label={`Conteúdo ${selected.name}`}><button type="button" onClick={() => setSelected(null)} className={styles.close} aria-label="Fechar"><X size={17} /></button><div className={styles.detailType}><FileTypeIcon type={selected.type} size={13} /> {FILE_TYPE_LABELS[selected.type]}</div><h2>{selected.name}</h2>{selected.description && <p>{selected.description}</p>}{selected.type === 'CHARACTER' && selectedSheet && <div className={styles.characterSummary}><div><span>Jogador</span><strong>{selectedSheet.playerName || 'Não informado'}</strong></div><div><span>Nível / NEX</span><strong>{selectedSheet.level ?? 1}</strong></div><div><span>Itens</span><strong>{selectedSheet.inventory?.length ?? 0}</strong></div><div><span>Habilidades</span><strong>{selectedSheet.abilities?.length ?? 0}</strong></div></div>}{selectedImages.length > 0 && <div className={styles.detailGallery}>{selectedImages.map((attachment) => <a key={attachment.id} href={attachment.url} target="_blank" rel="noreferrer"><img src={attachment.url} alt={attachment.label ?? selected.name} /></a>)}</div>}{(selected.tags ?? []).length > 0 && <div className={styles.detailTags}>{selected.tags?.map(({ tag }) => <span key={tag.id}>#{tag.name}</span>)}</div>}<div className={styles.content}>{selected.content || 'Este arquivo não possui texto adicional.'}</div></article></div>}
+    {selected && <div className={styles.overlay} role="presentation" onMouseDown={(event) => event.target === event.currentTarget && setSelected(null)}><article ref={dialogRef} tabIndex={-1} className={styles.detail} role="dialog" aria-modal="true" aria-label={`Conteúdo ${selected.name}`}><button type="button" onClick={() => setSelected(null)} className={styles.close} aria-label="Fechar"><X size={17} /></button><div className={styles.detailType}><FileTypeIcon type={selected.type} size={13} /> {FILE_TYPE_LABELS[selected.type]}</div><h2>{selected.name}</h2>{selected.description && <p>{selected.description}</p>}{selected.type === 'CHARACTER' && selectedSheet && <div className={styles.characterSummary}><div><span>Jogador</span><strong>{selectedSheet.playerName || 'Não informado'}</strong></div><div><span>Nível / NEX</span><strong>{selectedSheet.level ?? 1}</strong></div><div><span>Itens</span><strong>{selectedSheet.inventory?.length ?? 0}</strong></div><div><span>Habilidades</span><strong>{selectedSheet.abilities?.length ?? 0}</strong></div></div>}{selectedImages.length > 0 && <div className={styles.detailGallery}>{selectedImages.map((attachment) => <a key={attachment.id} href={attachment.url} target="_blank" rel="noreferrer"><img src={attachment.url} alt={attachment.label ?? selected.name} /></a>)}</div>}{(selected.tags ?? []).length > 0 && <div className={styles.detailTags}>{selected.tags?.map(({ tag }) => <span key={tag.id}>#{tag.name}</span>)}</div>}<div className={styles.content}>{selected.content || 'Este arquivo não possui texto adicional.'}</div></article></div>}
   </main>;
 }

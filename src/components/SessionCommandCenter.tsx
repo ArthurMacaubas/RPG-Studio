@@ -79,6 +79,7 @@ export function SessionCommandCenter({ campaignId, initialPlanId }: SessionComma
   const [publishedCount, setPublishedCount] = useState(0);
   const [publishedTotal, setPublishedTotal] = useState(0);
   const [activity, setActivity] = useState<AuditEventItem[]>([]);
+  const [showAllActivity, setShowAllActivity] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [running, setRunning] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -197,7 +198,7 @@ export function SessionCommandCenter({ campaignId, initialPlanId }: SessionComma
       </div>
       <div className={styles.column}>
         <Panel title="Tempo de mesa" action={<Badge tone={running ? 'success' : 'neutral'}>{running ? 'Ao vivo' : 'Pausado'}</Badge>}><div className={styles.timerCard}><Clock3 size={18} /><strong>{formatElapsed(elapsed)}</strong><div className={styles.timerActions}><Button variant="primary" size="sm" icon={running ? <Pause size={14} /> : <Play size={14} />} onClick={() => setRunning((value) => !value)}>{running ? 'Pausar' : 'Iniciar'}</Button><Button variant="ghost" size="sm" onClick={resetTimer}>Zerar</Button></div></div><div className={styles.quickLinks}><Link href={`/campaigns/${campaignId}/investigacao`}><ListChecks size={14} /> Quadro de investigação</Link><Link href={`/campaigns/${campaignId}/mapa`}><ExternalLink size={14} /> Mapas</Link></div></Panel>
-        <Panel title="Atividade recente" action={<Link href={`/campaigns/${campaignId}/configuracoes`} className={styles.openLink}>Ver tudo <ExternalLink size={13} /></Link>}>{activity.length === 0 ? <p className={styles.muted}>Nada registrado ainda.</p> : <div className={styles.activity}>{activity.slice(0, 5).map((event) => <div className={styles.activityRow} key={event.id}><span className={styles.activityDot} /><div><strong>{describeAudit(event)}</strong><small>{event.actor?.name ?? 'Sistema'} · {new Date(event.createdAt).toLocaleString('pt-BR')}</small></div></div>)}</div>}</Panel>
+        <Panel title="Atividade recente" action={activity.length > 5 && <Button variant="ghost" size="sm" onClick={() => setShowAllActivity((value) => !value)}>{showAllActivity ? 'Ver menos' : 'Ver mais'}</Button>}>{activity.length === 0 ? <p className={styles.muted}>Nada registrado ainda.</p> : <div className={styles.activity}>{activity.slice(0, showAllActivity ? undefined : 5).map((event) => <div className={styles.activityRow} key={event.id}><span className={styles.activityDot} /><div><strong>{describeAudit(event)}</strong><small>{event.actor?.name ?? 'Sistema'} · {new Date(event.createdAt).toLocaleString('pt-BR')}</small></div></div>)}</div>}</Panel>
       </div>
     </div>
   </main>;

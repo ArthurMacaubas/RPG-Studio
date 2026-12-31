@@ -3,6 +3,7 @@
 import type { BoardNodeItem, CampaignFile, InvestigationHypothesis } from '@/types';
 import type { AutoLayoutResult, BoardNodePosition } from '@/services/investigationBoardLayout';
 import type { InvestigationPathsResult, PathMode } from '@/services/investigationBoardPaths';
+import { plural } from '@/lib/plural';
 import styles from './page.module.css';
 
 type LayoutPreview = {
@@ -73,7 +74,7 @@ export default function BoardLayoutPathsPanel({ nodes, files, hypotheses, previe
         {preview && (
           <div className={styles.layoutPreviewCard} role="status">
             <strong>{preview.proposed.length} posições calculadas localmente</strong>
-            <span>{preview.cycleNodeIds.length ? `${preview.cycleNodeIds.length} nó(s) em ciclo foram agrupados na camada final.` : 'Nenhum ciclo exigiu tratamento especial.'}</span>
+            <span>{preview.cycleNodeIds.length ? `${plural(preview.cycleNodeIds.length, 'cartão em ciclo foi agrupado', 'cartões em ciclo foram agrupados')} no final.` : 'Nenhum ciclo exigiu tratamento especial.'}</span>
             <div className={styles.layoutActions}>
               <button type="button" onClick={onCancelLayout} disabled={layoutBusy}>Cancelar prévia</button>
               <button type="button" className={styles.layoutConfirmButton} onClick={onConfirmLayout} disabled={layoutBusy}>{layoutBusy ? 'Salvando…' : 'Confirmar posições'}</button>
@@ -119,7 +120,7 @@ export default function BoardLayoutPathsPanel({ nodes, files, hypotheses, previe
         <div className={styles.pathLegend} aria-label="Legenda das fontes do caminho"><span className={styles.pathLegendOfficial}>Relação oficial</span><span className={styles.pathLegendEvidence}>Evidência — não é relação oficial</span></div>
         {pathResult && (
           <div className={styles.pathResult} role="status">
-            {pathResult.paths.length > 0 ? <strong>{pathResult.paths.length} caminho(s) encontrado(s){pathResult.truncated ? ' · limite aplicado' : ''}</strong> : <strong>Nenhum caminho</strong>}
+            {pathResult.paths.length > 0 ? <strong>{plural(pathResult.paths.length, 'caminho encontrado', 'caminhos encontrados')}{pathResult.truncated ? ' · limite aplicado' : ''}</strong> : <strong>Nenhum caminho</strong>}
             {pathResult.paths.length > 1 && <p>Selecione um caminho para destacar somente essa alternativa no quadro.</p>}
             {pathResult.message && <p>{pathResult.message}</p>}
             {pathResult.paths.map((path, pathIndex) => <div className={`${styles.pathCard} ${selectedPathIndex === pathIndex ? styles.pathCardSelected : ''}`} key={`${path.fileIds.join('-')}-${pathIndex}`}><button type="button" className={styles.pathSelectButton} aria-pressed={selectedPathIndex === pathIndex} onClick={() => onSelectPath(pathIndex)}>Caminho {pathIndex + 1}</button><span>{path.fileIds.map((fileId) => nameByFileId.get(fileId) ?? 'Ficha fora do quadro').join(' → ')}</span><ul>{path.segments.map((segment, segmentIndex) => <li key={`${segment.fromFileId}-${segment.toFileId}-${segmentIndex}`} className={segment.source === 'RELATIONSHIP' ? styles.pathItemOfficial : styles.pathItemEvidence}>{segment.source === 'RELATIONSHIP' ? 'Relação oficial' : 'Evidência da hipótese'} · {segment.label}</li>)}</ul></div>)}

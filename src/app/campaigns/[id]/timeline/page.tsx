@@ -14,11 +14,8 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { useAction } from '@/hooks/useAction';
 import { useToast } from '@/components/ui/ToastProvider';
 import type { TimelineEventItem } from '@/types';
+import { formatCalendarDate } from '@/lib/calendarDate';
 import styles from './page.module.css';
-
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
-}
 
 export default function TimelinePage() {
   const params = useParams<{ id: string }>();
@@ -66,7 +63,7 @@ export default function TimelinePage() {
             <div key={event.id} className={styles.eventRow}>
               <span className={styles.eventDot} />
               <div className={styles.eventCard}>
-                <div className={styles.eventDate}>{formatDate(event.happenedAt)}</div>
+                <div className={styles.eventDate}>{formatCalendarDate(event.happenedAt)}</div>
                 <div className={styles.eventTitleRow}>
                   <span className={styles.eventTitle}>{event.title}</span>
                   <div className={styles.eventActions}>

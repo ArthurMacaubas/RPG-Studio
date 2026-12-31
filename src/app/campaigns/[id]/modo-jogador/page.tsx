@@ -14,6 +14,7 @@ import type { FileType, PlayerAccessPreviewData, PlayerModeConfigData, PlayerVis
 import { FILE_TYPE_LABELS } from '@/types';
 import { CampaignBriefingEditor } from '@/components/CampaignBriefingEditor';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { plural } from '@/lib/plural';
 import styles from './page.module.css';
 
 const publicationLabel = { PUBLIC: 'Público', GRANT: 'Restrito', PRIVATE: 'Privado', ARCHIVED: 'Arquivado', UNAVAILABLE: 'Indisponível' } as const;
@@ -133,7 +134,7 @@ export default function PlayerModePage({ params }: { params: { id: string } }) {
 
     <Panel className={styles.visibilityPanel} title="Arquivos liberados">
       <div className={styles.toolbar}><div className={styles.search}><Search size={15} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar por nome..." aria-label="Buscar arquivos para publicar" /></div><select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value as FileType | 'ALL')} aria-label="Filtrar por tipo"><option value="ALL">Todos os tipos</option>{types.map((type) => <option key={type} value={type}>{FILE_TYPE_LABELS[type]}</option>)}</select><label className={styles.onlyVisible}><input type="checkbox" checked={onlyVisible} onChange={(event) => setOnlyVisible(event.target.checked)} /> Somente publicados</label></div>
-      <div className={styles.bulkBar}><span>{filteredFiles.length} arquivo(s) na seleção atual</span><div><Button variant="ghost" size="sm" icon={<Eye size={14} />} onClick={() => void setMany(true)}>Publicar filtrados</Button><Button variant="ghost" size="sm" icon={<EyeOff size={14} />} onClick={() => void setMany(false)}>Ocultar filtrados</Button></div></div>
+      <div className={styles.bulkBar}><span>{plural(filteredFiles.length, 'arquivo', 'arquivos')} na lista</span><div><Button variant="ghost" size="sm" icon={<Eye size={14} />} onClick={() => void setMany(true)}>Publicar filtrados</Button><Button variant="ghost" size="sm" icon={<EyeOff size={14} />} onClick={() => void setMany(false)}>Ocultar filtrados</Button></div></div>
       {files.length === 0 ? <EmptyState icon={<EyeOff size={18} />} title="Nenhum arquivo para publicar" description="Crie arquivos na campanha e eles aparecerão aqui." /> : filteredFiles.length === 0 ? <EmptyState icon={<Search size={18} />} title="Nenhum resultado" description="Ajuste a busca ou remova os filtros para encontrar outros arquivos." /> : <div className={styles.fileList}>{filteredFiles.map((file) => { const unavailable = file.state === 'ARCHIVED' || file.state === 'UNAVAILABLE'; return <label key={file.id} className={`${styles.fileRow} ${file.isVisible ? styles.fileRowVisible : ''} ${unavailable ? styles.fileRowUnavailable : ''}`}><input type="checkbox" checked={file.isVisible} disabled={unavailable} onChange={(event) => void toggleFile(file.id, event.target.checked)} /><span className={styles.fileMain}><strong>{file.name}</strong><small>{FILE_TYPE_LABELS[file.type]}{file.restrictToGrants ? ' · só jogadores escolhidos' : ''}</small></span><Badge tone={publicationTone[file.state]}>{publicationLabel[file.state]}</Badge><Link href={`/campaigns/${campaignId}/arquivos/${file.id}`} className={styles.fileOpen} aria-label={`Abrir ${file.name}`}><ExternalLink size={13} /></Link></label>; })}</div>}
     </Panel>
 

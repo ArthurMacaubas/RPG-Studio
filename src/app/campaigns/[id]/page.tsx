@@ -6,6 +6,7 @@ import { CampaignHealthWidget } from '@/components/CampaignHealthWidget';
 import { libraryHref } from '@/lib/campaignNavigation';
 import { FileTypeIcon } from '@/components/fileTypeIcon';
 import { SYSTEM_LABELS, FILE_TYPE_LABELS } from '@/types';
+import { LocalDate } from '@/components/LocalDate';
 import styles from './page.module.css';
 
 export default async function CampaignDashboardPage({ params }: { params: { id: string } }) {
@@ -29,7 +30,7 @@ export default async function CampaignDashboardPage({ params }: { params: { id: 
         <div>
           <div className={styles.panelTitle}>Próxima sessão</div>
           <h2 id="next-session-title">{nextSession?.name ?? 'Nenhuma sessão planejada'}</h2>
-          <p>{nextSession ? nextSession.date?.toLocaleDateString('pt-BR', { timeZone: 'UTC', dateStyle: 'long' }) ?? 'Sem data definida' : 'Prepare objetivos e roteiro para tê-los à mão durante o jogo.'}</p>
+          <p>{nextSession ? (nextSession.date ? <LocalDate iso={nextSession.date.toISOString()} /> : 'Sem data definida') : 'Prepare objetivos e roteiro para tê-los à mão durante o jogo.'}</p>
         </div>
         <div className={styles.quickActions}>
           {nextSession

@@ -8,6 +8,7 @@ import type { BoardEdgeItem, BoardNodeItem } from '@/types';
 import { FILE_TYPE_LABELS } from '@/types';
 import { FileTypeIcon } from '@/components/fileTypeIcon';
 import { useToast } from '@/components/ui/ToastProvider';
+import { useDialog } from '@/hooks/useDialog';
 import styles from './PlayerInvestigationBoard.module.css';
 
 const NODE_WIDTH = 150;
@@ -18,6 +19,7 @@ type Props = { campaignId: string };
 export function PlayerInvestigationBoard({ campaignId }: Props) {
   const { toast } = useToast();
   const [selectedFile, setSelectedFile] = useState<BoardNodeItem['file'] | null>(null);
+  const dialogRef = useDialog<HTMLElement>(Boolean(selectedFile), () => setSelectedFile(null));
   const [nodes, setNodes] = useState<BoardNodeItem[]>([]);
   const [edges, setEdges] = useState<BoardEdgeItem[]>([]);
   const [pan, setPan] = useState({ x: 60, y: 40 });
@@ -98,6 +100,6 @@ export function PlayerInvestigationBoard({ campaignId }: Props) {
         {nodes.map((node) => <button type="button" key={node.id} className={styles.node} style={{ left: node.x, top: node.y }} onClick={() => setSelectedFile(node.file)}><span className={styles.nodeHeader}><FileTypeIcon type={node.file.type} size={13} /><small>{FILE_TYPE_LABELS[node.file.type]}</small></span><strong>{node.file.name}</strong></button>)}
       </div>
     </div>
-    {selectedFile && <div className={styles.modalBackdrop} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedFile(null); }}><article className={styles.modal} role="dialog" aria-modal="true" aria-label={`Informações de ${selectedFile.name}`}><button type="button" className={styles.modalClose} onClick={() => setSelectedFile(null)} aria-label="Fechar informações"><X size={17} /></button><div className={styles.modalMeta}><FileTypeIcon type={selectedFile.type} size={14} /> {FILE_TYPE_LABELS[selectedFile.type]}</div><h2>{selectedFile.name}</h2>{selectedFile.description && <p className={styles.modalDescription}>{selectedFile.description}</p>}{(selectedFile.tags ?? []).length > 0 && <div className={styles.modalTags}>{selectedFile.tags?.map(({ tag }) => <span key={tag.id} style={{ borderColor: tag.color, color: tag.color }}>#{tag.name}</span>)}</div>}{(selectedFile.attachments ?? []).filter((attachment) => attachment.mimeType?.startsWith('image/') || /^(?:data:image\/|.*\.(png|jpe?g|gif|webp|svg)(?:\?|$))/i.test(attachment.url)).map((attachment) => <img key={attachment.id} className={styles.modalImage} src={attachment.url} alt={attachment.label ?? selectedFile.name} />)}<div className={styles.modalDivider} />{selectedFile.content ? <div className={styles.modalContent}>{selectedFile.content}</div> : <p className={styles.modalEmpty}>Este arquivo não possui texto adicional.</p>}</article></div>}
+    {selectedFile && <div className={styles.modalBackdrop} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedFile(null); }}><article ref={dialogRef} tabIndex={-1} className={styles.modal} role="dialog" aria-modal="true" aria-label={`Informações de ${selectedFile.name}`}><button type="button" className={styles.modalClose} onClick={() => setSelectedFile(null)} aria-label="Fechar informações"><X size={17} /></button><div className={styles.modalMeta}><FileTypeIcon type={selectedFile.type} size={14} /> {FILE_TYPE_LABELS[selectedFile.type]}</div><h2>{selectedFile.name}</h2>{selectedFile.description && <p className={styles.modalDescription}>{selectedFile.description}</p>}{(selectedFile.tags ?? []).length > 0 && <div className={styles.modalTags}>{selectedFile.tags?.map(({ tag }) => <span key={tag.id} style={{ borderColor: tag.color, color: tag.color }}>#{tag.name}</span>)}</div>}{(selectedFile.attachments ?? []).filter((attachment) => attachment.mimeType?.startsWith('image/') || /^(?:data:image\/|.*\.(png|jpe?g|gif|webp|svg)(?:\?|$))/i.test(attachment.url)).map((attachment) => <img key={attachment.id} className={styles.modalImage} src={attachment.url} alt={attachment.label ?? selectedFile.name} />)}<div className={styles.modalDivider} />{selectedFile.content ? <div className={styles.modalContent}>{selectedFile.content}</div> : <p className={styles.modalEmpty}>Este arquivo não possui texto adicional.</p>}</article></div>}
   </main>;
 }

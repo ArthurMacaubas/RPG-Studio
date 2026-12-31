@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Modal } from './Modal';
 import { filesApi, timelineApi } from '@/lib/api';
 import type { CampaignFile, TimelineEventItem } from '@/types';
+import { calendarDateInput } from '@/lib/calendarDate';
 import fieldStyles from './formFields.module.css';
 
 interface TimelineEventModalProps {
@@ -13,21 +14,16 @@ interface TimelineEventModalProps {
   onSaved: () => void;
 }
 
-function toDateInputValue(iso?: string) {
-  if (!iso) return new Date().toISOString().slice(0, 10);
-  return new Date(iso).toISOString().slice(0, 10);
-}
-
 export function TimelineEventModal({ campaignId, event, onClose, onSaved }: TimelineEventModalProps) {
   const [title, setTitle] = useState(event?.title ?? '');
-  const [date, setDate] = useState(toDateInputValue(event?.happenedAt));
+  const [date, setDate] = useState(calendarDateInput(event?.happenedAt));
   const [fileId, setFileId] = useState(event?.fileId ?? '');
   const [files, setFiles] = useState<CampaignFile[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    filesApi.list(campaignId, { sort: 'name', direction: 'asc' }).then(setFiles);
+    filesApi.list(campaignId, { sort: 'name', direction: 'asc' }).then(setFiles).catch(() => setError('Não foi possível carregar a lista de arquivos. O evento ainda pode ser salvo.'));
   }, [campaignId]);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -50,7 +46,7 @@ export function TimelineEventModal({ campaignId, event, onClose, onSaved }: Time
   }
 
   return (
-    <Modal title={event ? 'Editar evento' : 'Novo evento na timeline'} onClose={onClose}>
+    <Modal title={event ? 'Editar evento' : 'Novo evento'} onClose={onClose}>
       <form onSubmit={handleSubmit}>
         {error && <div className={fieldStyles.error}>{error}</div>}
 
