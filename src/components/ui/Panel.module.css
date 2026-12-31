@@ -1,5 +1,5 @@
-.panel { padding: var(--space-5); border-radius: var(--radius-lg); background: var(--color-surface); }
-.header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
-.title { color: var(--color-text); font-size: var(--font-size-h3); }
-
-@media (max-width: 560px) { .panel { padding: var(--space-4); } .header { align-items: flex-start; flex-direction: column; gap: var(--space-3); } }
+.panel { min-width: 0; padding: 13px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
+.header { display: flex; min-height: 37px; align-items: center; justify-content: space-between; gap: 12px; margin: -13px -13px 13px; padding: 4px 13px; border-bottom: 1px solid var(--color-border); }
+.title { color: var(--color-text); font-size: var(--font-size-body); line-height: 1.3; }
+.header > :not(.title) { color: var(--color-text-muted); }
+@media (max-width: 560px) { .header { flex-wrap: wrap; } }

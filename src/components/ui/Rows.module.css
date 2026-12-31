@@ -1,0 +1,21 @@
+/* Linhas dentro de um Panel: encostam nas bordas e são separadas por um traço. */
+.rows { margin: -13px; padding: 0; list-style: none; }
+.row { display: flex; min-height: 40px; align-items: center; gap: 10px; padding: 5px 13px; }
+.row + .row { border-top: 1px solid var(--color-border); }
+.main { min-width: 0; flex: 1; }
+.main strong { display: block; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.main small { display: block; overflow-wrap: anywhere; color: var(--color-text-muted); font-size: var(--font-size-caption); }
+/* Faixas acima e abaixo da lista. */
+.head, .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -13px -13px 13px; padding: 8px 13px; border-bottom: 1px solid var(--color-border); }
+.foot { margin: 13px -13px -13px; border-top: 1px solid var(--color-border); border-bottom: 0; }
+.input { min-width: 0; min-height: 31px; flex: 1 1 150px; padding: 0 9px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: transparent; }
+select.input { flex: 0 1 auto; background-color: var(--color-surface-hover); }
+.quiet { min-width: 0; min-height: 29px; flex: 1; padding: 0 6px; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; }
+.quiet:hover { border-color: var(--color-border-strong); }
+.icon { display: grid; width: 28px; height: 28px; flex: none; place-items: center; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-text-muted); cursor: pointer; }
+.icon:hover:not(:disabled) { background: var(--color-surface-hover); color: var(--color-text); }
+.icon:disabled { opacity: .35; cursor: default; }
+.color { width: 26px; height: 24px; flex: none; padding: 0; border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: none; cursor: pointer; }
+.color::-webkit-color-swatch-wrapper { padding: 0; }
+.color::-webkit-color-swatch { border: 0; border-radius: 3px; }
+@media (max-width: 760px) { .row { min-height: 48px; } .input, .quiet { min-height: 42px; } .icon { width: 40px; height: 40px; } .color { width: 40px; height: 36px; } }

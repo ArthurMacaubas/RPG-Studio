@@ -2,18 +2,23 @@
 
 import { useParams, useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
-import { ArrowDownToLine, ArrowUpFromLine, Check, FileJson, FileText, FolderArchive, Loader2, Upload, X } from 'lucide-react';
+import { X } from 'lucide-react';
+import Link from 'next/link';
 import { transferApi } from '@/lib/api';
 import type { CampaignExportDocument, CampaignImportDryRun, CampaignImportIdentityMode, CampaignTransferValidation } from '@/types';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { Button } from '@/components/ui/Button';
+import { Panel } from '@/components/ui/Panel';
+import rows from '@/components/ui/Rows.module.css';
+import fields from '@/components/formFields.module.css';
 import styles from './page.module.css';
 
 const EXPORT_OPTIONS = [
-  { format: 'json' as const, label: 'JSON oficial', detail: 'Formato editável e compatível com importação.', icon: FileJson },
-  { format: 'backup' as const, label: 'Backup completo', detail: 'Cópia integral da campanha, incluindo metadados.', icon: FolderArchive },
-  { format: 'markdown' as const, label: 'Markdown', detail: 'Conteúdo legível para documentação e versionamento.', icon: FileText },
-  { format: 'pdf' as const, label: 'PDF', detail: 'Relatório pronto para leitura e compartilhamento.', icon: FileText },
-  { format: 'visual' as const, label: 'Caderno visual', detail: 'HTML estilizado, navegável e pronto para imprimir.', icon: FileText }
+  { format: 'json' as const, label: 'JSON oficial', detail: 'Formato editável e compatível com importação.' },
+  { format: 'backup' as const, label: 'Backup completo', detail: 'Cópia integral da campanha, incluindo metadados.' },
+  { format: 'markdown' as const, label: 'Markdown', detail: 'Conteúdo legível para documentação e versionamento.' },
+  { format: 'pdf' as const, label: 'PDF', detail: 'Relatório pronto para leitura e compartilhamento.' },
+  { format: 'visual' as const, label: 'Caderno visual', detail: 'HTML estilizado, navegável e pronto para imprimir.' }
 ];
 
 export default function ImportarExportarPage() {
@@ -98,68 +103,44 @@ export default function ImportarExportarPage() {
   }
 
   return (
-    <div className={styles.page}>
-      <PageHeader title="Importar e exportar" description="Baixe uma cópia da campanha ou crie outra a partir de um arquivo." />
-
-      <section className={styles.panel}>
-        <div className={styles.sectionHeading}>
-          <div className={styles.headingIcon}><ArrowDownToLine size={16} /></div>
-          <div>
-            <h2>Exportar campanha</h2>
-            <p>O JSON completo serve de backup. Os outros formatos são para ler ou consultar fora do sistema.</p>
-          </div>
-        </div>
-        <div className={styles.exportGrid}>
-          {EXPORT_OPTIONS.map(({ format, label, detail, icon: Icon }) => (
-            <a key={format} href={transferApi.exportUrl(campaignId, format)} className={styles.exportCard} download>
-              <span className={styles.exportIcon}><Icon size={17} /></span>
-              <span className={styles.exportLabel}>{label}</span>
-              <span className={styles.exportDetail}>{detail}</span>
-              <span className={styles.downloadHint}>Baixar <ArrowDownToLine size={13} /></span>
-            </a>
+    <div>
+      <PageHeader title="Importar e exportar" />
+      <div className={styles.columns}>
+      <Panel title="Exportar esta campanha">
+        <ul className={rows.rows}>
+          {EXPORT_OPTIONS.map(({ format, label, detail }) => (
+            <li key={format} className={rows.row}><span className={rows.main}><strong>{label}</strong><small>{detail}</small></span><a href={transferApi.exportUrl(campaignId, format)} className={styles.download} aria-label={`Baixar ${label}`} download>Baixar</a></li>
           ))}
-        </div>
-      </section>
+        </ul>
+      </Panel>
 
-      <section className={styles.panel}>
-        <div className={styles.sectionHeading}>
-          <div className={styles.headingIcon}><ArrowUpFromLine size={16} /></div>
-          <div>
-            <h2>Importar campanha</h2>
-            <p>O arquivo é conferido primeiro. Nada é criado até você confirmar.</p>
-          </div>
-        </div>
-
-        <div className={styles.identityControl}><label htmlFor="identity-mode">Identificadores</label><select id="identity-mode" value={identityMode} disabled={reading || importing} onChange={(event) => changeIdentityMode(event.target.value as CampaignImportIdentityMode)}><option value="REMAP">Criar novos (recomendado)</option><option value="PRESERVE_WHEN_AVAILABLE">Manter os originais quando possível</option></select><small>{sourceDocument ? 'Ao trocar, o arquivo é conferido de novo.' : 'Na dúvida, deixe como está.'}</small></div>
-
+      <Panel title="Criar campanha a partir de um arquivo">
+        <p className={styles.muted}>O arquivo é conferido primeiro. Nada é criado até você confirmar.</p>
         <label className={styles.dropzone}>
           <input ref={inputRef} type="file" accept="application/json,.json" onChange={(event) => event.target.files?.[0] && readFile(event.target.files[0])} />
-          <Upload size={20} />
-          <strong>{reading ? 'Validando arquivo...' : 'Escolher arquivo JSON'}</strong>
-          <span>O arquivo precisa ter sido exportado daqui ou seguir o mesmo formato.</span>
+          <strong>{reading ? 'Conferindo o arquivo' : 'Escolher arquivo JSON'}</strong>
+          <span>Exportado daqui ou escrito no <Link href={`/campaigns/${campaignId}/documentacao-json` as never}>mesmo formato</Link></span>
         </label>
+        <div className={fields.field}><label className={fields.label} htmlFor="identity-mode">Identificadores (na dúvida, deixe como está)</label><select id="identity-mode" className={fields.select} value={identityMode} disabled={reading || importing} onChange={(event) => changeIdentityMode(event.target.value as CampaignImportIdentityMode)}><option value="REMAP">Criar novos</option><option value="PRESERVE_WHEN_AVAILABLE">Manter os originais quando possível</option></select></div>
 
         {fileName && (
           <div className={styles.selectedFile}>
-            <FileJson size={15} />
             <span>{fileName}</span>
-            <button type="button" onClick={clearImport} aria-label="Limpar arquivo"><X size={14} /></button>
+            <button type="button" className={rows.icon} onClick={clearImport} aria-label="Limpar arquivo"><X size={14} /></button>
           </div>
         )}
 
-        {reading && <div className={styles.loading}><Loader2 size={15} className={styles.spin} /> Conferindo o arquivo...</div>}
-        {error && <div className={styles.error}><X size={15} /> {error}</div>}
-        {message && <div className={styles.success}><Check size={15} /> {message}</div>}
+        {error && <p className={styles.error} role="alert">{error}</p>}
+        {message && <p className={styles.success} role="status">{message}</p>}
 
         {validation && (
           <div className={`${styles.validation} ${validation.valid ? styles.validationOk : styles.validationError}`}>
             <div className={styles.validationHeader}>
-              {validation.valid ? <Check size={17} /> : <X size={17} />}
               <strong>{validation.valid ? 'Arquivo pronto para importar' : 'O arquivo precisa de ajustes'}</strong>
             </div>
             <div className={styles.summaryGrid}>
               <span><b>{validation.summary.files}</b> arquivos</span>
-              <span><b>{validation.summary.tags}</b> tags</span>
+              <span><b>{validation.summary.tags}</b> etiquetas</span>
               <span><b>{validation.summary.relationships}</b> relacionamentos</span>
               <span><b>{validation.summary.sessions}</b> sessões</span>
               <span><b>{validation.summary.timelineEvents}</b> eventos</span>
@@ -167,7 +148,7 @@ export default function ImportarExportarPage() {
             </div>
             {dryRun && <div className={styles.importPlan}>
               <div><strong>Identificadores</strong><span>{dryRun.identityPlan.strategy === 'REMAP_ALL' ? 'A nova campanha recebe identificadores novos.' : 'Os originais são mantidos; os que já existem são trocados.'}</span></div>
-              <small>{dryRun.identityPlan.files} arquivos · {dryRun.identityPlan.tags} tags · {dryRun.identityPlan.relationshipTypes} tipos · {dryRun.identityPlan.relationships} relações · {dryRun.identityPlan.customSystemEntities} itens de sistema personalizado</small>
+              <small>{dryRun.identityPlan.files} arquivos, {dryRun.identityPlan.tags} etiquetas, {dryRun.identityPlan.relationshipTypes} tipos, {dryRun.identityPlan.relationships} relações, {dryRun.identityPlan.customSystemEntities} itens de sistema personalizado</small>
             </div>}
             {validation.errors.length > 0 && (
               <div className={styles.issueBlock}>
@@ -182,14 +163,12 @@ export default function ImportarExportarPage() {
               </div>
             )}
             {dryRun?.canImport && document && (
-              <button type="button" className={styles.importButton} onClick={importCampaign} disabled={importing}>
-                {importing ? <Loader2 size={15} className={styles.spin} /> : <ArrowUpFromLine size={15} />}
-                {importing ? 'Importando...' : 'Confirmar e criar campanha'}
-              </button>
+              <Button onClick={importCampaign} loading={importing}>Criar campanha</Button>
             )}
           </div>
         )}
-      </section>
+      </Panel>
+      </div>
     </div>
   );
 }

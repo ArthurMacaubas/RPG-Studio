@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { requireUser } from '@/lib/auth';
-import { searchableFileWhere } from '@/lib/publicationPolicy';
+import { contentMatchWhere, searchableFileWhere } from '@/lib/publicationPolicy';
 
 export const searchService = {
   async search(query: string) {
@@ -11,7 +11,7 @@ export const searchService = {
     const fileMatch = [
       { name: { contains: normalized, mode: 'insensitive' as const } },
       { description: { contains: normalized, mode: 'insensitive' as const } },
-      { content: { contains: normalized, mode: 'insensitive' as const } },
+      contentMatchWhere(normalized, { userId: user.id }),
       { tags: { some: { tag: { name: { contains: normalized, mode: 'insensitive' as const } } } } },
       { comments: { some: { body: { contains: normalized, mode: 'insensitive' as const } } } },
       { relationshipsFrom: { some: { label: { contains: normalized, mode: 'insensitive' as const } } } },

@@ -1,85 +1,10 @@
-.page {
-  max-width: 980px;
-}
-
-.backLink {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-small);
-  padding: 9px 12px;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.backLink:hover {
-  background: var(--color-surface);
-  color: var(--color-text);
-}
-
-.panel {
-  background: var(--color-surface);
-  border-radius: var(--radius-lg);
-  margin-bottom: 16px;
-  padding: 21px 23px;
-}
-
-.panel h2 {
-  font-size: var(--font-size-body);
-  margin: 0 0 10px;
-}
-
-.panel p {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-small);
-  line-height: 1.65;
-  margin: 8px 0;
-}
-
-.panel code {
-  background: var(--color-canvas);
-  border-radius: 4px;
-  color: var(--color-accent);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: var(--font-size-caption);
-  padding: 2px 4px;
-}
-
-.fieldGrid {
-  display: grid;
-  gap: 8px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.fieldGrid div {
-  background: var(--color-canvas);
-  border-radius: var(--radius-sm);
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 11px;
-}
-
-.fieldGrid span {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-caption);
-  line-height: 1.45;
-}
-
-.code {
-  background: var(--color-canvas);
-  border-radius: var(--radius-md);
-  color: var(--color-text);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: var(--font-size-caption);
-  line-height: 1.55;
-  margin: 0;
-  max-height: 580px;
-  overflow: auto;
-  padding: 18px;
-  white-space: pre;
-}
-
-@media (max-width: 720px) {
-  .fieldGrid { grid-template-columns: 1fr; }
-}
+.back { color: var(--color-text-muted); }
+.panel { max-width: 980px; margin-bottom: 10px; }
+.panel p { max-width: 82ch; margin-bottom: 8px; color: var(--color-text-muted); line-height: 1.6; }
+.panel code { color: var(--color-text); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--font-size-caption); }
+.fields { margin: -13px; }
+.fields > div { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 12px; padding: 7px 13px; }
+.fields > div + div { border-top: 1px solid var(--color-border); }
+.fields dd { color: var(--color-text-muted); }
+.code { max-height: 580px; margin: 0; overflow: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--font-size-caption); line-height: 1.55; white-space: pre; }
+@media (max-width: 560px) { .fields > div { grid-template-columns: minmax(0, 1fr); gap: 1px; } }

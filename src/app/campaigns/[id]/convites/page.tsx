@@ -7,6 +7,11 @@ import { useConfirm } from '@/components/ui/ConfirmProvider';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { useToast } from '@/components/ui/ToastProvider';
 import { plural } from '@/lib/plural';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Panel } from '@/components/ui/Panel';
+import rows from '@/components/ui/Rows.module.css';
+import fields from '@/components/formFields.module.css';
 import styles from './page.module.css';
 
 const STATUS_LABELS: Record<CampaignInviteItem['status'], string> = { PENDING: 'Pendente', ACCEPTED: 'Aceito', EXPIRED: 'Expirado', REVOKED: 'Revogado' };
@@ -94,30 +99,44 @@ export default function CampaignInvitesPage() {
     toast({ tone: 'success', title: 'Link copiado' });
   }
 
+  const date = (iso: string) => new Date(iso).toLocaleDateString('pt-BR');
   return (
-    <div className={styles.page}>
-      <PageHeader title="Convites e membros" description={`Convide jogadores e controle quem tem acesso.${pendingCount > 0 ? ` ${plural(pendingCount, 'convite aguarda', 'convites aguardam')} resposta.` : ''}`} />
+    <div>
+      <PageHeader title="Convites e membros" />
+      {error && <p className={styles.error} role="alert">{error}</p>}
       <div className={styles.columns}>
-      <section className={styles.panel}>
-        <h2>Enviar convite</h2>
-        <form onSubmit={createInvite} className={styles.form}>
-          <label>E-mail do jogador<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
-          <label>Validade<select value={expiresInDays} onChange={(event) => setExpiresInDays(event.target.value)}><option value="7">7 dias</option><option value="14">14 dias</option><option value="30">30 dias</option></select></label>
-          <button type="submit" disabled={submitting}>{submitting ? 'Gerando...' : 'Gerar convite'}</button>
-        </form>
-        {lastLink && <div className={styles.generated}><strong>Envie este link ao jogador</strong><code>{lastLink}</code><button type="button" onClick={() => void copyLink()}>Copiar link</button></div>}
-        {error && <p className={styles.error}>{error}</p>}
-      </section>
-      <div>
-      <section className={styles.panel}>
-        <h2>Jogadores com acesso <span className={styles.sectionCount}>{members.length}</span></h2>
-        {loading ? <p>Carregando...</p> : members.length === 0 ? <p>Nenhum jogador aceitou um convite ainda.</p> : <div className={styles.list}>{members.map((member) => <article key={member.id} className={styles.member}><div className={styles.memberInfo}><div className={styles.avatar}>{member.user.name.slice(0, 1).toUpperCase()}</div><div><strong>{member.user.name}</strong><span>{member.user.email} · entrou em {new Date(member.createdAt).toLocaleDateString('pt-BR')}</span></div></div><div className={styles.memberActions}><label className={styles.audienceLabel} title="Conexões marcadas como “Somente P1” aparecem só para quem está neste grupo.">Grupo de segredos<select value={member.audience ?? ''} onChange={(event) => void setAudience(member.userId, event.target.value ? event.target.value as CampaignMemberItem['audience'] : null)}><option value="">Nenhum</option><option value="P1">P1</option><option value="P2">P2</option><option value="P3">P3</option><option value="P4">P4</option></select></label><button type="button" className={styles.dangerButton} onClick={() => void removeMember(member.userId, member.user.name)}>Remover jogador</button></div></article>)}</div>}
-      </section>
-      <section className={styles.panel}>
-        <h2>Convites enviados</h2>
-        {loading ? <p>Carregando...</p> : invites.length === 0 ? <p>Nenhum convite enviado.</p> : <div className={styles.list}>{invites.map((invite) => <article key={invite.id} className={styles.invite}><div><strong>{invite.inviteeEmail}</strong><span>Enviado em {new Date(invite.createdAt).toLocaleDateString('pt-BR')} · expira em {new Date(invite.expiresAt).toLocaleDateString('pt-BR')}</span></div><div className={styles.row}><span className={`${styles.status} ${styles[invite.status.toLowerCase()]}`}>{STATUS_LABELS[invite.status]}</span>{invite.status === 'PENDING' && <button type="button" className={styles.dangerButton} onClick={() => void revoke(invite.id)}>Revogar</button>}</div></article>)}</div>}
-      </section>
-      </div>
+        <Panel title="Convidar jogador">
+          <form onSubmit={createInvite}>
+            <div className={fields.field}><label className={fields.label} htmlFor="invite-email">E-mail do jogador</label><input id="invite-email" type="email" className={fields.input} value={email} onChange={(event) => setEmail(event.target.value)} required /></div>
+            <div className={fields.field}><label className={fields.label} htmlFor="invite-days">O convite vale por</label><select id="invite-days" className={fields.select} value={expiresInDays} onChange={(event) => setExpiresInDays(event.target.value)}><option value="7">7 dias</option><option value="14">14 dias</option><option value="30">30 dias</option></select></div>
+            <Button type="submit" loading={submitting}>Gerar convite</Button>
+          </form>
+          {lastLink && <div className={rows.foot}><label className={styles.linkLabel} htmlFor="invite-link">Envie este link ao jogador</label><input id="invite-link" className={rows.input} readOnly value={lastLink} /><Button variant="secondary" size="sm" onClick={() => void copyLink()}>Copiar link</Button></div>}
+        </Panel>
+        <div className={styles.side}>
+          <Panel title="Jogadores com acesso" action={<span>{members.length}</span>}>
+            {members.length === 0 ? <p className={styles.muted}>{loading ? 'Carregando' : 'Ninguém aceitou um convite ainda.'}</p> : (
+              <ul className={rows.rows}>{members.map((member) => (
+                <li key={member.id} className={`${rows.row} ${styles.person}`}>
+                  <span className={rows.main}><strong>{member.user.name}</strong><small>{member.user.email}, desde {date(member.createdAt)}</small></span>
+                  <label className={styles.muted} title="Conexões marcadas como “Somente P1” aparecem só para quem está neste grupo.">Grupo de segredos <select className={rows.input} value={member.audience ?? ''} onChange={(event) => void setAudience(member.userId, event.target.value ? event.target.value as CampaignMemberItem['audience'] : null)}><option value="">Nenhum</option><option value="P1">P1</option><option value="P2">P2</option><option value="P3">P3</option><option value="P4">P4</option></select></label>
+                  <Button variant="ghost" size="sm" onClick={() => void removeMember(member.userId, member.user.name)}>Remover</Button>
+                </li>
+              ))}</ul>
+            )}
+          </Panel>
+          <Panel title="Convites enviados" action={pendingCount > 0 ? <span>{plural(pendingCount, 'sem resposta', 'sem resposta')}</span> : undefined}>
+            {invites.length === 0 ? <p className={styles.muted}>{loading ? 'Carregando' : 'Nenhum convite enviado.'}</p> : (
+              <ul className={rows.rows}>{invites.map((invite) => (
+                <li key={invite.id} className={rows.row}>
+                  <span className={rows.main}><strong>{invite.inviteeEmail}</strong><small>Enviado em {date(invite.createdAt)}, vale até {date(invite.expiresAt)}</small></span>
+                  <Badge tone={invite.status === 'PENDING' ? 'warning' : invite.status === 'ACCEPTED' ? 'success' : 'neutral'}>{STATUS_LABELS[invite.status]}</Badge>
+                  {invite.status === 'PENDING' && <Button variant="ghost" size="sm" onClick={() => void revoke(invite.id)}>Revogar</Button>}
+                </li>
+              ))}</ul>
+            )}
+          </Panel>
+        </div>
       </div>
     </div>
   );

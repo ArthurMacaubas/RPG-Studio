@@ -8,7 +8,7 @@ import { filesApi } from '@/lib/api';
 import type { CampaignFile } from '@/types';
 import { FILE_TYPE_LABELS } from '@/types';
 import fieldStyles from './formFields.module.css';
-import styles from './CustomSystemBuilder.module.css';
+import styles from './AddToBoardModal.module.css';
 
 interface AddToBoardModalProps {
   campaignId: string;
@@ -38,21 +38,20 @@ export function AddToBoardModal({ campaignId, excludeFileIds, onClose, onPick }:
     <Modal title="Adicionar ao quadro" onClose={onClose}>
       <input
         className={fieldStyles.input}
-        placeholder="Buscar arquivo..."
+        placeholder="Buscar arquivo"
         aria-label="Buscar arquivo"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         autoFocus
         style={{ marginBottom: 10 }}
       />
-      <div className={styles.list} style={{ maxHeight: 320, overflowY: 'auto' }}>
-        {visible.length === 0 && <div className={styles.emptyRow}>{status === 'loading' ? 'Carregando...' : status === 'error' ? 'Não foi possível carregar os arquivos.' : 'Nenhum arquivo encontrado.'}</div>}
+      <div className={styles.list}>
+        {visible.length === 0 && <div className={styles.empty}>{status === 'loading' ? 'Carregando' : status === 'error' ? 'Não foi possível carregar os arquivos.' : 'Nenhum arquivo encontrado.'}</div>}
         {visible.map((file) => (
-          <button type="button" key={file.id} className={`${styles.row} ${styles.pick}`} onClick={() => onPick(file)}>
+          <button type="button" key={file.id} className={styles.pick} onClick={() => onPick(file)}>
             <FileTypeIcon type={file.type} size={14} />
-            <span className={styles.rowName}>{file.name}</span>
-            <span className={styles.rowSpacer} />
-            <span className={styles.rowMeta}>{FILE_TYPE_LABELS[file.type]}</span>
+            <span className={styles.name}>{file.name}</span>
+            <small>{FILE_TYPE_LABELS[file.type]}</small>
           </button>
         ))}
       </div>

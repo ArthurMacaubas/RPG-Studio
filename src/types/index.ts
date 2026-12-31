@@ -55,6 +55,25 @@ export interface Campaign {
   } | null;
 }
 
+/** Totais mostrados no menu e na barra de status do Mestre. */
+export interface CampaignCounts {
+  byType: Partial<Record<FileType, number>>;
+  files: number;
+  trashed: number;
+  links: number;
+  board: number;
+  sessions: number;
+  events: number;
+  players: CampaignPlayer[];
+}
+
+/** `tag` é a posição na mesa: P1, P2... */
+export interface CampaignPlayer {
+  id: string;
+  name: string;
+  tag: string;
+}
+
 export interface Tag {
   id: string;
   campaignId: string;
@@ -161,6 +180,10 @@ export interface CampaignFile {
   history?: FileHistoryEntry[];
   relationshipsFrom?: Relationship[];
   relationshipsTo?: Relationship[];
+  playerVisibility?: { isVisible: boolean } | null;
+  grants?: { userId: string; canView: boolean }[];
+  _count?: { relationshipsFrom: number; relationshipsTo: number; sessionLinks: number };
+  sessionLinks?: { session: { id: string; name: string; date: string | null; status: SessionPlanningStatus; order: number } }[];
 }
 
 export type CombatEncounterStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'ENDED';
@@ -374,6 +397,10 @@ export interface SessionPlanItem {
   id: string;
   label: string;
   done: boolean;
+  /** Duração planejada, em minutos. */
+  minutes?: number;
+  /** Tempo que a cena levou na mesa, em segundos. */
+  seconds?: number;
 }
 
 export interface SessionPlanning {
@@ -503,6 +530,7 @@ export interface PlayerAccessPreviewData {
 }
 
 export interface PublicCampaignSummary {
+  id: string;
   name: string;
   description: string | null;
   system: SystemType;

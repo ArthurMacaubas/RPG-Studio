@@ -1,0 +1,21 @@
+.filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.filters input { min-width: 0; min-height: 31px; flex: 1 1 220px; max-width: 340px; padding: 0 10px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: transparent; }
+.filters button { min-height: 31px; padding: 0 10px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: transparent; color: var(--color-text-muted); font-weight: 600; cursor: pointer; }
+.filters button:hover, .filters button[aria-pressed='true'] { background: var(--color-surface-hover); color: var(--color-text); }
+.filters button[aria-pressed='true'] { border-color: var(--color-accent); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 10px; }
+.card { display: grid; min-width: 0; align-content: start; gap: 5px; overflow: hidden; padding: 11px 13px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); color: inherit; text-align: left; cursor: pointer; }
+.card:hover { border-color: var(--color-border-strong); background: var(--color-surface-hover); }
+.card img { width: calc(100% + 26px); height: 118px; margin: -11px -13px 5px; object-fit: cover; }
+.card strong { font-size: 1rem; overflow-wrap: anywhere; }
+.card > span:last-child:not(:nth-child(1)) { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.card strong + span { color: var(--color-text-muted); }
+.empty { padding: 11px 0; color: var(--color-text-muted); }
+.read { display: grid; grid-template-columns: minmax(0, 1fr); gap: 13px; }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.read dl { display: flex; flex-wrap: wrap; gap: 8px 26px; }
+.read dt { color: var(--color-text-muted); }
+.read dd { font-weight: 600; }
+.read img { display: block; width: 100%; max-height: 420px; border-radius: var(--radius-md); background: var(--color-canvas-deep); object-fit: contain; }
+.read ul { margin: 0; padding-left: 18px; }
+@media (max-width: 760px) { .filters button, .filters input { min-height: 42px; } .filters input { max-width: none; flex-basis: 100%; } }

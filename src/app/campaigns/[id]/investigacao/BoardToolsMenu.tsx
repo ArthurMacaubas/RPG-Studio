@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { ChevronDown, Wrench } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import styles from './boardToolsMenu.module.css';
 
 export type BoardPanel = 'filters' | 'diagnostics' | 'hypotheses' | 'annotations' | 'views' | 'layout';
@@ -50,7 +50,6 @@ export default function BoardToolsMenu({ active, items, onSelect }: { active: Bo
   return (
     <div className={styles.root} ref={rootRef}>
       <button ref={triggerRef} type="button" className={`${styles.trigger} ${activeItem ? styles.triggerActive : ''}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Wrench size={13} />
         Ferramentas{activeItem ? `: ${activeItem.label}` : ''}
         <ChevronDown size={13} />
       </button>

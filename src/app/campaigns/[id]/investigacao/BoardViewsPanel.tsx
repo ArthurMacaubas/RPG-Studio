@@ -82,8 +82,8 @@ export default function BoardViewsPanel({ views, warnings, busy, currentSnapshot
       <div className={styles.viewsList} aria-live="polite">
         {views.length === 0 ? <p className={styles.viewsEmpty}>Nenhuma vista salva ainda. Uma vista guarda a posição, o zoom, os filtros e as anotações visíveis.</p> : views.map((view, index) => (
           <article className={styles.viewCard} key={view.id}>
-            <div className={styles.viewCardHeading}><div><strong>{view.name}</strong><small>{KIND_LABELS[view.kind]}{view.description ? ` · ${view.description}` : ''}</small></div><span>{view.snapshot.pinIds.length + view.snapshot.groupIds.length} ref.</span></div>
-            <div className={styles.viewCardMeta}>{Math.round(view.snapshot.zoom * 100)}% · {view.snapshot.filters.search ? 'busca ativa' : 'sem busca'} · {view.snapshot.filters.layers.annotations ? 'anotações visíveis' : 'anotações ocultas'}</div>
+            <div className={styles.viewCardHeading}><div><strong>{view.name}</strong><small>{KIND_LABELS[view.kind]}{view.description ? `, ${view.description}` : ''}</small></div><span>{view.snapshot.pinIds.length + view.snapshot.groupIds.length} ref.</span></div>
+            <div className={styles.viewCardMeta}>{Math.round(view.snapshot.zoom * 100)}%, {view.snapshot.filters.search ? 'busca ativa' : 'sem busca'}, {view.snapshot.filters.layers.annotations ? 'anotações visíveis' : 'anotações ocultas'}</div>
             <div className={styles.viewCardActions}>
               <button type="button" onClick={() => onRestore(view)} disabled={busy || pendingId !== null}><RotateCcw size={13} /> Restaurar</button>
               <button type="button" onClick={() => void run(() => onUpdateCurrent(view), view.id)} disabled={busy || pendingId !== null}><Save size={13} /> Atualizar</button>

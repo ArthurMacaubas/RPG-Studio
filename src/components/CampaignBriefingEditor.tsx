@@ -1,13 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Eye, EyeOff, Save } from 'lucide-react';
 import { briefingApi, type CampaignBriefingAdmin } from '@/lib/api';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Panel } from '@/components/ui/Panel';
 import { useToast } from '@/components/ui/ToastProvider';
-import styles from './CampaignBriefingEditor.module.css';
+import fields from './formFields.module.css';
 
 const MAX_BODY_LENGTH = 20000;
 
@@ -65,13 +64,17 @@ export function CampaignBriefingEditor({ campaignId }: { campaignId: string }) {
   }
 
   return (
-    <Panel className={styles.panel} title="Mensagem para os jogadores" action={briefing ? <Badge tone={briefing.isPublished ? 'success' : 'neutral'}>{briefing.isPublished ? 'Publicado' : 'Rascunho'}</Badge> : undefined}>
-      <p className={styles.hint}>Só o que você escrever aqui é enviado. Suas notas e planejamentos não entram.</p>
-      {loading ? <p className={styles.loading}>Carregando mensagem…</p> : <form className={styles.form} onSubmit={(event) => { event.preventDefault(); void save(); }}>
-        <label className={styles.field}><span>Título</span><input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={160} placeholder="Ex.: Antes da próxima sessão" required /></label>
-        <label className={styles.field}><span>Mensagem</span><textarea value={body} onChange={(event) => setBody(event.target.value)} maxLength={MAX_BODY_LENGTH} rows={6} placeholder="Contexto, avisos ou informações que os jogadores já podem conhecer." required /></label>
-        <div className={styles.footer}><small>{body.length.toLocaleString('pt-BR')} / {MAX_BODY_LENGTH.toLocaleString('pt-BR')} caracteres</small><div className={styles.actions}><Button type="submit" size="sm" icon={<Save size={14} />} disabled={saving || !title.trim() || !body.trim()}>{saving ? 'Salvando…' : 'Salvar rascunho'}</Button>{briefing && <Button type="button" variant={briefing.isPublished ? 'ghost' : 'secondary'} size="sm" icon={briefing.isPublished ? <EyeOff size={14} /> : <Eye size={14} />} onClick={() => void togglePublished()} disabled={saving}>{briefing.isPublished ? 'Retirar publicação' : 'Publicar mensagem'}</Button>}</div></div>
-      </form>}
+    <Panel title="Mensagem para os jogadores" action={briefing ? <Badge tone={briefing.isPublished ? 'success' : 'neutral'}>{briefing.isPublished ? 'Publicada' : 'Rascunho'}</Badge> : undefined}>
+      {loading ? <p>Carregando</p> : (
+        <form onSubmit={(event) => { event.preventDefault(); void save(); }}>
+          <div className={fields.field}><label className={fields.label} htmlFor="briefing-title">Título</label><input id="briefing-title" className={fields.input} value={title} onChange={(event) => setTitle(event.target.value)} maxLength={160} placeholder="Antes da próxima sessão" required /></div>
+          <div className={fields.field}><label className={fields.label} htmlFor="briefing-body">Mensagem ({body.length.toLocaleString('pt-BR')} de {MAX_BODY_LENGTH.toLocaleString('pt-BR')} caracteres)</label><textarea id="briefing-body" className={fields.textarea} value={body} onChange={(event) => setBody(event.target.value)} maxLength={MAX_BODY_LENGTH} rows={5} placeholder="O que eles já podem saber. Suas anotações não vão junto." required /></div>
+          <div className={fields.actions}>
+            {briefing && <Button type="button" variant={briefing.isPublished ? 'ghost' : 'secondary'} size="sm" onClick={() => void togglePublished()} disabled={saving}>{briefing.isPublished ? 'Retirar do ar' : 'Publicar mensagem'}</Button>}
+            <Button type="submit" size="sm" disabled={saving || !title.trim() || !body.trim()}>{briefing?.isPublished ? 'Salvar mensagem' : 'Salvar rascunho'}</Button>
+          </div>
+        </form>
+      )}
     </Panel>
   );
 }

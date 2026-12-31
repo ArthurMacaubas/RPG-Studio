@@ -1,39 +1,26 @@
-'use client';
-
-import { CalendarDays, ScrollText } from 'lucide-react';
 import type { PublicBriefing, PublicTimelineEvent } from '@/types';
-import { FILE_TYPE_LABELS } from '@/types';
 import { formatCalendarDate } from '@/lib/calendarDate';
+import { Panel } from '@/components/ui/Panel';
 import styles from './PlayerBriefingTimeline.module.css';
 
+/** Recado do Mestre e os marcos da história que ele tornou públicos. */
 export function PlayerBriefingTimeline({ briefing, timeline }: { briefing: PublicBriefing | null; timeline: PublicTimelineEvent[] }) {
   if (!briefing && timeline.length === 0) return null;
-
   return (
-    <section className={styles.wrapper} aria-label="Briefing e timeline publicados">
-      {briefing && (
-        <article className={styles.briefing}>
-          <div className={styles.heading}>
-            <span className={styles.icon} aria-hidden="true"><ScrollText size={17} /></span>
-            <div><h2>{briefing.title}</h2></div>
-          </div>
-          <p className={styles.body}>{briefing.body}</p>
-        </article>
-      )}
-
+    <div className={styles.wrapper}>
+      {briefing && <Panel title={briefing.title}><p className={styles.body}>{briefing.body}</p></Panel>}
       {timeline.length > 0 && (
-        <section className={styles.timeline} aria-labelledby="public-timeline-title">
-          <div className={styles.timelineHeading}><div><h2 id="public-timeline-title">Timeline publicada</h2></div><span className={styles.timelineCount}>{timeline.length} marco{timeline.length === 1 ? '' : 's'}</span></div>
+        <Panel title="Linha do tempo">
           <ol className={styles.events}>
             {timeline.map((event, index) => (
-              <li key={`${event.happenedAt}-${event.title}-${index}`} className={styles.event}>
-                <span className={styles.dot} aria-hidden="true"><CalendarDays size={12} /></span>
-                <div className={styles.eventCard}><time dateTime={event.happenedAt}>{formatCalendarDate(event.happenedAt)}</time><strong>{event.title}</strong>{event.file && <span className={styles.reference}>Relacionado a {event.file.name} · {FILE_TYPE_LABELS[event.file.type]}</span>}</div>
+              <li key={`${event.happenedAt}-${event.title}-${index}`}>
+                <time dateTime={event.happenedAt}>{formatCalendarDate(event.happenedAt)}</time>
+                <span><b>{event.title}</b>{event.file && <small>{event.file.name}</small>}</span>
               </li>
             ))}
           </ol>
-        </section>
+        </Panel>
       )}
-    </section>
+    </div>
   );
 }

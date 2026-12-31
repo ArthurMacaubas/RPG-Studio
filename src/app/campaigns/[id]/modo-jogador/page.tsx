@@ -2,23 +2,22 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, Copy, Eye, EyeOff, ExternalLink, Search, ShieldCheck } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import { membersApi, playerModeApi, type CampaignMemberItem } from '@/lib/api';
-import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
 import { Panel } from '@/components/ui/Panel';
-import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/ToastProvider';
 import type { FileType, PlayerAccessPreviewData, PlayerModeConfigData, PlayerVisibilityRow } from '@/types';
 import { FILE_TYPE_LABELS } from '@/types';
 import { CampaignBriefingEditor } from '@/components/CampaignBriefingEditor';
+import { PageSkeleton } from '@/components/PageSkeleton';
+import { TypeLabel } from '@/components/TypeLabel';
+import rows from '@/components/ui/Rows.module.css';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { plural } from '@/lib/plural';
 import styles from './page.module.css';
 
-const publicationLabel = { PUBLIC: 'Público', GRANT: 'Restrito', PRIVATE: 'Privado', ARCHIVED: 'Arquivado', UNAVAILABLE: 'Indisponível' } as const;
-const publicationTone = { PUBLIC: 'success', GRANT: 'warning', PRIVATE: 'neutral', ARCHIVED: 'warning', UNAVAILABLE: 'danger' } as const;
+const publicationLabel = { PUBLIC: 'todos veem', GRANT: 'só escolhidos', PRIVATE: 'só você', ARCHIVED: 'arquivado', UNAVAILABLE: 'indisponível' } as const;
 
 export default function PlayerModePage({ params }: { params: { id: string } }) {
   const campaignId = params?.id ?? '';
@@ -42,7 +41,7 @@ export default function PlayerModePage({ params }: { params: { id: string } }) {
       setMembers(campaignMembers);
       setSelectedMemberId((current) => current && campaignMembers.some((member) => member.userId === current) ? current : campaignMembers[0]?.userId ?? '');
     } catch (error) {
-      toast({ tone: 'error', title: 'Não foi possível carregar o Modo Jogador', message: error instanceof Error ? error.message : 'Tente novamente.' });
+      toast({ tone: 'error', title: 'Não foi possível carregar a área do jogador', message: error instanceof Error ? error.message : 'Tente novamente.' });
     }
   }, [campaignId, toast]);
 
@@ -60,7 +59,7 @@ export default function PlayerModePage({ params }: { params: { id: string } }) {
     try {
       const updated = await playerModeApi.setEnabled(campaignId, !config.isEnabled);
       setConfig(updated);
-      toast({ tone: updated.isEnabled ? 'success' : 'info', title: updated.isEnabled ? 'Modo Jogador publicado' : 'Modo Jogador pausado', message: updated.isEnabled ? 'O link já pode ser compartilhado.' : 'O conteúdo deixou de estar acessível.' });
+      toast({ tone: updated.isEnabled ? 'success' : 'info', title: updated.isEnabled ? 'Área do jogador aberta' : 'Área do jogador fechada', message: updated.isEnabled ? 'O link já pode ser compartilhado.' : 'O conteúdo deixou de estar acessível.' });
     } catch (error) {
       toast({ tone: 'error', title: 'Não foi possível alterar a publicação', message: error instanceof Error ? error.message : 'Tente novamente.' });
     }
@@ -93,7 +92,7 @@ export default function PlayerModePage({ params }: { params: { id: string } }) {
     try {
       await playerModeApi.setFilesVisibility(campaignId, targetIds, visible);
       await refreshFiles();
-      toast({ tone: 'success', title: visible ? 'Conteúdo publicado' : 'Conteúdo ocultado', message: `${targetIds.length} arquivo(s) atualizado(s).` });
+      toast({ tone: 'success', title: visible ? 'Conteúdo publicado' : 'Conteúdo ocultado', message: `${plural(targetIds.length, 'arquivo atualizado', 'arquivos atualizados')}.` });
     } catch (error) {
       setFiles(previous);
       await refreshFiles();
@@ -123,31 +122,71 @@ export default function PlayerModePage({ params }: { params: { id: string } }) {
     }
   }
 
-  if (!config) return <div className={styles.loading}><Skeleton width="min(90vw, 900px)" height={42} radius="md" /><Skeleton width="min(90vw, 900px)" height={170} radius="lg" /><Skeleton width="min(90vw, 900px)" height={340} radius="lg" /></div>;
+  if (!config) return <PageSkeleton />;
 
-  return <div>
-    <PageHeader title="O que os jogadores veem" description="Ative a área do jogador e marque o que deseja liberar. O resto continua só com você." />
+  const link = typeof window === 'undefined' || !config.shareSlug ? '' : `${window.location.origin}/jogador/${config.shareSlug}`;
+  return (
+    <div>
+      <PageHeader title="O que os jogadores veem" />
+      <div className={styles.columns}>
+        <Panel title="Arquivos liberados" action={<span>{visibleCount} de {files.length}</span>}>
+          <div className={rows.head}>
+            <input type="search" className={rows.input} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar por nome" aria-label="Buscar arquivos para publicar" />
+            <select className={rows.input} value={typeFilter} onChange={(event) => setTypeFilter(event.target.value as FileType | 'ALL')} aria-label="Filtrar por tipo"><option value="ALL">Todos os tipos</option>{types.map((type) => <option key={type} value={type}>{FILE_TYPE_LABELS[type]}</option>)}</select>
+            <label className={styles.check}><input type="checkbox" checked={onlyVisible} onChange={(event) => setOnlyVisible(event.target.checked)} /> Só os liberados</label>
+          </div>
+          {filteredFiles.length === 0 && <p className={styles.none}>{files.length === 0 ? 'Crie arquivos na Biblioteca e eles aparecem aqui.' : 'Nada com esse filtro.'}</p>}
+          <ul className={rows.rows}>
+            {filteredFiles.map((file) => {
+              const unavailable = file.state === 'ARCHIVED' || file.state === 'UNAVAILABLE';
+              return (
+                <li key={file.id} className={rows.row}>
+                  <input type="checkbox" id={`publish-${file.id}`} checked={file.isVisible} disabled={unavailable} onChange={(event) => void toggleFile(file.id, event.target.checked)} />
+                  <label className={`${rows.main} ${styles.name}`} htmlFor={`publish-${file.id}`}><strong>{file.name}</strong></label>
+                  <span className={styles.type}><TypeLabel type={file.type} /></span>
+                  <span className={styles[file.state.toLowerCase()]}>{publicationLabel[file.state]}</span>
+                  <Link href={`/campaigns/${campaignId}/arquivos/${file.id}`} className={rows.icon} aria-label={`Abrir ${file.name}`}><ExternalLink size={14} /></Link>
+                </li>
+              );
+            })}
+          </ul>
+          <div className={rows.foot}>
+            <span className={styles.count}>{plural(filteredFiles.length, 'arquivo na lista', 'arquivos na lista')}</span>
+            <Button variant="secondary" size="sm" onClick={() => void setMany(true)}>Liberar todos da lista</Button>
+            <Button variant="ghost" size="sm" onClick={() => void setMany(false)}>Ocultar todos da lista</Button>
+          </div>
+        </Panel>
 
-    <div className={styles.columns}>
-    <Panel title="Arquivos liberados">
-      <div className={styles.toolbar}><div className={styles.search}><Search size={15} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar por nome..." aria-label="Buscar arquivos para publicar" /></div><select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value as FileType | 'ALL')} aria-label="Filtrar por tipo"><option value="ALL">Todos os tipos</option>{types.map((type) => <option key={type} value={type}>{FILE_TYPE_LABELS[type]}</option>)}</select><label className={styles.onlyVisible}><input type="checkbox" checked={onlyVisible} onChange={(event) => setOnlyVisible(event.target.checked)} /> Somente publicados</label></div>
-      <div className={styles.bulkBar}><span>{plural(filteredFiles.length, 'arquivo', 'arquivos')} na lista</span><div><Button variant="ghost" size="sm" icon={<Eye size={14} />} onClick={() => void setMany(true)}>Publicar filtrados</Button><Button variant="ghost" size="sm" icon={<EyeOff size={14} />} onClick={() => void setMany(false)}>Ocultar filtrados</Button></div></div>
-      {files.length === 0 ? <EmptyState icon={<EyeOff size={18} />} title="Nenhum arquivo para publicar" description="Crie arquivos na campanha e eles aparecerão aqui." /> : filteredFiles.length === 0 ? <EmptyState icon={<Search size={18} />} title="Nenhum resultado" description="Ajuste a busca ou remova os filtros para encontrar outros arquivos." /> : <div className={styles.fileList}>{filteredFiles.map((file) => { const unavailable = file.state === 'ARCHIVED' || file.state === 'UNAVAILABLE'; return <label key={file.id} className={`${styles.fileRow} ${file.isVisible ? styles.fileRowVisible : ''} ${unavailable ? styles.fileRowUnavailable : ''}`}><input type="checkbox" checked={file.isVisible} disabled={unavailable} onChange={(event) => void toggleFile(file.id, event.target.checked)} /><span className={styles.fileMain}><strong>{file.name}</strong><small>{FILE_TYPE_LABELS[file.type]}{file.restrictToGrants ? ' · só jogadores escolhidos' : ''}</small></span><Badge tone={publicationTone[file.state]}>{publicationLabel[file.state]}</Badge><Link href={`/campaigns/${campaignId}/arquivos/${file.id}`} className={styles.fileOpen} aria-label={`Abrir ${file.name}`}><ExternalLink size={13} /></Link></label>; })}</div>}
-    </Panel>
-    <div className={styles.side}>
-    <Panel title={config.isEnabled ? 'Área do jogador ativa' : 'Área do jogador pausada'} action={<button type="button" className={`${styles.switch} ${config.isEnabled ? styles.switchOn : ''}`} onClick={() => void toggleEnabled()} aria-label="Ativar ou desativar Modo Jogador" aria-pressed={config.isEnabled}><span /></button>}>
-      <div className={styles.publishBody}><div className={styles.publishSummary}><Badge tone={config.isEnabled ? 'success' : 'warning'}>{config.isEnabled ? 'Publicado' : 'Pausado'}</Badge><span>{visibleCount} de {files.length} arquivos publicados</span></div>{config.isEnabled && config.shareSlug ? <div className={styles.shareRow}><input readOnly value={`${typeof window !== 'undefined' ? window.location.origin : ''}/jogador/${config.shareSlug}`} aria-label="Link público da campanha" /><Button variant="secondary" size="sm" icon={copied ? <Check size={14} /> : <Copy size={14} />} onClick={() => void copyLink()}>{copied ? 'Copiado' : 'Copiar link'}</Button><Link href={`/jogador/${config.shareSlug}`} target="_blank" className={styles.previewLink}><ExternalLink size={13} /> Prévia</Link></div> : <p className={styles.publishHint}>Ative a publicação para gerar um link compartilhável.</p>}</div>
-    </Panel>
-    <CampaignBriefingEditor campaignId={campaignId} />
+        <div className={styles.side}>
+          <Panel title="Área do jogador" action={<label className={styles.check}>{config.isEnabled ? 'Aberta' : 'Fechada'} <input type="checkbox" role="switch" className={styles.switch} checked={config.isEnabled} onChange={() => void toggleEnabled()} aria-label="Área do jogador aberta" /></label>}>
+            {config.isEnabled && config.shareSlug ? (
+              <>
+                <label className={styles.muted} htmlFor="share-link">Link público, para quem não tem conta</label>
+                <div className={styles.share}><input id="share-link" className={rows.input} readOnly value={link} /><Button variant="secondary" size="sm" onClick={() => void copyLink()}>{copied ? 'Copiado' : 'Copiar'}</Button><Link href={`/jogador/${config.shareSlug}`} target="_blank">Abrir</Link></div>
+              </>
+            ) : <p className={styles.muted}>Fechada, nenhum jogador vê nada. Abra para liberar os arquivos marcados e gerar o link.</p>}
+          </Panel>
 
-    <Panel title="Conferir o acesso de um jogador">
-      {members.length === 0 ? <EmptyState icon={<ShieldCheck size={18} />} title="Ainda não há jogadores" description="Convide um jogador para conferir o que ele receberá na campanha." /> : <div className={styles.previewContent}>
-        <p className={styles.previewDescription}>Escolha um jogador para ver exatamente o que ele recebe, incluindo os arquivos liberados só para ele.</p>
-        <div className={styles.previewControls}><label><span>Jogador</span><select value={selectedMemberId} onChange={(event) => { setSelectedMemberId(event.target.value); setPreview(null); }} aria-label="Selecionar jogador para prévia">{members.map((member) => <option key={member.userId} value={member.userId}>{member.user.name} · {member.user.email}</option>)}</select></label><Button variant="secondary" size="sm" icon={<Eye size={14} />} onClick={() => void loadMemberPreview()} disabled={!selectedMemberId || previewLoading}>{previewLoading ? 'Consultando…' : 'Ver acesso'}</Button></div>
-        {preview ? <div className={styles.previewResult}><div className={styles.previewSummary}><div><span>Jogador selecionado</span><strong>{preview.member.name}</strong></div><div><span>Conteúdo publicado</span><strong>{preview.publishedCount}</strong></div><div><span>Só para este jogador</span><strong>{preview.grantCount}</strong></div><div><span>Modo jogador</span><Badge tone={preview.modeEnabled ? 'success' : 'warning'}>{preview.modeEnabled ? 'Ativo' : 'Pausado'}</Badge></div></div>{preview.files.length === 0 ? <EmptyState icon={<EyeOff size={18} />} title="Nenhum conteúdo disponível" description="Este jogador não possui arquivos liberados no momento." /> : <div className={styles.previewFiles}>{preview.files.map((file) => <div key={file.id} className={styles.previewFile}><span><strong>{file.name}</strong><small>{FILE_TYPE_LABELS[file.type]}</small></span><div>{file.tags.map((tag) => <i key={tag.id} style={{ borderColor: tag.color, color: tag.color }}>{tag.name}</i>)}<Badge tone={file.access === 'GRANT' ? 'warning' : 'success'}>{file.access === 'GRANT' ? 'Só para ele' : 'Publicado'}</Badge></div></div>)}</div>}</div> : null}
-      </div>}
-    </Panel>
+          <CampaignBriefingEditor campaignId={campaignId} />
+
+          <Panel title="Conferir o acesso de um jogador">
+            {members.length === 0 ? <p className={styles.muted}>Ainda não há jogadores. <Link href={`/campaigns/${campaignId}/convites` as never}>Convidar</Link></p> : (
+              <>
+                <div className={rows.head}>
+                  <select className={`${rows.input} ${styles.grow}`} value={selectedMemberId} onChange={(event) => { setSelectedMemberId(event.target.value); setPreview(null); }} aria-label="Jogador">{members.map((member) => <option key={member.userId} value={member.userId}>{member.user.name} ({member.user.email})</option>)}</select>
+                  <Button variant="secondary" size="sm" onClick={() => void loadMemberPreview()} disabled={!selectedMemberId || previewLoading}>{previewLoading ? 'Conferindo' : 'Conferir'}</Button>
+                </div>
+                {!preview ? <p className={styles.muted}>Mostra exatamente o que essa pessoa recebe, incluindo o que você liberou só para ela.</p> : (
+                  <>
+                    <p className={styles.summary}>{preview.modeEnabled ? `${preview.member.name} vê ${plural(preview.publishedCount, 'arquivo', 'arquivos')}, ${preview.grantCount} só para essa pessoa.` : 'A área do jogador está fechada, então ninguém vê nada.'}</p>
+                    <ul className={rows.rows}>{preview.files.map((file) => <li key={file.id} className={rows.row}><span className={rows.main}><strong>{file.name}</strong>{file.tags.length > 0 && <small>{file.tags.map((tag) => tag.name).join(', ')}</small>}</span><TypeLabel type={file.type} />{file.access === 'GRANT' && <span className={styles.grant}>só para essa pessoa</span>}</li>)}</ul>
+                  </>
+                )}
+              </>
+            )}
+          </Panel>
+        </div>
+      </div>
     </div>
-    </div>
-  </div>;
+  );
 }

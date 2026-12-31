@@ -1,13 +1,15 @@
 'use client';
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
-import { Check, CircleAlert, Cloud } from 'lucide-react';
 import { playerCharacterApi } from '@/lib/api';
 import { CharacterSheet } from '@/components/CharacterSheet';
-import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { useAutosave } from '@/hooks/useAutosave';
 import type { CampaignFile, SheetData, SystemType } from '@/types';
+import { StatusItems } from '@/components/StatusBar';
+import { Panel } from '@/components/ui/Panel';
+import rows from '@/components/ui/Rows.module.css';
+import { Skeleton } from '@/components/ui/Skeleton';
 import styles from './PlayerCharacterPanel.module.css';
 
 type Props = { campaignId: string; system: SystemType };
@@ -62,15 +64,26 @@ export function PlayerCharacterPanel({ campaignId, system }: Props) {
     saver.queue(next);
   }
 
-  const saveLabel = { idle: 'Salvamento automático', saving: 'Salvando...', saved: 'Salvo', error: 'Não salvo' }[saveState];
-  const SaveIcon = saveState === 'saving' ? Cloud : saveState === 'error' ? CircleAlert : Check;
+  const saveLabel = { idle: 'Tudo salvo', saving: 'Salvando', saved: 'Tudo salvo', error: 'Não salvo' }[saveState];
 
-  if (loading) return <section className={styles.panel}><div className={styles.loading}>Carregando sua ficha...</div></section>;
-
-  return <section className={styles.panel}>
-    <header className={styles.header}><div><h2>Meu personagem</h2><p>O que você muda aqui é salvo sozinho e o Mestre também vê.</p></div>{character && <Badge tone={saveState === 'error' ? 'danger' : saveState === 'saving' ? 'warning' : 'success'}><SaveIcon size={12} /> {saveLabel}</Badge>}</header>
-    {error && <p className={styles.error} role="alert">{error}</p>}
-    {saveState === 'error' && <p className={styles.error} role="alert">Suas últimas mudanças ainda não foram salvas. <button type="button" className={styles.retry} onClick={() => void saver.flush()}>Tentar de novo</button></p>}
-    {!character ? <div className={styles.createCard}><div><strong>Você ainda não tem uma ficha nesta campanha.</strong><span>Comece pelo nome do personagem e personalize atributos, perícias, habilidades, inventário e notas.</span></div><form className={styles.createForm} onSubmit={createCharacter}><input value={name} onChange={(event) => setName(event.target.value)} placeholder="Nome do personagem" aria-label="Nome do personagem" maxLength={160} required /><Button type="submit" variant="primary" size="sm" disabled={creating || !name.trim()}>{creating ? 'Criando...' : 'Criar minha ficha'}</Button></form></div> : sheet && <div><CharacterSheet campaignId={campaignId} system={system} data={sheet} onChange={changeSheet} /></div>}
-  </section>;
+  if (loading) return <Skeleton height={320} radius="lg" />;
+  if (!character || !sheet) {
+    return (
+      <Panel title="Crie sua ficha">
+        <p className={styles.hint}>Comece pelo nome. Atributos, perícias, inventário e notas vêm depois.</p>
+        {error && <p className={styles.error} role="alert">{error}</p>}
+        <form className={styles.form} onSubmit={createCharacter}>
+          <input className={rows.input} value={name} onChange={(event) => setName(event.target.value)} placeholder="Nome do personagem" aria-label="Nome do personagem" maxLength={120} />
+          <Button type="submit" disabled={creating || !name.trim()}>Criar minha ficha</Button>
+        </form>
+      </Panel>
+    );
+  }
+  return (
+    <>
+      {saveState === 'error' && <p className={styles.error} role="alert">Suas últimas mudanças ainda não foram salvas. <button type="button" onClick={() => void saver.flush()}>Tentar de novo</button></p>}
+      <CharacterSheet campaignId={campaignId} system={system} data={sheet} onChange={changeSheet} />
+      <StatusItems><span aria-live="polite">{saveLabel}</span><span>O Mestre também vê sua ficha</span></StatusItems>
+    </>
+  );
 }

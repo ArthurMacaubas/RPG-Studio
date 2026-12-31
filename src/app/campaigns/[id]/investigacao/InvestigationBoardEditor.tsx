@@ -2,18 +2,25 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { Plus, Link2, ZoomIn, ZoomOut, Maximize, Lightbulb, SlidersHorizontal, Layers3, Bookmark, Wand2, Search, Stethoscope } from 'lucide-react';
+import { Bookmark, Layers3, Lightbulb, SlidersHorizontal, Stethoscope, Wand2, X } from 'lucide-react';
 import { AddToBoardModal } from '@/components/AddToBoardModal';
+import { StatusItems } from '@/components/StatusBar';
+import { Button } from '@/components/ui/Button';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useToast } from '@/components/ui/ToastProvider';
 import { boardAnnotationsApi, boardApi, boardViewsApi, filesApi, hypothesesApi, relationshipsApi } from '@/lib/api';
-import type { BoardEdgeItem, BoardNodeItem, CampaignFile, CompilerIssue, InvestigationBoardGroup, InvestigationBoardPinItem, InvestigationBoardViewItem, InvestigationBoardViewKind, InvestigationBoardViewSnapshot, RelationshipImportance, RelationshipVisibility } from '@/types';
+import type { BoardEdgeItem, BoardNodeItem, CampaignFile, CompilerIssue, FileType, InvestigationBoardGroup, InvestigationBoardPinItem, InvestigationBoardViewItem, InvestigationBoardViewKind, InvestigationBoardViewSnapshot } from '@/types';
 import { useConfirm } from '@/components/ui/ConfirmProvider';
 import { useAction } from '@/hooks/useAction';
+import { useShortcuts } from '@/hooks/useShortcuts';
 import { useBoardCanvas } from '@/hooks/useBoardCanvas';
 import { plural } from '@/lib/plural';
 import { BoardEdgePanel, EDGE_COLORS } from './BoardEdgePanel';
 import BoardConnections from './BoardConnections';
 import BoardNodeCard from './BoardNodeCard';
+import BoardLayers, { WIRES } from './BoardLayers';
+import BoardMinimap from './BoardMinimap';
+import NodeInspector from './NodeInspector';
 import OfficialRelationshipPanel from './OfficialRelationshipPanel';
 import { NODE_HEIGHT, NODE_WIDTH } from './boardGeometry';
 import HypothesesPanel from './HypothesesPanel';
@@ -46,6 +53,10 @@ export default function InvestigationBoardPage() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [connectMode, setConnectMode] = useState(false);
   const [connectSourceId, setConnectSourceId] = useState<string | null>(null);
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  // Só escondem o que está no quadro; não entram nas vistas salvas.
+  const [hiddenTypes, setHiddenTypes] = useState<ReadonlySet<FileType>>(new Set());
+  const [hiddenLinks, setHiddenLinks] = useState<ReadonlySet<string>>(new Set());
   const [selectedEdge, setSelectedEdge] = useState<BoardEdgeItem | null>(null);
   // Um painel por vez, para o quadro continuar visível.
   const [activePanel, setActivePanel] = useState<BoardPanel | null>(null);
@@ -192,6 +203,20 @@ export default function InvestigationBoardPage() {
   }, [cancelDrag, placeNode, run, zoom]);
 
   // ---- nodes ----
+  /** Uma coisa selecionada por vez: o painel da direita mostra só ela. */
+  function select(target: { node?: string; edge?: BoardEdgeItem; relationship?: string }) {
+    setSelectedNodeId(target.node ?? null);
+    setSelectedEdge(target.edge ?? null);
+    setSelectedOfficialRelationshipId(target.relationship ?? null);
+    if (!layoutPreview) setActivePanel(null);
+  }
+
+  function startConnection(nodeId: string | null) {
+    if (layoutPreview) return;
+    setConnectMode(true);
+    setConnectSourceId(nodeId);
+  }
+
   function onNodePointerDown(node: BoardNodeItem, event: React.PointerEvent) {
     if (connectMode || layoutPreview || event.button !== 0 || !event.isPrimary) return;
     dragState.current = { node, startX: event.clientX, startY: event.clientY, x: node.x, y: node.y, moved: false };
@@ -203,6 +228,7 @@ export default function InvestigationBoardPage() {
       return;
     }
     setConnectSourceId(null);
+    setConnectMode(false);
     if (connectSourceId === node.id) return;
     void run(async () => {
       const edge = await boardApi.createEdge({ campaignId, fromNodeId: connectSourceId, toNodeId: node.id, color: EDGE_COLORS[3] });
@@ -266,10 +292,10 @@ export default function InvestigationBoardPage() {
   const importantRelationshipFileIds = useMemo(() => new Set(officialRelationships.filter((relationship) => relationship.importance === 'CRITICAL' || relationship.importance === 'IMPORTANT').flatMap((relationship) => [relationship.sourceId, relationship.targetId])), [officialRelationships]);
   const explorationContext = useMemo(() => ({ boardFileIds, hypotheses, importantRelationshipFileIds }), [boardFileIds, hypotheses, importantRelationshipFileIds]);
   const visibleFiles = useMemo(() => filterInvestigationFiles(allFiles, filters, investigationFilters, explorationContext), [allFiles, explorationContext, filters, investigationFilters]);
-  const filteredNodes = useMemo(() => filterBoardNodes(nodes, filters, investigationFilters, explorationContext), [filters, investigationFilters, nodes, explorationContext]);
+  const filteredNodes = useMemo(() => filterBoardNodes(nodes, filters, investigationFilters, explorationContext).filter((node) => !hiddenTypes.has(node.file.type)), [filters, hiddenTypes, investigationFilters, nodes, explorationContext]);
   const visibleNodeFileIds = useMemo(() => filters.layers.files ? new Set(filteredNodes.map((node) => node.fileId)) : new Set<string>(), [filters.layers.files, filteredNodes]);
-  const filteredEdges = useMemo(() => filterBoardEdges(edges, nodes, visibleNodeFileIds, filters.layers.visualEdges), [edges, filters.layers.visualEdges, nodes, visibleNodeFileIds]);
-  const filteredOfficialRelationships = useMemo(() => filterOfficialRelationships(officialRelationships, visibleNodeFileIds, filters), [filters, officialRelationships, visibleNodeFileIds]);
+  const filteredEdges = useMemo(() => filterBoardEdges(edges, nodes, visibleNodeFileIds, filters.layers.visualEdges && !hiddenLinks.has(WIRES)), [edges, filters.layers.visualEdges, hiddenLinks, nodes, visibleNodeFileIds]);
+  const filteredOfficialRelationships = useMemo(() => filterOfficialRelationships(officialRelationships, visibleNodeFileIds, filters).filter((relationship) => !hiddenLinks.has(relationship.type.id)), [filters, hiddenLinks, officialRelationships, visibleNodeFileIds]);
   const diagnosticIssues = useMemo(() => computeInvestigativeDiagnostics({
     campaignId,
     files: allFiles,
@@ -299,6 +325,8 @@ export default function InvestigationBoardPage() {
     setFilters(next);
   }, []);
   const resetFilters = useCallback(() => {
+    setHiddenTypes(new Set());
+    setHiddenLinks(new Set());
     setFilters(DEFAULT_INVESTIGATION_FILTERS);
     setInvestigationFilters({ presence: 'ALL', usedAsEvidence: false, inOpenHypothesis: false, importantRelationship: false });
   }, []);
@@ -311,9 +339,15 @@ export default function InvestigationBoardPage() {
     setFocusHypothesisId(null);
     setSelectedOfficialRelationshipId(null);
     setPendingFileFocusId(null);
+    setSelectedNodeId(null);
+    setConnectMode(false);
+    setConnectSourceId(null);
   }, []);
 
   const togglePanel = useCallback((panel: BoardPanel) => {
+    setSelectedNodeId(null);
+    setSelectedEdge(null);
+    setSelectedOfficialRelationshipId(null);
     setActivePanel((current) => current === panel ? null : panel);
   }, []);
 
@@ -649,56 +683,68 @@ export default function InvestigationBoardPage() {
     router.push(`/campaigns/${campaignId}/arquivos/${fileId}` as never);
   }
 
+  const selectedNode = nodes.find((node) => node.id === selectedNodeId) ?? null;
+  const linksOfFile = useMemo(() => {
+    const count = new Map<string, number>();
+    const add = (id: string) => count.set(id, (count.get(id) ?? 0) + 1);
+    const fileOf = new Map(nodes.map((node) => [node.id, node.fileId]));
+    for (const relationship of officialRelationships) { add(relationship.sourceId); add(relationship.targetId); }
+    for (const edge of edges) for (const id of [edge.fromNodeId, edge.toNodeId]) if (fileOf.has(id)) add(fileOf.get(id)!);
+    return count;
+  }, [edges, nodes, officialRelationships]);
+  const fitAll = () => fit(filteredNodes, { width: NODE_WIDTH, height: NODE_HEIGHT });
+  // No celular o quadro abre enquadrado; no computador, onde os cartões foram deixados.
+  const framed = useRef(false);
+  useEffect(() => {
+    if (framed.current || nodes.length === 0) return;
+    framed.current = true;
+    if (window.innerWidth <= 760) fit(nodes, { width: NODE_WIDTH, height: NODE_HEIGHT });
+  }, [fit, nodes]);
+  const activeView = views.find((view) => view.id === activeViewId);
+  const openEdge = selectedEdge && edges.some((edge) => edge.id === selectedEdge.id) ? selectedEdge : null;
+  const hasInspector = Boolean(activePanel || selectedNode || openEdge || selectedOfficialRelationship);
+
+  useShortcuts({
+    a: () => { if (!layoutPreview) setShowAddModal(true); },
+    c: () => startConnection(selectedNodeId),
+    f: () => togglePanel('filters'),
+    '0': fitAll
+  });
+
   return (
     <div className={styles.page}>
-      <div className={styles.headerRow}>
-        <h1 className={styles.title}>Quadro de Investigação</h1>
-        <div className={styles.toolbarRight}>
-          <button className={styles.toolButton} onClick={() => setShowAddModal(true)} disabled={Boolean(layoutPreview)}>
-            <Plus size={13} />
-            Adicionar
-          </button>
-          <button
-            className={`${styles.toolButton} ${connectMode ? styles.toolButtonActive : ''}`}
-            onClick={() => {
-              if (layoutPreview) return;
-              setConnectMode((v) => !v);
-              setConnectSourceId(null);
-            }}
-            disabled={Boolean(layoutPreview)}
-          >
-            <Link2 size={13} />
-            {connectMode ? 'Conectando...' : 'Conectar'}
-          </button>
-          <button className={`${styles.toolButton} ${activePanel === 'filters' ? styles.toolButtonActive : ''}`} onClick={() => togglePanel('filters')} aria-pressed={activePanel === 'filters'} aria-label="Explorar: mostrar filtros e camadas" disabled={Boolean(layoutPreview)}>
-            <SlidersHorizontal size={13} />
-            Explorar
-          </button>
-          <BoardToolsMenu
-            active={activePanel}
-            onSelect={togglePanel}
-            items={[
-              { panel: 'hypotheses', label: 'Hipóteses', hint: 'Teorias e as evidências de cada uma', icon: <Lightbulb size={15} />, disabled: Boolean(layoutPreview) },
-              { panel: 'annotations', label: 'Anotações', hint: 'Alfinetes e agrupamentos', icon: <Layers3 size={15} />, disabled: Boolean(layoutPreview) },
-              { panel: 'views', label: 'Vistas', hint: 'Posições e filtros salvos', icon: <Bookmark size={15} />, badge: activeViewId ? 'ativa' : undefined, disabled: Boolean(layoutPreview) },
-              { panel: 'layout', label: 'Layout', hint: 'Organizar fichas e achar caminhos', icon: <Wand2 size={15} /> },
-              { panel: 'diagnostics', label: 'Diagnósticos', hint: 'Pontas soltas da investigação', icon: <Stethoscope size={15} />, badge: diagnosticIssues.length ? String(diagnosticIssues.length) : undefined, disabled: Boolean(layoutPreview) }
-            ]}
-          />
-          <button className={styles.toolButton} onClick={() => zoomBy(-0.1)} aria-label="Diminuir zoom">
-            <ZoomOut size={13} />
-          </button>
-          <span className={styles.zoomLabel}>{Math.round(zoom * 100)}%</span>
-          <button className={styles.toolButton} onClick={() => zoomBy(0.1)} aria-label="Aumentar zoom">
-            <ZoomIn size={13} />
-          </button>
-          <button className={styles.toolButton} onClick={() => fit(filteredNodes, { width: NODE_WIDTH, height: NODE_HEIGHT })} aria-label="Ver todos os cartões" title="Ver todos os cartões">
-            <Maximize size={13} />
-          </button>
-          {hasFocus && <button className={styles.toolButton} onClick={clearFocus} aria-label="Limpar foco e destaques">Limpar foco</button>}
-        </div>
-      </div>
+      <PageHeader title="Investigação" actions={<>
+        <Button className={styles.wide} variant="secondary" onClick={() => togglePanel('views')} aria-pressed={activePanel === 'views'} disabled={Boolean(layoutPreview)}>{activeView ? `Vista: ${activeView.name}` : 'Vistas'}</Button>
+        <BoardToolsMenu
+          active={activePanel}
+          onSelect={togglePanel}
+          items={[
+            { panel: 'filters', label: 'Filtros', hint: 'Buscar e mostrar só uma parte', icon: <SlidersHorizontal size={15} />, disabled: Boolean(layoutPreview) },
+            { panel: 'hypotheses', label: 'Hipóteses', hint: 'Teorias e as evidências de cada uma', icon: <Lightbulb size={15} />, disabled: Boolean(layoutPreview) },
+            { panel: 'annotations', label: 'Anotações', hint: 'Alfinetes e agrupamentos', icon: <Layers3 size={15} />, disabled: Boolean(layoutPreview) },
+            { panel: 'views', label: 'Vistas', hint: 'Posições e filtros salvos', icon: <Bookmark size={15} />, badge: activeViewId ? 'ativa' : undefined, disabled: Boolean(layoutPreview) },
+            { panel: 'layout', label: 'Organizar', hint: 'Arrumar os cartões e achar caminhos', icon: <Wand2 size={15} /> },
+            { panel: 'diagnostics', label: 'Diagnósticos', hint: 'Pontas soltas da investigação', icon: <Stethoscope size={15} />, badge: diagnosticIssues.length ? String(diagnosticIssues.length) : undefined, disabled: Boolean(layoutPreview) }
+          ]}
+        />
+        <Button onClick={() => setShowAddModal(true)} disabled={Boolean(layoutPreview)}>Adicionar <kbd>A</kbd></Button>
+      </>} />
 
+      <div className={`${styles.workspace} ${hasInspector ? styles.withInspector : ''}`}>
+      <BoardLayers
+        nodes={nodes}
+        relationships={officialRelationships}
+        wireCount={edges.length}
+        boardFileIds={boardFileIds}
+        hypotheses={hypotheses}
+        hiddenTypes={hiddenTypes}
+        hiddenLinks={hiddenLinks}
+        activeHypothesisId={activePanel === 'hypotheses' ? focusHypothesisId : null}
+        onTypes={setHiddenTypes}
+        onLinks={setHiddenLinks}
+        onHypothesis={(id) => { togglePanel('hypotheses'); setFocusHypothesisId(id); setActivePanel('hypotheses'); }}
+        filterButton={<button type="button" onClick={() => togglePanel('filters')} aria-pressed={activePanel === 'filters'} aria-label="Explorar: mostrar filtros e camadas" disabled={Boolean(layoutPreview)}>Filtrar</button>}
+      />
       <div
         ref={attach}
         className={`${styles.canvasWrap} ${panning ? styles.canvasWrapPanning : ''} ${connectMode ? styles.canvasWrapConnecting : ''}`}
@@ -714,11 +760,11 @@ export default function InvestigationBoardPage() {
 
         {nodes.length === 0 ? (
           <div className={styles.emptyHint} role="status">
-            O quadro está vazio. Use &quot;Adicionar&quot; para escolher a primeira ficha.
+            O quadro está vazio. Adicione o primeiro arquivo e ligue os próximos a ele.
           </div>
         ) : !filters.layers.files ? (
           <div className={styles.emptyHint} role="status">
-            A camada de fichas está desligada. Ative-a em &quot;Camadas visuais&quot; para voltar a ver as fichas.
+            A camada de fichas está desligada. Ligue “Fichas” nos filtros para voltar a vê-las.
           </div>
         ) : filteredNodes.length === 0 ? (
           <div className={styles.emptyHint} role="status">
@@ -736,8 +782,8 @@ export default function InvestigationBoardPage() {
             relationships={filters.layers.officialRelationships ? filteredOfficialRelationships : []}
             pathSegments={visiblePathSegments}
             selectedRelationshipId={selectedOfficialRelationshipId}
-            onSelectEdge={setSelectedEdge}
-            onSelectRelationship={setSelectedOfficialRelationshipId}
+            onSelectEdge={(edge) => select({ edge })}
+            onSelectRelationship={(relationship) => select({ relationship })}
           />
 
           {filters.layers.files && filteredNodes.map((node) => (
@@ -747,15 +793,47 @@ export default function InvestigationBoardPage() {
               connecting={connectMode}
               isSource={connectSourceId === node.id}
               highlighted={highlightedFileIds.has(node.fileId)}
+              selected={selectedNodeId === node.id}
+              links={linksOfFile.get(node.fileId) ?? 0}
               canRemove={!layoutPreview}
               onPointerDown={(event) => onNodePointerDown(node, event)}
-              onClick={(event) => { if (connectMode && !wasDragged(event)) pickForConnection(node); }}
+              onClick={(event) => { if (wasDragged(event)) return; if (connectMode) pickForConnection(node); else select({ node: node.id }); }}
               onActivate={() => connectMode ? pickForConnection(node) : openFile(node.fileId)}
               onOpen={() => { if (!connectMode) openFile(node.fileId); }}
               onRemove={() => void removeNode(node)}
             />
           ))}
         </div>
+
+        {connectMode && <div className={styles.modeHint} role="status">{connectSourceId ? 'Escolha o segundo cartão' : 'Escolha o primeiro cartão'} <button type="button" onClick={() => { setConnectMode(false); setConnectSourceId(null); }}>Cancelar</button></div>}
+        <div className={styles.zoomBar}>
+          <button type="button" onClick={() => zoomBy(-0.1)} aria-label="Diminuir zoom">−</button>
+          <span>{Math.round(zoom * 100)}%</span>
+          <button type="button" onClick={() => zoomBy(0.1)} aria-label="Aumentar zoom">+</button>
+          <button type="button" onClick={fitAll}>Ver tudo <kbd>0</kbd></button>
+          <button type="button" aria-pressed={connectMode} onClick={() => connectMode ? (setConnectMode(false), setConnectSourceId(null)) : startConnection(null)} disabled={Boolean(layoutPreview)}>Conectar <kbd>C</kbd></button>
+          {hasFocus && <button type="button" onClick={clearFocus} aria-label="Limpar foco e destaques">Limpar foco</button>}
+        </div>
+        <BoardMinimap nodes={filteredNodes} pan={pan} zoom={zoom} area={wrapRef.current} onMove={setPan} />
+      </div>
+
+      {hasInspector && <div className={styles.inspector}>
+        <button type="button" className={styles.inspectorClose} onClick={() => { if (layoutPreview) cancelAutoLayout(); setActivePanel(null); clearFocus(); setSelectedEdge(null); }} aria-label="Fechar painel"><X size={16} /></button>
+        {selectedNode && !activePanel && (
+          <NodeInspector
+            campaignId={campaignId}
+            node={selectedNode}
+            file={allFiles.find((file) => file.id === selectedNode.fileId) ?? selectedNode.file}
+            nodes={nodes}
+            edges={edges}
+            relationships={officialRelationships}
+            hypotheses={hypotheses}
+            onAccessChanged={(patch) => setAllFiles((current) => current.map((file) => file.id === selectedNode.fileId ? { ...file, ...patch } : file))}
+            onConnect={() => startConnection(selectedNode.id)}
+            onFocusFile={(fileId) => { focusFile(fileId); const target = nodes.find((node) => node.fileId === fileId); if (target) select({ node: target.id }); }}
+            onRemove={() => void removeNode(selectedNode)}
+          />
+        )}
 
         {activePanel === 'filters' && (
           <InvestigationFiltersPanel
@@ -859,16 +937,23 @@ export default function InvestigationBoardPage() {
           <OfficialRelationshipPanel campaignId={campaignId} relationship={selectedOfficialRelationship} nodes={nodes} onClose={() => setSelectedOfficialRelationshipId(null)} />
         )}
 
-        {selectedEdge && edges.some((edge) => edge.id === selectedEdge.id) && (
+        {openEdge && (
           <BoardEdgePanel
-            key={selectedEdge.id}
-            edge={selectedEdge}
+            key={openEdge.id}
+            edge={openEdge}
             onChange={(updated) => setEdges((current) => current.map((edge) => edge.id === updated.id ? updated : edge))}
             onRemoved={(id) => { setEdges((current) => current.filter((edge) => edge.id !== id)); setSelectedEdge(null); }}
             onClose={() => setSelectedEdge(null)}
           />
         )}
+      </div>}
       </div>
+
+      <StatusItems>
+        <span>{plural(visibleNodeFileIds.size, 'cartão', 'cartões')} de {nodes.length}</span>
+        <span>{plural(filteredOfficialRelationships.length + filteredEdges.length, 'ligação visível', 'ligações visíveis')}</span>
+        <span><kbd>A</kbd> adicionar</span><span><kbd>C</kbd> conectar</span><span><kbd>F</kbd> filtrar</span>
+      </StatusItems>
 
       {showAddModal && (
         <AddToBoardModal

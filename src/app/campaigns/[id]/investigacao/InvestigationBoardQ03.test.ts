@@ -13,9 +13,9 @@ describe('Q03 — overlay readonly do grafo oficial', () => {
     expect(editor).toContain('relationshipsApi.graph(campaignId)');
     expect(editor).toContain('filterOfficialRelationships(officialRelationships, visibleNodeFileIds, filters)');
     expect(editor).toContain('officialRelationshipGeometry(relationship.sourceId, relationship.targetId)');
-    expect(editor).toContain('relationship.type.directional ? \'→\' : \'↔\'');
+    expect(editor).toContain('officialRelationshipLabel(relationship)');
     expect(editor).toContain('markerEnd={relationship.type.directional ? \'url(#official-arrow)\' : undefined}');
-    expect(editor).toContain('strokeDasharray="8 5"');
+    expect(editor).toContain('strokeDasharray: \'8 5\'');
     expect(editor).not.toContain('filteredOfficialRelationships.map((edge)');
   });
 

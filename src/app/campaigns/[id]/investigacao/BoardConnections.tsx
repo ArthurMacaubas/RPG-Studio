@@ -2,8 +2,10 @@ import type { MouseEvent } from 'react';
 import type { BoardEdgeItem, BoardNodeItem } from '@/types';
 import type { InvestigationPathSegment } from '@/services/investigationBoardPaths';
 import { boardGeometry } from './boardGeometry';
-import { OFFICIAL_IMPORTANCE_LABELS, OFFICIAL_VISIBILITY_LABELS, officialRelationshipLabel, type OfficialRelationship } from './officialRelationship';
+import { blocksPath, OFFICIAL_IMPORTANCE_LABELS, OFFICIAL_VISIBILITY_LABELS, officialRelationshipLabel, type OfficialRelationship } from './officialRelationship';
 import styles from './page.module.css';
+
+const DEFAULT_WIRE_COLOR = '#c8a66a';
 
 type Props = {
   nodes: BoardNodeItem[];
@@ -17,17 +19,20 @@ type Props = {
   onSelectRelationship: (id: string) => void;
 };
 
+/** A cor padrão antiga vira a cor neutra do tema; uma cor escolhida pelo Mestre é respeitada. */
+export const wireColor = (color?: string | null) => !color || color === DEFAULT_WIRE_COLOR ? 'var(--color-border-strong)' : color;
+
 /** Camada de linhas do quadro: caminho destacado, fios desenhados e relações criadas nas fichas. */
 export default function BoardConnections({ nodes, edges, visibleEdges, relationships, pathSegments, selectedRelationshipId, onSelectEdge, onSelectRelationship }: Props) {
   const geometryOf = boardGeometry(nodes, edges);
   return (
     <svg className={styles.svgLayer} viewBox="-4000 -4000 8000 8000" preserveAspectRatio="none" aria-label="Ligações do quadro de investigação">
       <defs>
-        <marker id="board-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth">
+        <marker id="board-arrow" viewBox="0 0 8 8" markerWidth="11" markerHeight="11" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
           <path d="M0,0 L8,4 L0,8 z" fill="context-stroke" />
         </marker>
-        <marker id="official-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth">
-          <path d="M0,0 L8,4 L0,8" fill="none" stroke="context-stroke" strokeWidth="1.2" />
+        <marker id="official-arrow" viewBox="0 0 8 8" markerWidth="11" markerHeight="11" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+          <path d="M0,0 L8,4 L0,8 z" fill="context-stroke" />
         </marker>
       </defs>
       {pathSegments.map((segment) => {
@@ -50,10 +55,8 @@ export default function BoardConnections({ nodes, edges, visibleEdges, relations
           <g key={edge.id}>
             <title>{edge.label || 'Conexão do quadro de investigação'}</title>
             <path className={styles.edgeHitArea} d={geometry.path} fill="none" stroke="transparent" strokeWidth={16} onClick={select} />
-            <path className={styles.edgeLine} d={geometry.path} fill="none" stroke={edge.color || '#c8a66a'} markerEnd="url(#board-arrow)" strokeLinecap="round" strokeLinejoin="round" onClick={select} />
-            <text className={styles.edgeLabel} x={geometry.labelX} y={geometry.labelY - 7} textAnchor="middle">
-              {edge.label || 'Conexão'}
-            </text>
+            <path className={styles.edgeLine} d={geometry.path} fill="none" stroke={wireColor(edge.color)} markerEnd="url(#board-arrow)" strokeLinecap="round" strokeLinejoin="round" onClick={select} />
+            {edge.label && <text className={styles.edgeLabel} x={geometry.labelX} y={geometry.labelY + 4} textAnchor="middle">{edge.label}</text>}
           </g>
         );
       })}
@@ -61,7 +64,9 @@ export default function BoardConnections({ nodes, edges, visibleEdges, relations
         const geometry = geometryOf.officialRelationshipGeometry(relationship.sourceId, relationship.targetId);
         const relationLabel = officialRelationshipLabel(relationship);
         const selected = selectedRelationshipId === relationship.id;
-        const color = relationship.type.color ?? '#86aaa2';
+        const blocks = blocksPath(relationship);
+        const color = blocks ? 'var(--color-danger)' : 'var(--color-accent)';
+        const strong = relationship.importance === 'CRITICAL' || relationship.importance === 'IMPORTANT';
         const sourceNode = geometryOf.nodeOfFile(relationship.sourceId);
         const targetNode = geometryOf.nodeOfFile(relationship.targetId);
         if (!sourceNode || !targetNode) return null;
@@ -82,8 +87,8 @@ export default function BoardConnections({ nodes, edges, visibleEdges, relations
           >
             <title>Relação oficial: {relationLabel}. Importância {OFFICIAL_IMPORTANCE_LABELS[relationship.importance]}. Visibilidade {OFFICIAL_VISIBILITY_LABELS[relationship.visibility]}.</title>
             <path className={styles.officialRelationshipHitArea} d={geometry.path} fill="none" stroke="transparent" strokeWidth={18} />
-            <path className={styles.officialRelationshipLine} d={geometry.path} fill="none" stroke={color} markerEnd={relationship.type.directional ? 'url(#official-arrow)' : undefined} strokeDasharray="8 5" />
-            <text className={styles.officialRelationshipLabel} x={geometry.labelX} y={geometry.labelY + 13} textAnchor="middle" fill={color}>{relationLabel}</text>
+            <path className={styles.officialRelationshipLine} d={geometry.path} fill="none" stroke={color} strokeWidth={strong ? 2.4 : 1.5} markerEnd={relationship.type.directional ? 'url(#official-arrow)' : undefined} {...(blocks && { strokeDasharray: '8 5' })} />
+            <text className={styles.officialRelationshipLabel} x={geometry.labelX} y={geometry.labelY + 4} textAnchor="middle" fill={color}>{relationLabel}</text>
           </g>
         );
       })}

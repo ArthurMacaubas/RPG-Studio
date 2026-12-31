@@ -19,16 +19,15 @@ export function HistoryTimeline({ entries }: { entries: FileHistoryEntry[] }) {
   }
 
   return (
-    <div className={styles.list}>
+    <div>
       {entries.map((entry) => (
         <div key={entry.id} className={styles.row}>
-          <span className={styles.dot} />
           <div>
             <div>
               <span className={styles.action}>
                 {HISTORY_ACTION_LABELS[entry.action] ?? entry.action}
               </span>
-              {entry.summary && <span className={styles.summary}> — {entry.summary}</span>}
+              {entry.summary && entry.action !== 'created' && <span className={styles.summary}>{entry.summary}</span>}
             </div>
             <div className={styles.time}>{formatDateTime(entry.createdAt)}</div>
           </div>

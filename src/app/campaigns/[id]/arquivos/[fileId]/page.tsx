@@ -1,29 +1,28 @@
 'use client';
+/* eslint-disable @next/next/no-img-element -- anexos podem ser URLs externas ou imagens servidas pela API. */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import {
-  Star,
-  Archive,
-  RotateCcw,
-  Trash2,
-  Copy,
-  Plus,
-  X,
-  Check,
-  CloudOff,
-  LoaderCircle
-} from 'lucide-react';
-import { FileTypeIcon } from '@/components/fileTypeIcon';
+import { Archive, Check, CloudOff, Copy, Eye, History, LoaderCircle, MoreHorizontal, Plus, RotateCcw, Star, StarOff, Trash2 } from 'lucide-react';
+import Link from 'next/link';
+import { ContextMenu, type ContextMenuAction } from '@/components/ContextMenu';
+import { Modal } from '@/components/Modal';
+import { PlayerSwitches, useFileAudience } from '@/components/PlayerAccess';
+import { ShortDate } from '@/components/ShortDate';
+import { StatusItems } from '@/components/StatusBar';
+import { TypeLabel } from '@/components/TypeLabel';
 import { TagChip } from '@/components/TagChip';
 import { HistoryTimeline } from '@/components/HistoryTimeline';
-import { Breadcrumb } from '@/components/Breadcrumb';
 import { CharacterSheet } from '@/components/CharacterSheet';
 import { ChecklistEditor } from '@/components/ChecklistEditor';
 import { AttachmentsPanel } from '@/components/AttachmentsPanel';
-import { FileAccessPanel } from '@/components/FileAccessPanel';
 import { RelationshipManager } from '@/components/RelationshipManager';
-import { Tabs } from '@/components/ui/Tabs';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { useShortcuts } from '@/hooks/useShortcuts';
+import { audienceLabel, audienceOf } from '@/lib/fileAccess';
+import { linksOf } from '@/lib/fileLinks';
+import { plural } from '@/lib/plural';
+import { parseSections, toggleSecretSection } from '@/lib/textSections';
 import { libraryHref } from '@/lib/campaignNavigation';
 import { filesApi, tagsApi, campaignsApi } from '@/lib/api';
 import { useAction } from '@/hooks/useAction';
@@ -33,6 +32,7 @@ import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import type { CampaignFile, Tag, SystemType, SheetData, ChecklistItem } from '@/types';
 import { FILE_TYPE_LABELS } from '@/types';
+import { FileText, sectionAnchor } from './FileText';
 import styles from './page.module.css';
 
 type FilePatch = Partial<Pick<CampaignFile, 'name' | 'data'>> & { description?: string; content?: string };
@@ -50,6 +50,11 @@ export default function FileEditorPage() {
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
   const [newComment, setNewComment] = useState('');
   const [loadError, setLoadError] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [dialog, setDialog] = useState<'links' | 'attachments' | 'history' | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const { audience, saving: savingAccess, change: changeAccess } = useFileAudience(fileId, file ? audienceOf(file) : []);
+  const opened = useRef('');
   const run = useAction();
   const { saver, status: saveStatus } = useAutosave<FilePatch>(async (patch) => {
     await filesApi.update(fileId, patch);
@@ -69,12 +74,19 @@ export default function FileEditorPage() {
       setCampaignSystem(campaign.system);
       setLastSavedAt(new Date(loaded.updatedAt));
       setLoadError(false);
+      // Arquivo ainda em branco abre pronto para escrever.
+      if (opened.current !== fileId) {
+        opened.current = fileId;
+        setEditing(!next.content && !next.description);
+      }
     } catch {
       setLoadError(true);
     }
   }, [fileId, campaignId, saver]);
 
   useEffect(() => { void load(); }, [load]);
+
+  useShortcuts({ e: () => setEditing(true), l: () => setDialog('links'), h: () => setDialog('history') });
 
   if (!file) {
     return loadError
@@ -143,15 +155,41 @@ export default function FileEditorPage() {
     edit({ data: { ...(file!.data as Record<string, unknown>), checklist: items } });
   }
 
+  const content = file.content ?? '';
+  const sections = parseSections(content);
+  const links = linksOf(file);
+  const attachments = file.attachments ?? [];
+  const sessions = file.sessionLinks ?? [];
+  const words = content.split(/\s+/).filter(Boolean).length;
+  const isPublished = audience === 'ALL' || audience.length > 0;
+  const base = `/campaigns/${campaignId}`;
+  const cover = attachments.find((attachment) => attachment.mimeType?.startsWith('image/'));
+
+  const actions: ContextMenuAction[] = [
+    { label: file.isFavorite ? 'Desfavoritar' : 'Favoritar', icon: file.isFavorite ? <StarOff size={14} /> : <Star size={14} />, onClick: () => void toggleFavorite() },
+    { label: 'Duplicar', icon: <Copy size={14} />, onClick: () => void handleDuplicate() },
+    { label: 'Histórico', icon: <History size={14} />, onClick: () => setDialog('history') },
+    ...(isPublished ? [{ label: 'Ver como jogador', icon: <Eye size={14} />, onClick: () => router.push(`${base}/jogador?arquivo=${fileId}` as never) }] : []),
+    { label: file.isArchived ? 'Restaurar' : 'Arquivar', icon: file.isArchived ? <RotateCcw size={14} /> : <Archive size={14} />, onClick: () => void handleArchiveToggle() },
+    ...(file.isTrashed ? [] : [{ label: 'Mover para a lixeira', icon: <Trash2 size={14} />, danger: true, divider: true, onClick: () => void handleTrash() }])
+  ];
+
+  const saveState = (
+    <span className={`${styles.saveStatus} ${saveStatus === 'error' ? styles.saveStatusError : ''}`} role="status" aria-live="polite">
+      {saveStatus === 'saving' && <><LoaderCircle size={13} className={styles.saveSpinner} /> Salvando</>}
+      {(saveStatus === 'saved' || saveStatus === 'idle') && <><Check size={13} /> Salvo{lastSavedAt ? ` às ${lastSavedAt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : ''}</>}
+      {saveStatus === 'error' && <><CloudOff size={13} /> Não salvo <button type="button" className={styles.linkButton} onClick={() => void saver.flush()}>Tentar de novo</button></>}
+    </span>
+  );
+
   return (
     <div className={styles.page}>
-      <Breadcrumb
-        items={[
-          { label: 'Biblioteca', href: `/campaigns/${campaignId}/arquivos` },
-          { label: FILE_TYPE_LABELS[file.type], href: libraryHref(campaignId, file.type) },
-          { label: file.name }
-        ]}
-      />
+      <PageHeader title={file.name} parent={{ label: 'Biblioteca', href: libraryHref(campaignId, file.type) }} actions={<>
+        <Button className={styles.wide} variant="secondary" onClick={() => setDialog('history')}>Histórico</Button>
+        {isPublished && <Button className={styles.wide} variant="secondary" onClick={() => router.push(`${base}/jogador?arquivo=${fileId}` as never)}>Ver como jogador</Button>}
+        <Button variant="secondary" iconOnly icon={<MoreHorizontal size={16} />} aria-label="Mais ações" aria-haspopup="menu" onClick={(event) => { const box = event.currentTarget.getBoundingClientRect(); setMenu({ x: box.left, y: box.bottom + 4 }); }} />
+        <Button variant={editing ? 'secondary' : 'primary'} aria-pressed={editing} onClick={() => setEditing((current) => !current)}>{editing ? 'Ler' : <>Editar <kbd>E</kbd></>}</Button>
+      </>} />
 
       {file.isTrashed && (
         <div className={styles.trashNotice} role="status">
@@ -160,67 +198,34 @@ export default function FileEditorPage() {
         </div>
       )}
 
-      <h1 className="visually-hidden">{file.name}</h1>
-      <div className={styles.headerRow}>
-        <div className={styles.titleRow}>
-          <span className={styles.typeBadge}>
-            <FileTypeIcon type={file.type} size={12} />
-            {FILE_TYPE_LABELS[file.type]}
-          </span>
-          <span className={`${styles.saveStatus} ${saveStatus === 'error' ? styles.saveStatusError : ''}`} role="status" aria-live="polite">
-            {saveStatus === 'saving' && <><LoaderCircle size={12} className={styles.saveSpinner} /> Salvando alterações...</>}
-            {(saveStatus === 'saved' || saveStatus === 'idle') && <><Check size={12} /> Salvo{lastSavedAt ? ` às ${lastSavedAt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : ''}</>}
-            {saveStatus === 'error' && <><CloudOff size={12} /> Não salvo <button type="button" className={styles.retryButton} onClick={() => void saver.flush()}>Tentar de novo</button></>}
-          </span>
-        </div>
-        <div className={styles.toolbar}>
-          <button
-            className={`${styles.toolbarButton} ${file.isFavorite ? styles.toolbarButtonActive : ''}`}
-            onClick={toggleFavorite}
-          >
-            {file.isFavorite ? <Star size={13} fill="currentColor" /> : <Star size={13} />}
-            {file.isFavorite ? 'Favorito' : 'Favoritar'}
-          </button>
-          <button className={styles.toolbarButton} onClick={handleDuplicate}>
-            <Copy size={13} />
-            Duplicar
-          </button>
-          <button className={styles.toolbarButton} onClick={handleArchiveToggle}>
-            {file.isArchived ? <RotateCcw size={13} /> : <Archive size={13} />}
-            {file.isArchived ? 'Restaurar' : 'Arquivar'}
-          </button>
-          {!file.isTrashed && (
-            <button className={`${styles.toolbarButton} ${styles.toolbarButtonDanger}`} onClick={handleTrash}>
-              <Trash2 size={13} />
-              Mover para a lixeira
-            </button>
-          )}
-        </div>
-      </div>
+      <div className={styles.columns}>
+        <nav className={styles.index} aria-label="Neste arquivo">
+          <h2>Neste arquivo</h2>
+          {editing || !sections.some((section) => section.title)
+            ? <p>Comece uma linha com <kbd>##</kbd> para criar um título. Cada título vira uma parte que você pode esconder dos jogadores.</p>
+            : sections.filter((section) => section.title).map((section) => <a key={section.line} href={`#${sectionAnchor(section.line)}`}>{section.title}</a>)}
+          <h2>Anexos <button type="button" className={styles.linkButton} onClick={() => setDialog('attachments')}>{attachments.length ? 'Gerenciar' : 'Adicionar'}</button></h2>
+          {cover && <a className={styles.cover} href={cover.url} target="_blank" rel="noreferrer"><img src={cover.url} alt={cover.label ?? 'Imagem anexada'} /></a>}
+          {attachments.filter((attachment) => attachment !== cover).map((attachment) => <a key={attachment.id} href={attachment.url} target="_blank" rel="noreferrer">{attachment.label || attachment.url}</a>)}
+        </nav>
 
-      <div className={styles.grid}>
-        <div className={styles.editorColumn}>
-          <section className={styles.editorSurface} aria-label="Texto da ficha">
-            <div className={styles.fieldLabel}>Nome</div>
-            <input className={styles.nameInput} value={name} onChange={(e) => editName(e.target.value)} aria-label="Nome" />
-            <div className={styles.fieldLabel}>Resumo</div>
-            <textarea
-              className={styles.descriptionInput}
-              value={file.description ?? ''}
-              onChange={(e) => edit({ description: e.target.value })}
-              placeholder="Descrição curta..."
-              rows={2}
-              aria-label="Resumo"
-            />
-            <div className={styles.contentLabel}>Conteúdo</div>
-            <textarea
-              className={styles.contentInput}
-              value={file.content ?? ''}
-              onChange={(e) => edit({ content: e.target.value })}
-              placeholder="Anotações, texto completo, ficha, o que for necessário para este arquivo..."
-              aria-label="Conteúdo"
-            />
-          </section>
+        <article className={styles.document}>
+          {editing ? (
+            <section className={styles.editor} aria-label="Texto da ficha">
+              <div className={styles.meta}><TypeLabel type={file.type} />{saveState}</div>
+              <label>Nome<input className={styles.nameInput} value={name} onChange={(event) => editName(event.target.value)} /></label>
+              <label>Resumo<textarea value={file.description ?? ''} onChange={(event) => edit({ description: event.target.value })} placeholder="O que este arquivo é, em uma frase" rows={2} /></label>
+              <label>Conteúdo<textarea className={styles.contentInput} value={content} onChange={(event) => edit({ content: event.target.value })} placeholder={'Escreva à vontade.\n\n## O que percebem\n\n## O que é verdade [só o mestre]'} /></label>
+            </section>
+          ) : (
+            <>
+              <div className={styles.meta}><TypeLabel type={file.type} />{saveState}</div>
+              <p className={styles.title}>{file.name}</p>
+              {file.description && <p className={styles.summary}>{file.description}</p>}
+              <FileText sections={sections} audience={audience} linked={{ files: links.map((link) => link.file), href: (id) => `${base}/arquivos/${id}` }} onToggleSecret={(line) => edit({ content: toggleSecretSection(content, line) })} />
+              {!content && <p className={styles.muted}>Sem texto ainda. <button type="button" className={styles.linkButton} onClick={() => setEditing(true)}>Escrever</button></p>}
+            </>
+          )}
 
           {(file.type === 'CHARACTER' || file.type === 'NPC' || file.type === 'THREAT') && campaignSystem && (
             <CharacterSheet
@@ -238,92 +243,56 @@ export default function FileEditorPage() {
               onChange={updateChecklist}
             />
           )}
-        </div>
+        </article>
 
-        <aside className={styles.sideRail} aria-label="Informações da ficha">
-          <Tabs
-            label="Informações da ficha"
-            tabs={[
-              {
-                id: 'details',
-                label: 'Detalhes',
-                content: (
-                  <>
-                    <div className={styles.panel}>
-                      <div className={styles.panelTitle}>Tags</div>
-                      <div className={styles.tagWrap}>
-                        {(file.tags ?? []).map(({ tag }) => (
-                          <TagChip key={tag.id} tag={tag} onRemove={() => toggleTag(tag)} />
-                        ))}
-                        {(file.tags ?? []).length === 0 && <span className={styles.emptyHint}>Nenhuma tag ainda</span>}
-                      </div>
-                      <div className={styles.tagWrap}>
-                        {allTags
-                          .filter((t) => !fileTagIds.includes(t.id))
-                          .map((tag) => (
-                            <button key={tag.id} className={styles.tagOption} onClick={() => toggleTag(tag)}>
-                              <Plus size={10} style={{ marginRight: 3, verticalAlign: -1 }} />
-                              {tag.name}
-                            </button>
-                          ))}
-                      </div>
-                    </div>
-                    {!file.isTrashed && <FileAccessPanel fileId={fileId} />}
-                    <AttachmentsPanel fileId={fileId} attachments={file.attachments ?? []} onChanged={load} />
-                  </>
-                )
-              },
-              {
-                id: 'relations',
-                label: 'Relações',
-                content: (
-                  <>
-                    <RelationshipManager campaignId={campaignId} fileId={fileId} />
-                  </>
-                )
-              },
-              {
-                id: 'activity',
-                label: 'Atividade',
-                content: (
-                  <>
-                    <div className={styles.panel}>
-                      <div className={styles.panelTitle}>Comentários</div>
-                      <div className={styles.commentForm}>
-                        <input
-                          className={styles.commentInput}
-                          placeholder="Escrever um comentário..."
-                          value={newComment}
-                          onChange={(e) => setNewComment(e.target.value)}
-                          onKeyDown={(e) => e.key === 'Enter' && submitComment()}
-                        />
-                        <button className={styles.addButton} onClick={submitComment} disabled={!newComment.trim()}>
-                          Enviar
-                        </button>
-                      </div>
-                      {(file.comments ?? []).length === 0 ? (
-                        <span className={styles.emptyHint}>Nenhum comentário ainda</span>
-                      ) : (
-                        (file.comments ?? []).map((c) => (
-                          <div key={c.id} className={styles.commentRow}>
-                            {c.body}
-                            <div className={styles.commentMeta}>{new Date(c.createdAt).toLocaleString('pt-BR')}</div>
-                          </div>
-                        ))
-                      )}
-                    </div>
-
-                    <div className={styles.panel}>
-                      <div className={styles.panelTitle}>Histórico</div>
-                      <HistoryTimeline entries={file.history ?? []} />
-                    </div>
-                  </>
-                )
-              }
-            ]}
-          />
+        <aside className={styles.rail} aria-label="Informações da ficha">
+          <section>
+            <h2>Propriedades</h2>
+            <dl className={styles.facts}>
+              <dt>Tipo</dt><dd><TypeLabel type={file.type} /></dd>
+              <dt>Etiquetas</dt>
+              <dd>
+                {(file.tags ?? []).map(({ tag }) => <TagChip key={tag.id} tag={tag} onRemove={() => toggleTag(tag)} />)}
+                {(file.tags ?? []).length === 0 && <span className={styles.muted}>nenhuma</span>}
+              </dd>
+              {allTags.some((tag) => !fileTagIds.includes(tag.id)) && <><dt><span className="visually-hidden">Adicionar etiqueta</span></dt><dd>{allTags.filter((tag) => !fileTagIds.includes(tag.id)).map((tag) => <button key={tag.id} type="button" className={styles.tagOption} onClick={() => toggleTag(tag)}><Plus size={12} aria-hidden="true" />{tag.name}</button>)}</dd></>}
+              <dt>Criado</dt><dd><ShortDate iso={file.createdAt} /></dd>
+              <dt>Alterado</dt><dd><ShortDate iso={(lastSavedAt ?? new Date(file.updatedAt)).toISOString()} /></dd>
+              <dt>Histórico</dt><dd><button type="button" className={styles.linkButton} onClick={() => setDialog('history')}>{plural(file.history?.length ?? 0, 'registro', 'registros')}</button></dd>
+            </dl>
+          </section>
+          {!file.isTrashed && !file.isArchived && (
+            <section>
+              <h2>Acesso <span>{audienceLabel(audience)}</span></h2>
+              <PlayerSwitches campaignId={campaignId} audience={audience} saving={savingAccess} onChange={(next) => void changeAccess(next)} />
+            </section>
+          )}
+          <section>
+            <h2>Ligações <button type="button" className={styles.linkButton} onClick={() => setDialog('links')}>{links.length ? `Gerenciar ${links.length}` : 'Ligar arquivo'}</button></h2>
+            {links.slice(0, 12).map((link) => <Link key={link.id} className={styles.row} href={`${base}/arquivos/${link.file.id}` as never}><TypeLabel type={link.file.type}>{link.file.name}</TypeLabel><em>{link.text}</em></Link>)}
+            {links.length === 0 && <p className={styles.muted}>Nenhuma ligação com outros arquivos.</p>}
+          </section>
+          <section>
+            <h2>Usado em <span>{plural(sessions.length, 'sessão', 'sessões')}</span></h2>
+            {sessions.map(({ session }) => <Link key={session.id} className={styles.row} href={`${base}/sessoes?plano=${session.id}` as never}><span>{session.name}</span><em>{session.status === 'COMPLETED' ? 'concluída' : 'planejada'}</em></Link>)}
+          </section>
+          <section>
+            <h2>Comentários <span>{file.comments?.length || ''}</span></h2>
+            <form className={styles.commentForm} onSubmit={(event) => { event.preventDefault(); void submitComment(); }}>
+              <input placeholder="Escrever um comentário" aria-label="Comentário" value={newComment} onChange={(event) => setNewComment(event.target.value)} />
+              <Button type="submit" variant="secondary" disabled={!newComment.trim()}>Enviar</Button>
+            </form>
+            {(file.comments ?? []).map((comment) => <div key={comment.id} className={styles.comment}><p>{comment.body}</p><ShortDate iso={comment.createdAt} /></div>)}
+          </section>
         </aside>
       </div>
+
+      <StatusItems><span>{plural(words, 'palavra', 'palavras')}</span><span>{plural(links.length, 'ligação', 'ligações')}</span><span><kbd>E</kbd> editar</span><span><kbd>L</kbd> ligar arquivo</span></StatusItems>
+
+      {menu && <ContextMenu x={menu.x} y={menu.y} actions={actions} onClose={() => setMenu(null)} />}
+      {dialog === 'links' && <Modal title={`Ligações de ${file.name}`} size="lg" onClose={() => { setDialog(null); void load(); }}><RelationshipManager campaignId={campaignId} fileId={fileId} /></Modal>}
+      {dialog === 'attachments' && <Modal title="Imagens e anexos" onClose={() => setDialog(null)}><AttachmentsPanel fileId={fileId} attachments={attachments} onChanged={load} /></Modal>}
+      {dialog === 'history' && <Modal title="Histórico" onClose={() => setDialog(null)}><HistoryTimeline entries={file.history ?? []} /></Modal>}
     </div>
   );
 }

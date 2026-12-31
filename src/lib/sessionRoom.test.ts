@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countDone, pickInitialSession, toggleItem } from './sessionRoom';
+import { countDone, pickInitialSession, toggleItem, sceneClock, spentSeconds, toggleScene } from './sessionRoom';
 
 const plan = (id: string, order: number, status: 'PLANNED' | 'COMPLETED') => ({ id, order, status });
 
@@ -23,5 +23,33 @@ describe('sala de sessão', () => {
     expect(toggleItem(items, 1)).toEqual([items[0], { id: '2', label: 'x', done: true }]);
     expect(items[1]?.done).toBe(false);
     expect(countDone(toggleItem(items, 1))).toBe(1);
+  });
+});
+
+describe('tempo das cenas', () => {
+  const agenda = [{ done: true, minutes: 20, seconds: 24 * 60 }, { done: false, minutes: 15 }, { done: false, minutes: 30 }];
+
+  it('dá à cena em andamento o tempo que sobra e mede o atraso acumulado', () => {
+    expect(sceneClock(agenda, 40 * 60)).toEqual({ current: 1, seconds: 16 * 60, lateMinutes: 5 });
+    expect(sceneClock(agenda, 30 * 60).lateMinutes).toBe(-5);
+    expect(sceneClock([{ done: false }], 60)).toEqual({ current: 0, seconds: 60, lateMinutes: null });
+    expect(sceneClock([], 60)).toEqual({ current: -1, seconds: 0, lateMinutes: null });
+  });
+
+  it('guarda a duração só da cena em andamento e apaga ao reabrir', () => {
+    const next = toggleScene(agenda, 1, 40 * 60);
+    expect(next[1]).toEqual({ done: true, minutes: 15, seconds: 16 * 60 });
+    expect(toggleScene(next, 1, 50 * 60)[1]).toEqual({ done: false, minutes: 15 });
+    expect(toggleScene(agenda, 2, 40 * 60)[2]).toEqual({ done: true, minutes: 30 });
+    // Relógio zerado no meio da sessão não vira tempo negativo.
+    expect(toggleScene(agenda, 1, 0)[1]).toEqual({ done: true, minutes: 15 });
+  });
+});
+
+describe('spentSeconds', () => {
+  it('soma só as cenas concluídas, para o relógio continuar em outro aparelho', () => {
+    const agenda = [{ done: true, seconds: 1440 }, { done: true }, { done: false, seconds: 99 }];
+    expect(spentSeconds(agenda)).toBe(1440);
+    expect(sceneClock(agenda, spentSeconds(agenda) + 5).seconds).toBe(5);
   });
 });

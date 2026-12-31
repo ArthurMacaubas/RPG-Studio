@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, Pencil, Plus, Search, Tags, Trash2, X } from 'lucide-react';
+import { Pencil, Plus, Search, Tags, Trash2, X } from 'lucide-react';
 import { filesApi, relationshipsApi, relationshipTypesApi } from '@/lib/api';
 import { FileTypeIcon } from '@/components/fileTypeIcon';
 import { Badge } from '@/components/ui/Badge';
@@ -112,9 +112,8 @@ export function RelationshipManager({ campaignId, fileId }: { campaignId: string
   function renderRelationship(relationship: Relationship, direction: 'outgoing' | 'incoming') {
     const other = direction === 'outgoing' ? relationship.to : relationship.from;
     if (!other) return null;
-    const arrow = relationship.type?.directional === false ? '↔' : direction === 'outgoing' ? '→' : '←';
     return <article className={styles.relationship} key={relationship.id}>
-      <div className={styles.relationshipLead}><span className={styles.direction}>{arrow}</span><FileTypeIcon type={other.type} size={15} /><div><Link href={`/campaigns/${campaignId}/arquivos/${other.id}` as never}>{other.name}</Link><small>{FILE_TYPE_LABELS[other.type]} · {relationship.type?.name ?? relationship.kind}{relationship.type?.directional === false ? ' · não direcional' : ''}</small></div><Badge tone={relationship.importance === 'CRITICAL' ? 'danger' : relationship.importance === 'IMPORTANT' ? 'warning' : 'neutral'}>{IMPORTANCE_LABELS[relationship.importance]}</Badge></div>
+      <div className={styles.relationshipLead}><FileTypeIcon type={other.type} size={15} /><div><Link href={`/campaigns/${campaignId}/arquivos/${other.id}` as never}>{other.name}</Link><small>{FILE_TYPE_LABELS[other.type]}, {relationship.type?.name ?? relationship.kind}{relationship.type?.directional === false ? ', vale para os dois lados' : ''}</small></div><Badge tone={relationship.importance === 'CRITICAL' ? 'danger' : relationship.importance === 'IMPORTANT' ? 'warning' : 'neutral'}>{IMPORTANCE_LABELS[relationship.importance]}</Badge></div>
       <div className={styles.relationshipDetail}>{relationship.label && <strong>{relationship.label}</strong>}{relationship.description && <p>{relationship.description}</p>}<span>{VISIBILITY_LABELS[relationship.visibility]}</span></div>
       <div className={styles.relationshipActions}><button type="button" onClick={() => beginEdit(relationship)} aria-label={`Editar relação com ${other.name}`}><Pencil size={13} /></button><button type="button" onClick={() => void remove(relationship.id, other.name)} aria-label={`Remover relação com ${other.name}`}><Trash2 size={13} /></button></div>
     </article>;
@@ -125,13 +124,13 @@ export function RelationshipManager({ campaignId, fileId }: { campaignId: string
     {customOpen && <div className={styles.customType}><input value={customName} onChange={(event) => setCustomName(event.target.value)} placeholder="Nome do tipo, ex.: Suspeita de" /><Button size="sm" onClick={() => void createCustomType()} disabled={busy || !customName.trim()}>Criar tipo</Button></div>}
     <div className={styles.formGrid}>
       {!editingId && <div className={styles.targetPicker}><label>Ligar com</label><div className={styles.searchInput}><Search size={14} /><input value={target ? target.name : targetSearch} onChange={(event) => { setTarget(null); setTargetSearch(event.target.value); }} placeholder="Buscar ficha pelo nome" aria-label="Ligar com" /></div>{!target && targets.length > 0 && <div className={styles.targetResults}>{targets.map((file) => <button type="button" key={file.id} onClick={() => { setTarget(file); setTargets([]); }}><FileTypeIcon type={file.type} size={14} /><span>{file.name}</span><small>{FILE_TYPE_LABELS[file.type]}</small></button>)}</div>}</div>}
-      <label>Tipo<select value={form.typeId} onChange={(event) => patchForm({ typeId: event.target.value })}>{types.map((type) => <option key={type.id} value={type.id}>{type.name}{type.campaignId ? ' · personalizado' : ''}</option>)}</select></label>
+      <label>Tipo<select value={form.typeId} onChange={(event) => patchForm({ typeId: event.target.value })}>{types.map((type) => <option key={type.id} value={type.id}>{type.name}{type.campaignId ? ' (seu)' : ''}</option>)}</select></label>
       <label>Rótulo<input value={form.label} onChange={(event) => patchForm({ label: event.target.value })} placeholder="Ex.: Principal suspeito" /></label>
       <label>Importância<select value={form.importance} onChange={(event) => patchForm({ importance: event.target.value as RelationshipImportance })}>{(Object.keys(IMPORTANCE_LABELS) as RelationshipImportance[]).map((importance) => <option key={importance} value={importance}>{IMPORTANCE_LABELS[importance]}</option>)}</select></label>
       <label>Visibilidade<select value={form.visibility} onChange={(event) => patchForm({ visibility: event.target.value as RelationshipVisibility })}>{(Object.keys(VISIBILITY_LABELS) as RelationshipVisibility[]).map((visibility) => <option key={visibility} value={visibility}>{VISIBILITY_LABELS[visibility]}</option>)}</select></label>
       <label className={styles.description}>Descrição<textarea value={form.description} onChange={(event) => patchForm({ description: event.target.value })} placeholder="O que liga as duas fichas" /></label>
     </div>
     <div className={styles.formActions}>{editingId && <Button variant="ghost" size="sm" icon={<X size={14} />} onClick={resetForm}>Cancelar edição</Button>}<Button size="sm" icon={<Plus size={14} />} onClick={() => void submit()} disabled={busy || !form.typeId || (!editingId && !target)}>{busy ? 'Salvando…' : editingId ? 'Salvar alterações' : 'Criar relação'}</Button></div>
-    <div className={styles.sections}><div><h3><ChevronRight size={14} /> Desta ficha para outras <Badge tone="neutral">{outgoing.length}</Badge></h3>{outgoing.length ? outgoing.map((relationship) => renderRelationship(relationship, 'outgoing')) : <p className={styles.empty}>Nenhuma relação.</p>}</div><div><h3><ChevronDown size={14} /> De outras para esta ficha <Badge tone="neutral">{incoming.length}</Badge></h3>{incoming.length ? incoming.map((relationship) => renderRelationship(relationship, 'incoming')) : <p className={styles.empty}>Nenhuma relação.</p>}</div></div>
+    <div className={styles.sections}><div><h3>Desta ficha para outras <small>{outgoing.length}</small></h3>{outgoing.length ? outgoing.map((relationship) => renderRelationship(relationship, 'outgoing')) : <p className={styles.empty}>Nenhuma relação.</p>}</div><div><h3>De outras para esta ficha <small>{incoming.length}</small></h3>{incoming.length ? incoming.map((relationship) => renderRelationship(relationship, 'incoming')) : <p className={styles.empty}>Nenhuma relação.</p>}</div></div>
   </section>;
 }

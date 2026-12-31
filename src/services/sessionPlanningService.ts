@@ -5,6 +5,7 @@ import { requireUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import type { ChecklistItem, SessionPlanItem, SessionPlanning, SessionPlanningStatus } from '@/types';
 import { DomainError } from '@/lib/apiErrors';
+import { recordAudit } from '@/services/auditService';
 
 const MAX_NAME = 160;
 const MAX_DESCRIPTION = 4000;
@@ -16,6 +17,7 @@ const MAX_LINKS = 100;
 const MAX_LABEL = 240;
 const MAX_ITEM_ID = 80;
 const MAX_ORDER = 100000;
+const MAX_MINUTES = 24 * 60;
 
 const SESSION_STATUSES: SessionPlanningStatus[] = ['PLANNED', 'COMPLETED'];
 
@@ -73,13 +75,18 @@ function normalizeItems(value: unknown, field: string, maxItems: number): PlanIt
   const itemIds = new Set<string>();
   return value.map((item, index) => {
     if (typeof item !== 'object' || item === null) throw new SessionPlanningIntegrityError(`${field}[${index}] deve ser um objeto.`);
-    const record = item as { id?: unknown; label?: unknown; done?: unknown };
+    const record = item as { id?: unknown; label?: unknown; done?: unknown; minutes?: unknown; seconds?: unknown };
     const itemId = id(record.id, `${field}[${index}].id`);
     if (itemIds.has(itemId)) throw new SessionPlanningIntegrityError(`${field} não pode conter IDs duplicados.`);
     itemIds.add(itemId);
     if (typeof record.label !== 'string') throw new SessionPlanningIntegrityError(`${field}[${index}].label é obrigatório.`);
-    return { id: itemId, label: text(record.label, `${field}[${index}].label`, MAX_LABEL), done: record.done === true };
+    return { id: itemId, label: text(record.label, `${field}[${index}].label`, MAX_LABEL), done: record.done === true, ...duration('minutes', record.minutes, MAX_MINUTES), ...duration('seconds', record.seconds, MAX_MINUTES * 60) };
   });
+}
+
+/** Durações são opcionais; um valor fora da faixa é ignorado em vez de impedir o salvamento. */
+function duration(key: 'minutes' | 'seconds', value: unknown, max: number) {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= max ? { [key]: Math.round(value) } : {};
 }
 
 function uniqueIds(value: unknown, field: string) {
@@ -195,6 +202,15 @@ async function load(campaignId: string, sessionId: string, write = false) {
   return session as SessionWithPlanning;
 }
 
+/** O registro da mesa mostra as cenas encerradas com o relógio andando. */
+function recordFinishedScenes(campaignId: string, sessionId: string, before: SessionPlanItem[], after: SessionPlanItem[]) {
+  const alreadyDone = new Set(before.filter((scene) => scene.done).map((scene) => scene.id));
+  for (const scene of after) {
+    if (!scene.done || !scene.seconds || alreadyDone.has(scene.id)) continue;
+    void recordAudit({ campaignId, action: 'SCENE_FINISHED', entityType: 'Session', entityId: sessionId, metadata: { name: scene.label, seconds: scene.seconds } }).catch(() => undefined);
+  }
+}
+
 export const sessionPlanningService = {
   async list(campaignId: string) {
     await assertCampaignRole(campaignId, 'OWNER');
@@ -242,7 +258,7 @@ export const sessionPlanningService = {
   },
 
   async update(campaignId: string, sessionId: string, input: Partial<SessionInput>) {
-    await load(campaignId, sessionId, true);
+    const before = await load(campaignId, sessionId, true);
     const normalized = normalizedInput(input as SessionInput, { partial: true });
     const updated = await prisma.$transaction(async (tx) => {
       const existing = await tx.session.findFirst({ where: { id: sessionId, campaignId }, select: { status: true, completedAt: true } });
@@ -269,6 +285,7 @@ export const sessionPlanningService = {
       return tx.session.findUnique({ where: { id: session.id }, include: sessionInclude });
     });
     if (!updated) throw new SessionPlanningIntegrityError('O planejamento não pôde ser atualizado.', 500);
+    recordFinishedScenes(campaignId, sessionId, (before.agenda ?? []) as unknown as SessionPlanItem[], (normalized.agenda ?? []) as SessionPlanItem[]);
     return serialize(updated as SessionWithPlanning);
   },
 

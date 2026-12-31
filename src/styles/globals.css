@@ -1,138 +1,127 @@
+/* Dois matizes mandam em tudo: --hb no fundo e --ha no destaque. A campanha aberta troca os dois. */
+@property --hb { syntax: '<number>'; inherits: true; initial-value: 280; }
+@property --ha { syntax: '<number>'; inherits: true; initial-value: 78; }
+
 :root {
-  /* Planta de masmorra impressa em azul. A tocha (acento) marca só o que se pode acionar. */
-  --color-background: #0f2748;
+  --color-background: oklch(0.17 0.016 var(--hb));
   --color-canvas: var(--color-background);
-  --color-canvas-deep: #0a1c37;
-  --color-surface: #17365f;
-  --color-surface-elevated: #1d406f;
+  --color-canvas-deep: oklch(0.145 0.016 var(--hb));
+  --color-surface: oklch(0.21 0.02 var(--hb));
+  --color-surface-elevated: oklch(0.235 0.022 var(--hb));
   --color-surface-raised: var(--color-surface-elevated);
-  --color-surface-hover: #234a7e;
-  --color-surface-active: #2b568f;
-  --color-border-subtle: rgba(160, 200, 240, 0.16);
-  --color-border: #2f5688;
-  --color-border-strong: #5f88ba;
+  --color-surface-hover: oklch(0.265 0.026 var(--hb));
+  --color-surface-active: oklch(0.31 0.03 var(--hb));
+  --color-border-subtle: oklch(0.28 0.022 var(--hb));
+  --color-border: oklch(0.315 0.024 var(--hb));
+  --color-border-strong: oklch(0.52 0.03 var(--hb));
 
-  --color-text-primary: #f3f8fd;
+  --color-text-primary: #f5f0ee;
   --color-text: var(--color-text-primary);
-  --color-text-secondary: #c3d5e9;
+  --color-text-secondary: oklch(0.76 0.02 var(--hb));
   --color-text-muted: var(--color-text-secondary);
-  --color-text-faint: #abc3dd;
+  --color-text-faint: var(--color-text-secondary);
 
-  --color-accent: #ffcb5c;
-  --color-accent-hover: #ffdb8c;
-  /* Azul, não amarelo: a tocha translúcida sobre azul viraria oliva. */
-  --color-accent-muted: rgba(147, 205, 245, 0.16);
-  --color-accent-secondary: #93cdf5;
-  --color-accent-secondary-muted: rgba(147, 205, 245, 0.14);
+  --color-accent: oklch(0.85 0.12 var(--ha));
+  --color-accent-hover: oklch(0.91 0.1 var(--ha));
+  --color-accent-muted: var(--color-surface-hover);
+  --color-accent-secondary: oklch(0.83 0.045 var(--hb));
+  --color-on-accent: oklch(0.22 0.05 var(--ha));
 
-  --color-on-accent: #10233f;
-  --color-well: rgba(7, 20, 42, 0.34);
-  --color-overlay: rgba(5, 15, 32, 0.72);
-  --color-board: #0b1f3c;
-  --panel-background: var(--color-surface);
+  --color-overlay: oklch(0.1 0.015 var(--hb) / 0.72);
+  --color-board: var(--color-background);
+  --color-grid: oklch(0.235 0.02 var(--hb));
 
-  --color-warning: #ffb974;
-  --color-danger: #ffbdb7;
-  --color-success: #90e0b5;
-  --color-info: #93cdf5;
+  --color-warning: #f0c15c;
+  --color-danger: #ff9a8c;
+  --color-success: #7fd1a4;
+  --color-info: #8fc0f0;
 
-  /* Barra de navegação: azul cheio nos dois temas. */
-  --color-bar: #1f5c9f;
-  --color-bar-hover: #2a6db6;
-  --color-bar-text: #ffffff;
-  --color-bar-muted: #dfecf9;
-  --color-torch: #ffcb5c;
+  /* Uma cor por família de arquivo, igual em toda tela. */
+  --type-npc: #a493ee;
+  --type-character: #e0955c;
+  --type-location: #55bf9b;
+  --type-clue: #dcb046;
+  --type-threat: #ee6f86;
+  --type-object: #62a5e6;
+  --type-document: #b9b2bd;
+  --type-event: #d588c9;
 
-  /* Planta */
-  --map-rock: #0a1c37;
-  --map-hatch: #24497a;
-  --map-floor: #1b3e6d;
-  --map-grid: rgba(147, 205, 245, 0.17);
-  --map-wall: #a9d5f7;
-
-  --font-display: var(--font-grenze), 'Times New Roman', serif;
-  --font-body: var(--font-atkinson), system-ui, sans-serif;
+  --font-display: var(--font-shoulders), 'Arial Narrow', sans-serif;
+  --font-body: var(--font-figtree), system-ui, sans-serif;
   --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 
   --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 10px;
-  --radius-pill: 999px;
+  --radius-md: 5px;
+  --radius-lg: 6px;
+  --radius-xl: 8px;
+  --radius-pill: 5px;
 
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
   --space-5: 20px;
-  --space-6: 24px;
-  --space-8: 32px;
-  --space-10: 40px;
-  --space-12: 48px;
 
   --font-size-caption: 0.8125rem;
   --font-size-small: 0.875rem;
-  --font-size-body: 0.9375rem;
-  --font-size-h3: 1.0625rem;
-  --font-size-h2: 1.375rem;
-  --font-size-h1: clamp(2.1rem, 3.4vw, 2.75rem);
-  --font-size-display: clamp(2.75rem, 6vw, 4.5rem);
-  --font-weight-regular: 400;
+  --font-size-body: 0.875rem;
+  --font-size-h3: 0.9375rem;
+  --font-size-h2: 1.125rem;
+  --font-size-h1: 1.0625rem;
+  --font-weight-regular: 500;
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
-  --font-weight-bold: 700;
+  --font-weight-bold: 600;
 
-  /* Painéis são planos; sombra só no que flutua sobre a página. */
-  --shadow-panel: none;
-  --shadow-float: 0 18px 48px rgba(3, 12, 28, 0.5);
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --transition-fast: 140ms var(--ease-out);
+  /* Medidas da área de trabalho. */
+  --side-width: 212px;
+  --top-height: 46px;
+  --status-height: 28px;
+
+  --shadow-float: 0 18px 48px oklch(0.08 0.015 var(--hb) / 0.6);
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --transition-fast: 120ms var(--ease-out);
   --transition-base: 180ms var(--ease-out);
 
   color-scheme: dark;
 }
 
 :root[data-theme='light'] {
-  --color-background: #e6eff8;
-  --color-canvas-deep: #d5e3f1;
+  --color-background: oklch(0.975 0.006 var(--hb));
+  --color-canvas-deep: oklch(0.94 0.012 var(--hb));
   --color-surface: #ffffff;
-  --color-surface-elevated: #f5f9fd;
-  --color-surface-hover: #e3eef9;
-  --color-surface-active: #d0e2f4;
-  --color-border-subtle: rgba(27, 79, 140, 0.16);
-  --color-border: #bfd3e8;
-  --color-border-strong: #84a5c9;
+  --color-surface-elevated: oklch(0.985 0.004 var(--hb));
+  --color-surface-hover: oklch(0.915 0.02 var(--hb));
+  --color-surface-active: oklch(0.88 0.025 var(--hb));
+  --color-border-subtle: oklch(0.9 0.012 var(--hb));
+  --color-border: oklch(0.86 0.014 var(--hb));
+  --color-border-strong: oklch(0.6 0.03 var(--hb));
 
-  --color-text-primary: #0d2242;
-  --color-text-secondary: #3c5371;
-  --color-text-faint: #475f7e;
+  --color-text-primary: oklch(0.21 0.03 var(--hb));
+  --color-text-secondary: oklch(0.45 0.025 var(--hb));
 
-  --color-accent: #1b4f8c;
-  --color-accent-hover: #123c6e;
-  --color-accent-muted: rgba(27, 79, 140, 0.1);
-  --color-accent-secondary: #1f6690;
-  --color-accent-secondary-muted: rgba(31, 102, 144, 0.1);
-
+  --color-accent: oklch(0.46 0.12 var(--ha));
+  --color-accent-hover: oklch(0.4 0.12 var(--ha));
+  --color-accent-secondary: oklch(0.42 0.05 var(--hb));
   --color-on-accent: #ffffff;
-  --color-well: rgba(27, 79, 140, 0.06);
-  --color-overlay: rgba(13, 34, 66, 0.5);
-  --color-board: #dbe8f5;
+  --color-overlay: oklch(0.2 0.03 var(--hb) / 0.5);
+  --color-grid: oklch(0.925 0.01 var(--hb));
 
-  --color-warning: #87500d;
-  --color-danger: #a8322f;
-  --color-success: #1d6a45;
-  --color-info: #1f6690;
+  --color-warning: #7d5800;
+  --color-danger: #a83020;
+  --color-success: #1d7146;
+  --color-info: #25609a;
 
-  --color-bar: #1b4f8c;
-  --color-bar-hover: #2861a5;
+  --type-npc: #5d4a92;
+  --type-character: #8a4a17;
+  --type-location: #1f6a54;
+  --type-clue: #7a5a0c;
+  --type-threat: #a02c43;
+  --type-object: #25609a;
+  --type-document: #5e5763;
+  --type-event: #8a3a7d;
 
-  --map-rock: #c4d9ee;
-  --map-hatch: #8fb4da;
-  --map-floor: #ffffff;
-  --map-grid: rgba(43, 112, 184, 0.2);
-  --map-wall: #1b4f8c;
-
-  --shadow-float: 0 18px 44px rgba(13, 34, 66, 0.22);
+  --shadow-float: 0 18px 44px oklch(0.3 0.04 var(--hb) / 0.24);
   color-scheme: light;
 }
 
@@ -147,15 +136,17 @@ body {
   color: var(--color-text);
   font-family: var(--font-body);
   font-size: var(--font-size-body);
-  line-height: 1.5;
+  font-weight: 500;
+  line-height: 1.45;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
 
 h1, h2, h3, h4 { margin: 0; font-weight: var(--font-weight-bold); text-wrap: balance; }
-h1 { font-family: var(--font-display); font-size: var(--font-size-h1); font-weight: 600; line-height: 1; }
+h1 { font-size: var(--font-size-h1); line-height: 1.2; }
 h2 { font-size: var(--font-size-h2); line-height: 1.15; }
 h3 { font-size: var(--font-size-h3); line-height: 1.25; }
+:where(p, dl, dd) { margin: 0; }
 code, .mono { font-family: var(--font-mono); }
 a { color: inherit; }
 button, input, select, textarea { font: inherit; }
@@ -169,9 +160,14 @@ button:disabled { cursor: not-allowed; }
 :where(input[type='checkbox']:checked)::after { opacity: 1; }
 input, select, textarea { color: var(--color-text); }
 input::placeholder, textarea::placeholder { color: var(--color-text-faint); opacity: 1; }
-::selection { background: var(--color-torch); color: #10233f; }
+::selection { background: var(--color-accent); color: var(--color-on-accent); }
 
 :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+
+kbd { display: inline-block; padding: 1px 6px; border-radius: var(--radius-sm); background: var(--color-surface-hover); color: var(--color-text); font: 600 var(--font-size-caption)/1.4 var(--font-body); white-space: nowrap; }
+
+/* Abaixo de 16px o iPhone amplia a página ao tocar em um campo. */
+@media (max-width: 720px) { input:not([type='checkbox']), select, textarea { font-size: 16px !important; } }
 
 .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; border: 0; clip-path: inset(50%); white-space: nowrap; }
 
@@ -185,3 +181,35 @@ input::placeholder, textarea::placeholder { color: var(--color-text-faint); opac
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--color-border-strong); border: 2px solid var(--color-canvas); border-radius: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }
+
+/* Entrada, escolha de campanha e campanha nova: sempre à noite, com a capa em tela cheia. */
+.cinema {
+  --bg: oklch(0.19 var(--bg-chroma, 0.042) var(--hb));
+  --deep: oklch(0.13 0.035 var(--hb));
+  --lift: oklch(0.29 var(--lift-chroma, 0.05) var(--hb));
+  --lift-hover: oklch(0.37 0.055 var(--hb));
+  --soft: oklch(0.86 0.025 var(--hb));
+  --ink: #fbf6f0;
+  --glow: oklch(0.85 0.12 var(--ha));
+  --glow-hover: oklch(0.91 0.1 var(--ha));
+  --on-glow: oklch(0.22 0.05 var(--ha));
+  --edge: clamp(18px, 4vw, 64px);
+  position: relative;
+  min-height: 100dvh;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 1.0625rem;
+  color-scheme: dark;
+  transition: --hb 0.6s, --ha 0.6s;
+}
+/* Fundos amarelos e verdes pedem menos saturação para não virarem lama. */
+.cinema[data-warm='true'] { --bg-chroma: 0.022; --lift-chroma: 0.03; }
+.cinema :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.cinema h1, .cinema h2 { font-family: var(--font-display); font-weight: 800; line-height: 0.88; }
+.cinema-button { display: inline-flex; min-height: 54px; align-items: center; justify-content: center; padding: 0 30px; border: 0; border-radius: 7px; background: var(--glow); color: var(--on-glow); font-size: 1.125rem; font-weight: 600; text-decoration: none; cursor: pointer; transition: background 0.15s, transform 0.12s; }
+.cinema-button:hover:not(:disabled) { background: var(--glow-hover); }
+.cinema-button:active { transform: scale(0.97); }
+.cinema-button:disabled { opacity: 0.6; cursor: default; }
+.cinema-button.quiet { background: color-mix(in oklch, var(--deep) 72%, transparent); color: var(--ink); }
+.cinema-button.quiet:hover { background: var(--lift-hover); }

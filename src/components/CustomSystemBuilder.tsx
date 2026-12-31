@@ -6,6 +6,10 @@ import { customSystemApi } from '@/lib/api';
 import { useConfirm } from '@/components/ui/ConfirmProvider';
 import { useAction } from '@/hooks/useAction';
 import type { CampaignAttributeDef, CampaignSkillDef, CampaignClassDef, CampaignRaceDef } from '@/types';
+import { Button } from '@/components/ui/Button';
+import { Panel } from '@/components/ui/Panel';
+import rows from '@/components/ui/Rows.module.css';
+import { Tabs } from '@/components/ui/Tabs';
 import styles from './CustomSystemBuilder.module.css';
 
 type Tab = 'attributes' | 'skills' | 'classes' | 'races';
@@ -18,7 +22,6 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 
 export function CustomSystemBuilder({ campaignId }: { campaignId: string }) {
-  const [tab, setTab] = useState<Tab>('attributes');
   const [attributes, setAttributes] = useState<CampaignAttributeDef[]>([]);
   const [skills, setSkills] = useState<CampaignSkillDef[]>([]);
   const [classes, setClasses] = useState<CampaignClassDef[]>([]);
@@ -93,143 +96,50 @@ export function CustomSystemBuilder({ campaignId }: { campaignId: string }) {
     refresh();
   }
 
+  const lists = {
+    attributes: { items: attributes.map((item) => ({ ...item, meta: `${item.shortLabel ? `${item.shortLabel}, ` : ''}${item.min} a ${item.max}` })), remove: customSystemApi.removeAttribute, empty: 'Nenhum atributo ainda.' },
+    skills: { items: skills.map((item) => ({ ...item, meta: '' })), remove: customSystemApi.removeSkill, empty: 'Nenhuma perícia ainda.' },
+    classes: { items: classes.map((item) => ({ ...item, meta: '' })), remove: customSystemApi.removeClass, empty: 'Nenhuma classe ainda.' },
+    races: { items: races.map((item) => ({ ...item, meta: '' })), remove: customSystemApi.removeRace, empty: 'Nenhuma raça ainda.' }
+  };
+  const forms = {
+    skills: { label: 'Nome da perícia', value: skillName, set: setSkillName, add: addSkill },
+    classes: { label: 'Nome da classe', value: className, set: setClassName, add: addClass },
+    races: { label: 'Nome da raça', value: raceName, set: setRaceName, add: addRace }
+  };
+
   return (
-    <div className={styles.panel}>
-      <div className={styles.panelTitle}>Sistema personalizado</div>
-      <div className={styles.panelHint}>
-        Defina os atributos, perícias, classes e raças usados nas fichas de NPCs e Personagens desta campanha.
-      </div>
-
-      <div className={styles.tabs}>
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            className={`${styles.tab} ${tab === t.id ? styles.tabActive : ''}`}
-            onClick={() => setTab(t.id)}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {tab === 'attributes' && (
-        <>
+    <Panel title="Sistema próprio">
+      <p className={styles.hint}>O que aparece nas fichas de personagens, NPCs e ameaças desta campanha.</p>
+      <Tabs label="Partes do sistema" tabs={TABS.map(({ id, label }) => {
+        const list = lists[id];
+        const form = id === 'attributes' ? null : forms[id];
+        return { id, label, content: (
           <div className={styles.list}>
-            {attributes.length === 0 && <div className={styles.emptyRow}>Nenhum atributo criado ainda.</div>}
-            {attributes.map((a) => (
-              <div key={a.id} className={styles.row}>
-                <span className={styles.rowName}>{a.name}</span>
-                <span className={styles.rowMeta}>
-                  {a.shortLabel ?? '—'} · {a.min}–{a.max}
-                </span>
-                <span className={styles.rowSpacer} />
-                <button
-                  className={styles.deleteButton}
-                  onClick={() => void remove(a.name, () => customSystemApi.removeAttribute(campaignId, a.id))}
-                  aria-label={`Excluir atributo ${a.name}`}
-                >
-                  <Trash2 size={13} />
-                </button>
+            {list.items.length === 0 && <p className={styles.hint}>{list.empty}</p>}
+            {list.items.map((item) => (
+              <div key={item.id} className={rows.row}>
+                <span className={rows.main}><strong>{item.name}</strong></span>
+                <span className={styles.meta}>{item.meta}</span>
+                <button type="button" className={rows.icon} onClick={() => void remove(item.name, () => list.remove(campaignId, item.id))} aria-label={`Excluir ${item.name}`}><Trash2 size={14} /></button>
               </div>
             ))}
+            {form ? (
+              <form className={styles.add} onSubmit={(event) => { event.preventDefault(); void form.add(); }}>
+                <input className={rows.input} placeholder={form.label} aria-label={form.label} value={form.value} onChange={(event) => form.set(event.target.value)} />
+                <Button type="submit" variant="secondary" size="sm" disabled={!form.value.trim()}>Adicionar</Button>
+              </form>
+            ) : (
+              <form className={styles.add} onSubmit={(event) => { event.preventDefault(); void addAttribute(); }}>
+                <input className={rows.input} placeholder="Nome, como Sanidade" aria-label="Nome do atributo" value={attrName} onChange={(event) => setAttrName(event.target.value)} />
+                <input className={`${rows.input} ${styles.small}`} placeholder="SAN" aria-label="Sigla" value={attrShort} onChange={(event) => setAttrShort(event.target.value)} />
+                <input className={`${rows.input} ${styles.small}`} type="number" aria-label="Valor máximo" value={attrMax} onChange={(event) => setAttrMax(Number(event.target.value))} />
+                <Button type="submit" variant="secondary" size="sm" disabled={!attrName.trim()}>Adicionar</Button>
+              </form>
+            )}
           </div>
-          <div className={styles.newRow}>
-            <input className={styles.input} placeholder="Nome (ex: Sanidade)" aria-label="Nome do atributo" value={attrName} onChange={(e) => setAttrName(e.target.value)} />
-            <input className={styles.smallInput} placeholder="SAN" aria-label="Sigla" value={attrShort} onChange={(e) => setAttrShort(e.target.value)} />
-            <input
-              className={styles.smallInput}
-              type="number"
-              placeholder="Máx." aria-label="Valor máximo"
-              value={attrMax}
-              onChange={(e) => setAttrMax(Number(e.target.value))}
-            />
-            <button className={styles.addButton} onClick={addAttribute} disabled={!attrName.trim()}>
-              Adicionar
-            </button>
-          </div>
-        </>
-      )}
-
-      {tab === 'skills' && (
-        <>
-          <div className={styles.list}>
-            {skills.length === 0 && <div className={styles.emptyRow}>Nenhuma perícia criada ainda.</div>}
-            {skills.map((s) => (
-              <div key={s.id} className={styles.row}>
-                <span className={styles.rowName}>{s.name}</span>
-                <span className={styles.rowSpacer} />
-                <button
-                  className={styles.deleteButton}
-                  onClick={() => void remove(s.name, () => customSystemApi.removeSkill(campaignId, s.id))}
-                  aria-label={`Excluir perícia ${s.name}`}
-                >
-                  <Trash2 size={13} />
-                </button>
-              </div>
-            ))}
-          </div>
-          <div className={styles.newRow}>
-            <input className={styles.input} placeholder="Nome da perícia" aria-label="Nome da perícia" value={skillName} onChange={(e) => setSkillName(e.target.value)} />
-            <button className={styles.addButton} onClick={addSkill} disabled={!skillName.trim()}>
-              Adicionar
-            </button>
-          </div>
-        </>
-      )}
-
-      {tab === 'classes' && (
-        <>
-          <div className={styles.list}>
-            {classes.length === 0 && <div className={styles.emptyRow}>Nenhuma classe criada ainda.</div>}
-            {classes.map((c) => (
-              <div key={c.id} className={styles.row}>
-                <span className={styles.rowName}>{c.name}</span>
-                <span className={styles.rowSpacer} />
-                <button
-                  className={styles.deleteButton}
-                  onClick={() => void remove(c.name, () => customSystemApi.removeClass(campaignId, c.id))}
-                  aria-label={`Excluir classe ${c.name}`}
-                >
-                  <Trash2 size={13} />
-                </button>
-              </div>
-            ))}
-          </div>
-          <div className={styles.newRow}>
-            <input className={styles.input} placeholder="Nome da classe" aria-label="Nome da classe" value={className} onChange={(e) => setClassName(e.target.value)} />
-            <button className={styles.addButton} onClick={addClass} disabled={!className.trim()}>
-              Adicionar
-            </button>
-          </div>
-        </>
-      )}
-
-      {tab === 'races' && (
-        <>
-          <div className={styles.list}>
-            {races.length === 0 && <div className={styles.emptyRow}>Nenhuma raça criada ainda.</div>}
-            {races.map((r) => (
-              <div key={r.id} className={styles.row}>
-                <span className={styles.rowName}>{r.name}</span>
-                <span className={styles.rowSpacer} />
-                <button
-                  className={styles.deleteButton}
-                  onClick={() => void remove(r.name, () => customSystemApi.removeRace(campaignId, r.id))}
-                  aria-label={`Excluir raça ${r.name}`}
-                >
-                  <Trash2 size={13} />
-                </button>
-              </div>
-            ))}
-          </div>
-          <div className={styles.newRow}>
-            <input className={styles.input} placeholder="Nome da raça" aria-label="Nome da raça" value={raceName} onChange={(e) => setRaceName(e.target.value)} />
-            <button className={styles.addButton} onClick={addRace} disabled={!raceName.trim()}>
-              Adicionar
-            </button>
-          </div>
-        </>
-      )}
-    </div>
+        ) };
+      })} />
+    </Panel>
   );
 }

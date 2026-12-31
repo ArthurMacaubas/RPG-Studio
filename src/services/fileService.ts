@@ -9,8 +9,9 @@ import { withAttachments } from '@/services/attachmentService';
 import { favoriteFolderService } from './favoriteFolderService';
 import { requireUser } from '@/lib/auth';
 import { recordAudit } from '@/services/auditService';
-import { getViewerContext, publishedFileWhere, publicationSelect } from '@/lib/publicationPolicy';
+import { contentMatchWhere, getViewerContext, publishedFileWhere, publicationSelect } from '@/lib/publicationPolicy';
 import { DomainError } from '@/lib/apiErrors';
+import { publicText } from '@/lib/textSections';
 
 export interface ListFilesParams {
   campaignId: string;
@@ -89,14 +90,21 @@ export const fileService = {
                 OR: [
                   { name: { contains: search, mode: 'insensitive' } },
                   { description: { contains: search, mode: 'insensitive' } },
-                  { content: { contains: search, mode: 'insensitive' } },
+                  contentMatchWhere(search, viewer.kind === 'OWNER' ? 'OWNER' : null),
                   { id: { equals: search } }
                 ]
               }
             : {}
         ]
       },
-      select: withData ? { ...fileSummarySelect, data: true } : fileSummarySelect,
+      select: {
+        ...fileSummarySelect,
+        data: withData,
+        // Só o Mestre vê os totais: eles contam ligações com o que ainda não foi publicado.
+        playerVisibility: viewer.kind === 'OWNER' ? { select: { isVisible: true } } : false,
+        grants: viewer.kind === 'OWNER' ? { select: { userId: true, canView: true } } : false,
+        _count: viewer.kind === 'OWNER' ? { select: { relationshipsFrom: true, relationshipsTo: true, sessionLinks: true } } : false
+      },
       orderBy: { [sort]: direction }
     });
   },
@@ -119,7 +127,7 @@ export const fileService = {
         where: { id, ...publishedFileWhere(viewer) },
         select: publicationSelect.file
       });
-      return published ? (await withAttachments([published]))[0] : null;
+      return published ? (await withAttachments([{ ...published, content: publicText(published.content) }]))[0] : null;
     }
     const file = await prisma.campaignFile.findUnique({
       where: { id },
@@ -127,8 +135,11 @@ export const fileService = {
         tags: { include: { tag: true } },
         comments: { orderBy: { createdAt: 'desc' } },
         history: { orderBy: { createdAt: 'desc' }, take: 100 },
-        relationshipsFrom: { include: { to: { select: fileRefSelect } } },
-        relationshipsTo: { include: { from: { select: fileRefSelect } } }
+        sessionLinks: { include: { session: { select: { id: true, name: true, date: true, status: true, order: true } } }, orderBy: { session: { order: 'desc' } } },
+        playerVisibility: { select: { isVisible: true } },
+        grants: { select: { userId: true, canView: true } },
+        relationshipsFrom: { include: { type: true, to: { select: fileRefSelect } } },
+        relationshipsTo: { include: { type: true, from: { select: fileRefSelect } } }
       }
     });
     return file ? (await withAttachments([file]))[0] : null;

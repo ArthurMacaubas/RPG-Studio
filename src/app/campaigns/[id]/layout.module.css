@@ -1,5 +1,2 @@
-.workspace { width: min(100%, 1480px); min-height: calc(100vh - 60px); margin: 0 auto; padding: var(--space-6) clamp(16px, 2.4vw, 32px) var(--space-12); }
+.workspace { --gutter: 14px; padding: 0 var(--gutter) 24px; }
 .workspace:focus { outline: none; }
-
-/* A barra de seções fica fixa embaixo no celular. */
-@media (max-width: 720px) { .workspace { padding: var(--space-4) var(--space-4) 104px; } }

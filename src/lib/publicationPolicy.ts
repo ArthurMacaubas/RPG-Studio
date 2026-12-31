@@ -32,8 +32,7 @@ export const publicationSelect = {
   campaign: {
     name: true,
     description: true,
-    system: true,
-    coverImage: true
+    system: true
   } satisfies Prisma.CampaignSelect
 };
 
@@ -66,6 +65,17 @@ export function publishedFileWhere(viewer: ViewerContext): Prisma.CampaignFileWh
           ]
         })
   };
+}
+
+/**
+ * Busca no texto do arquivo. Para o jogador, um texto com seção reservada nunca casa:
+ * encontrar o arquivo já contaria que a palavra está no segredo.
+ */
+export function contentMatchWhere(term: string, viewer: 'OWNER' | { userId: string } | null): Prisma.CampaignFileWhereInput {
+  const match: Prisma.CampaignFileWhereInput = { content: { contains: term, mode: 'insensitive' } };
+  if (viewer === 'OWNER') return match;
+  const withoutSecret: Prisma.CampaignFileWhereInput = { NOT: { content: { contains: 'o mestre]', mode: 'insensitive' } } };
+  return { AND: [match, viewer ? { OR: [{ campaign: { ownerId: viewer.userId } }, withoutSecret] } : withoutSecret] };
 }
 
 export function searchableFileWhere(userId: string): Prisma.CampaignFileWhereInput {

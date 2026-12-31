@@ -19,6 +19,7 @@ vi.mock('@/lib/prisma', () => ({
     campaignFileGrant: { deleteMany: vi.fn() },
     campaignInvite: { updateMany: vi.fn() },
     campaignMember: { findUnique: mocks.findMember, delete: mocks.deleteMember },
+    $queryRaw: vi.fn(async () => []),
     $transaction: vi.fn(() => Promise.resolve([]))
   }
 }));
@@ -33,8 +34,9 @@ describe('ciclo de vida da campanha', () => {
     mocks.assertCampaignRole.mockResolvedValue({ campaign: { isArchived: true } });
     await expect(campaignService.update('c1', { name: 'Outro nome' })).rejects.toMatchObject({ status: 409 });
     expect(mocks.update).not.toHaveBeenCalled();
+    mocks.update.mockResolvedValue({ id: 'c1' });
     await campaignService.update('c1', { isArchived: false });
-    expect(mocks.update).toHaveBeenCalledWith({ where: { id: 'c1' }, data: { isArchived: false, archivedAt: null } });
+    expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'c1' }, data: { isArchived: false, archivedAt: null } }));
   });
 
   it('só o Mestre exclui', async () => {

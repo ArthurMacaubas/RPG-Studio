@@ -24,7 +24,7 @@ vi.mock('@/lib/prisma', () => ({
 vi.mock('@/services/attachmentService', () => ({ withAttachments: async (files: unknown[]) => files }));
 vi.mock('@/lib/access', () => ({ assertCampaignAccess: vi.fn(), getCampaignAccess: mocks.getCampaignAccess }));
 vi.mock('@/lib/auth', () => ({ requireUser: mocks.requireUser }));
-vi.mock('@/lib/publicationPolicy', () => ({ getViewerContext: mocks.getViewerContext, publishedFileWhere: mocks.publishedFileWhere, searchableFileWhere: mocks.searchableFileWhere, publicationSelect: { file: {} } }));
+vi.mock('@/lib/publicationPolicy', () => ({ getViewerContext: mocks.getViewerContext, publishedFileWhere: mocks.publishedFileWhere, searchableFileWhere: mocks.searchableFileWhere, contentMatchWhere: () => ({}), publicationSelect: { file: {} } }));
 vi.mock('@/services/campaignHealthService', () => ({ computeCampaignHealth: mocks.computeCampaignHealth }));
 
 import { boardService } from './boardService';

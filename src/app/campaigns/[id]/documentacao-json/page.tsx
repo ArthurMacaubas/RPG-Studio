@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { Panel } from '@/components/ui/Panel';
 import styles from './page.module.css';
 
 const example = `{
@@ -53,41 +54,37 @@ const example = `{
 
 export default function JsonDocumentationPage({ params }: { params: { id: string } }) {
   return (
-    <div className={styles.page}>
-      <PageHeader title="Formato do arquivo" description="Referência técnica do JSON usado para backups, integrações e campanhas geradas por IA." actions={<Link href={`/campaigns/${params.id}/importar-exportar`} className={styles.backLink}>Importar e exportar</Link>} />
+    <div>
+      <PageHeader title="Formato do arquivo" actions={<Link href={`/campaigns/${params.id}/importar-exportar`} className={styles.back}>Importar e exportar</Link>} />
 
-      <section className={styles.panel}>
-        <h2>Princípios do formato</h2>
+      <Panel className={styles.panel} title="Princípios do formato">
         <p>O arquivo é uma cópia independente dos IDs internos do banco. Os IDs de origem são preservados no arquivo para que o importador consiga reconstruir tags, relacionamentos, favoritos, sessões, linha do tempo e quadro de investigação com novos IDs.</p>
         <p>O campo <code>format</code> deve ser <code>rpg-campaign-studio</code> e <code>version</code> deve ser <code>1</code>. O importador valida toda a estrutura antes de criar qualquer registro.</p>
         <p>O campo <code>authorId</code> preserva a autoria textual do arquivo, comentários e histórico. Em fichas de sistema personalizado, referências como <code>classId</code>, <code>raceId</code>, <code>attributeId</code>, <code>skillId</code> e as chaves de <code>attributes</code>/<code>skills</code> são remapeadas para os novos IDs criados durante a importação.</p>
-      </section>
+      </Panel>
 
-      <section className={styles.panel}>
-        <h2>Estrutura de alto nível</h2>
-        <div className={styles.fieldGrid}>
-          <div><code>campaign</code><span>Metadados da campanha, sistema e capa.</span></div>
-          <div><code>customSystem</code><span>Atributos, perícias, classes e raças quando o sistema é personalizado.</span></div>
-          <div><code>files</code><span>Arquivos, conteúdo, dados específicos, tags, anexos e histórico.</span></div>
-          <div><code>tags</code><span>Catálogo de tags referenciadas pelos arquivos.</span></div>
-          <div><code>relationships</code><span>Ligações direcionais entre IDs de arquivos.</span></div>
-          <div><code>favoriteFolders</code><span>Pastas e posições dos arquivos favoritos.</span></div>
-          <div><code>sessions</code><span>Sessões, checklist, resumo e arquivos relacionados.</span></div>
-          <div><code>timelineEvents</code><span>Eventos cronológicos ligados opcionalmente a arquivos.</span></div>
-          <div><code>board</code><span>Nós, posições e conexões do Quadro de Investigação.</span></div>
-          <div><code>playerMode</code><span>Visibilidade por arquivo; o modo é importado desligado por segurança.</span></div>
-        </div>
-      </section>
+      <Panel className={styles.panel} title="Estrutura de alto nível">
+        <dl className={styles.fields}>
+          <div><dt><code>campaign</code></dt><dd>Metadados da campanha, sistema e capa.</dd></div>
+          <div><dt><code>customSystem</code></dt><dd>Atributos, perícias, classes e raças quando o sistema é personalizado.</dd></div>
+          <div><dt><code>files</code></dt><dd>Arquivos, conteúdo, dados específicos, tags, anexos e histórico.</dd></div>
+          <div><dt><code>tags</code></dt><dd>Catálogo de tags referenciadas pelos arquivos.</dd></div>
+          <div><dt><code>relationships</code></dt><dd>Ligações direcionais entre IDs de arquivos.</dd></div>
+          <div><dt><code>favoriteFolders</code></dt><dd>Pastas e posições dos arquivos favoritos.</dd></div>
+          <div><dt><code>sessions</code></dt><dd>Sessões, checklist, resumo e arquivos relacionados.</dd></div>
+          <div><dt><code>timelineEvents</code></dt><dd>Eventos cronológicos ligados opcionalmente a arquivos.</dd></div>
+          <div><dt><code>board</code></dt><dd>Nós, posições e conexões do Quadro de Investigação.</dd></div>
+          <div><dt><code>playerMode</code></dt><dd>Visibilidade por arquivo; o modo é importado desligado por segurança.</dd></div>
+        </dl>
+      </Panel>
 
-      <section className={styles.panel}>
-        <h2>Campos de arquivo</h2>
+      <Panel className={styles.panel} title="Campos de arquivo">
         <p>Cada item de <code>files</code> representa um <code>CampaignFile</code>. O campo <code>type</code> aceita <code>NPC</code>, <code>CHARACTER</code>, <code>PUZZLE</code>, <code>DOCUMENT</code>, <code>CLUE</code>, <code>OBJECT</code>, <code>EVENT</code>, <code>SESSION</code>, <code>MAP</code>, <code>IMAGE</code>, <code>AUDIO</code>, <code>VIDEO</code>, <code>NOTE</code> e <code>LOCATION</code>. O objeto livre <code>data</code> mantém os campos específicos da ficha ou do tipo.</p>
-      </section>
+      </Panel>
 
-      <section className={styles.panel}>
-        <h2>Exemplo mínimo completo</h2>
+      <Panel className={styles.panel} title="Exemplo mínimo completo">
         <pre className={styles.code} tabIndex={0} role="region" aria-label="Exemplo em JSON">{example}</pre>
-      </section>
+      </Panel>
     </div>
   );
 }

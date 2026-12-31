@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { recordAudit } from '@/services/auditService';
 import type { SheetData } from '@/types';
 import { logEdit } from '@/services/historyService';
+import { publicText } from '@/lib/textSections';
 import { withAttachments } from '@/services/attachmentService';
 import { DomainError } from '@/lib/apiErrors';
 
@@ -37,7 +38,7 @@ export const playerCharacterService = {
       include: characterInclude,
       orderBy: { createdAt: 'asc' }
     });
-    return file ? (await withAttachments([file]))[0] : null;
+    return file ? (await withAttachments([{ ...file, content: publicText(file.content) }]))[0] : null;
   },
 
   async updateMine(fileId: string, data: SheetData) {
@@ -48,7 +49,7 @@ export const playerCharacterService = {
     const file = await prisma.campaignFile.update({ where: { id: fileId }, data: { data: data as Prisma.InputJsonValue }, include: characterInclude });
     const isNewEdit = await logEdit(fileId, 'Ficha atualizada pelo jogador', access.user.id);
     if (isNewEdit) void recordAudit({ campaignId: existing.campaignId, actorId: access.user.id, action: 'PLAYER_CHARACTER_UPDATED', entityType: 'CampaignFile', entityId: fileId }).catch(() => undefined);
-    return file;
+    return { ...file, content: publicText(file.content) };
   },
 
   async create(campaignId: string, name: string) {

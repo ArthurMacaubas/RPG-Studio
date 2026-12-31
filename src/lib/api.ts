@@ -29,6 +29,7 @@ import type {
   PlayerVisibilityRow,
   PublicCampaignData,
   Campaign,
+  CampaignCounts,
   CampaignHealth,
   SessionPlanning,
   CampaignExportDocument,
@@ -43,6 +44,7 @@ import type {
   CombatParticipantInput,
   PlayerCombatView
 } from '@/types';
+import type { FileAudience } from '@/lib/fileAccess';
 
 export interface PublicUser {
   id: string;
@@ -55,7 +57,7 @@ export interface ReceivedInvite {
   inviteeEmail: string;
   expiresAt: string;
   createdAt: string;
-  campaign: { id: string; name: string; description: string | null; coverImage: string | null };
+  campaign: { id: string; name: string; description: string | null };
   inviter: { name: string; email: string };
 }
 
@@ -63,7 +65,7 @@ export interface InvitePreview {
   id: string;
   inviteeEmail: string;
   expiresAt: string;
-  campaign: { id: string; name: string; description: string | null; coverImage: string | null; ownerId: string };
+  campaign: { id: string; name: string; description: string | null; ownerId: string };
   inviter: { id: string; name: string; email: string };
 }
 
@@ -85,6 +87,11 @@ export interface CampaignMemberItem {
   user: { id: string; name: string; email: string };
 }
 
+/** Avisa a tela que algo foi gravado: o menu refaz as contagens e a barra de status mostra a hora. */
+export const SAVED = 'rpg:gravado';
+/** Usam POST, mas só consultam. */
+const READ_ONLY = /\/(simulate|validate|dry-run|auth\/\w+)(\?|$)/;
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const isMultipart = typeof FormData !== 'undefined' && init?.body instanceof FormData;
   const res = await fetch(url, {
@@ -95,6 +102,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     const body = await res.json().catch(() => ({}));
     throw new Error(body?.error?.formErrors?.[0] ?? body?.error ?? 'Erro na requisição');
   }
+  if (init?.method && init.method !== 'GET' && !READ_ONLY.test(url) && typeof window !== 'undefined') window.dispatchEvent(new Event(SAVED));
   return res.status === 204 ? (undefined as T) : res.json();
 }
 
@@ -311,17 +319,12 @@ export interface FileAccessMember {
   canView: boolean;
 }
 
-export interface FileAccessData {
-  file: { id: string; campaignId: string; restrictToGrants: boolean } | null;
-  members: FileAccessMember[];
-}
-
 export const fileAccessApi = {
   get(fileId: string) {
-    return request<FileAccessData>(`/api/files/${fileId}/access`);
+    return request<{ audience: FileAudience }>(`/api/files/${fileId}/access`);
   },
-  update(fileId: string, input: { restrictToGrants: boolean; grants: Array<{ userId: string; canView: boolean }> }) {
-    return request<FileAccessData>(`/api/files/${fileId}/access`, { method: 'PUT', body: JSON.stringify(input) });
+  update(fileId: string, audience: FileAudience) {
+    return request<{ audience: FileAudience }>(`/api/files/${fileId}/access`, { method: 'PUT', body: JSON.stringify({ audience }) });
   }
 };
 
@@ -362,14 +365,17 @@ export const campaignsApi = {
   get(id: string) {
     return request<CampaignDetail>(`/api/campaigns/${id}`);
   },
-  create(input: { name: string; description?: string; system: Campaign['system'] }) {
+  create(input: { name: string; description?: string; system: Campaign['system']; coverImage?: string }) {
     return request<Campaign>('/api/campaigns', { method: 'POST', body: JSON.stringify(input) });
   },
-  update(id: string, input: { name?: string; description?: string; isArchived?: boolean }) {
+  update(id: string, input: { name?: string; description?: string; coverImage?: string; isArchived?: boolean }) {
     return request<Campaign>(`/api/campaigns/${id}`, { method: 'PATCH', body: JSON.stringify(input) });
   },
   remove(id: string) {
     return request<{ ok: true }>(`/api/campaigns/${id}`, { method: 'DELETE' });
+  },
+  counts(id: string) {
+    return request<CampaignCounts>(`/api/campaigns/${id}/resumo`);
   }
 };
 
