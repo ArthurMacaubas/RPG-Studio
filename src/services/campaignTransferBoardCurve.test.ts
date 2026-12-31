@@ -2,9 +2,6 @@ import { vi, describe, it, expect } from 'vitest';
 
 const state = vi.hoisted(() => {
   const importedEdges: Array<Record<string, unknown>> = [];
-  const fileIds = new Map<string, string>();
-  let fileSequence = 0;
-  let nodeSequence = 0;
 
   const sourceCampaign = {
     id: 'campaign-source',
@@ -75,48 +72,10 @@ const state = vi.hoisted(() => {
     hypotheses: []
   };
 
-  const tx = {
-    relationshipType: { findMany: vi.fn().mockResolvedValue([]), create: vi.fn() },
-    user: { upsert: vi.fn().mockResolvedValue({}) },
-    campaign: { findUnique: vi.fn().mockResolvedValue(null), create: vi.fn().mockResolvedValue({ id: 'campaign-imported' }) },
-    campaignAttribute: { findMany: vi.fn().mockResolvedValue([]), create: vi.fn() },
-    campaignSkill: { findMany: vi.fn().mockResolvedValue([]), create: vi.fn() },
-    campaignClass: { findMany: vi.fn().mockResolvedValue([]), create: vi.fn() },
-    campaignRace: { findMany: vi.fn().mockResolvedValue([]), create: vi.fn() },
-    tag: { findMany: vi.fn().mockResolvedValue([]), create: vi.fn() },
-    campaignFile: {
-      findMany: vi.fn().mockResolvedValue([]),
-      create: vi.fn().mockImplementation(({ data }: { data: { id?: string } }) => {
-        fileSequence += 1;
-        const id = `file-imported-${fileSequence}`;
-        if (data.id) fileIds.set(data.id, id);
-        return Promise.resolve({ id });
-      })
-    },
-    relationship: { findMany: vi.fn().mockResolvedValue([]), create: vi.fn() },
-    favoriteFolder: { create: vi.fn() },
-    favoriteEntry: { create: vi.fn() },
-    session: { create: vi.fn() },
-    sessionFile: { create: vi.fn() },
-    timelineEvent: { create: vi.fn() },
-    boardNode: {
-      create: vi.fn().mockImplementation(() => {
-        nodeSequence += 1;
-        return Promise.resolve({ id: `node-imported-${nodeSequence}` });
-      })
-    },
-    boardEdge: {
-      create: vi.fn().mockImplementation(({ data }: { data: Record<string, unknown> }) => {
-        importedEdges.push(data);
-        return Promise.resolve(data);
-      })
-    },
-    investigationBoardPin: { create: vi.fn() },
-    investigationBoardGroup: { create: vi.fn().mockResolvedValue({ id: 'group-imported' }) },
-    investigationBoardGroupItem: { createMany: vi.fn() },
-    playerVisibility: { create: vi.fn() },
-    playerModeConfig: { create: vi.fn() }
-  };
+  // Toda tabela aceita leitura vazia e gravação em lote; só as arestas interessam aqui.
+  const table = () => ({ findMany: vi.fn().mockResolvedValue([]), findUnique: vi.fn().mockResolvedValue(null), create: vi.fn().mockResolvedValue({ id: 'criado' }), createMany: vi.fn() });
+  const boardEdge = { ...table(), createMany: vi.fn().mockImplementation(({ data }: { data: Record<string, unknown>[] }) => { importedEdges.push(...data); }) };
+  const tx = new Proxy({ boardEdge } as Record<string, ReturnType<typeof table>>, { get: (tables, name: string) => (tables[name] ??= table()) });
 
   const prisma = {
     campaign: { findFirst: vi.fn().mockResolvedValue(sourceCampaign) },

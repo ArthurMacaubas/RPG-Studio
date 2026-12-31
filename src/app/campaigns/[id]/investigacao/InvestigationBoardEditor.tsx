@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeftRight, ExternalLink, Plus, Link2, ZoomIn, ZoomOut, Maximize, Lightbulb, SlidersHorizontal, Layers3, Bookmark, Wand2, Search, Stethoscope } from 'lucide-react';
-import { FileTypeIcon } from '@/components/fileTypeIcon';
+import { Plus, Link2, ZoomIn, ZoomOut, Maximize, Lightbulb, SlidersHorizontal, Layers3, Bookmark, Wand2, Search, Stethoscope } from 'lucide-react';
 import { AddToBoardModal } from '@/components/AddToBoardModal';
 import { useToast } from '@/components/ui/ToastProvider';
 import { boardAnnotationsApi, boardApi, boardViewsApi, filesApi, hypothesesApi, relationshipsApi } from '@/lib/api';
@@ -13,6 +12,10 @@ import { useAction } from '@/hooks/useAction';
 import { useBoardCanvas } from '@/hooks/useBoardCanvas';
 import { plural } from '@/lib/plural';
 import { BoardEdgePanel, EDGE_COLORS } from './BoardEdgePanel';
+import BoardConnections from './BoardConnections';
+import BoardNodeCard from './BoardNodeCard';
+import OfficialRelationshipPanel from './OfficialRelationshipPanel';
+import { NODE_HEIGHT, NODE_WIDTH } from './boardGeometry';
 import HypothesesPanel from './HypothesesPanel';
 import BoardToolsMenu, { type BoardPanel } from './BoardToolsMenu';
 import InvestigationFiltersPanel, { DEFAULT_INVESTIGATION_FILTERS, type InvestigationFilterState } from './InvestigationFiltersPanel';
@@ -22,16 +25,12 @@ import BoardLayoutPathsPanel from './BoardLayoutPathsPanel';
 import { filterBoardEdges, filterBoardNodes, filterOfficialRelationships, filterInvestigationFiles, type BoardInvestigationFilters } from './investigationBoardFilterLogic';
 import { computeAutoLayout, type AutoLayoutResult, type BoardNodePosition } from '@/services/investigationBoardLayout';
 import { findInvestigationPaths, type InvestigationPathsResult, type PathMode } from '@/services/investigationBoardPaths';
-import { FILE_TYPE_LABELS } from '@/types';
 import { computeInvestigativeDiagnostics } from '@/services/investigativeDiagnostics';
 import InvestigationDiagnosticsPanel from './InvestigationDiagnosticsPanel';
 import { parseContextTargetId } from '../sessoes/sessionContextSelectors';
 import styles from './page.module.css';
 
-const NODE_WIDTH = 150;
-const NODE_HEIGHT = 54;
-const OFFICIAL_IMPORTANCE_LABELS: Record<RelationshipImportance, string> = { CRITICAL: 'Crítica', IMPORTANT: 'Importante', NORMAL: 'Normal', OPTIONAL: 'Opcional' };
-const OFFICIAL_VISIBILITY_LABELS: Record<RelationshipVisibility, string> = { GM: 'Somente Mestre', ALL: 'Mestre e jogadores', P1: 'Somente P1', P2: 'Somente P2', P3: 'Somente P3', P4: 'Somente P4' };
+
 
 export default function InvestigationBoardPage() {
   const params = useParams<{ id: string }>();
@@ -562,40 +561,6 @@ export default function InvestigationBoardPage() {
   }, [selectedOfficialRelationship]);
 
   // ---- edges ----
-  function nodeCenter(nodeId: string) {
-    const node = nodes.find((n) => n.id === nodeId);
-    if (!node) return { x: 0, y: 0 };
-    return { x: node.x + NODE_WIDTH / 2, y: node.y + NODE_HEIGHT / 2 };
-  }
-
-  function fileNodeCenter(fileId: string) {
-    const node = nodes.find((item) => item.fileId === fileId);
-    if (!node) return { x: 0, y: 0 };
-    return { x: node.x + NODE_WIDTH / 2, y: node.y + NODE_HEIGHT / 2 };
-  }
-
-  function officialRelationshipGeometry(sourceId: string, targetId: string) {
-    const from = fileNodeCenter(sourceId);
-    const to = fileNodeCenter(targetId);
-    const dx = to.x - from.x;
-    const dy = to.y - from.y;
-    const length = Math.max(1, Math.sqrt(dx * dx + dy * dy));
-    const midX = (from.x + to.x) / 2;
-    const midY = (from.y + to.y) / 2;
-    // Com um fio entre as mesmas fichas, a relação faz uma curva maior para os dois continuarem clicáveis.
-    const pair = [nodes.find((node) => node.fileId === sourceId)?.id, nodes.find((node) => node.fileId === targetId)?.id];
-    const hasWire = edges.some((edge) => pair.includes(edge.fromNodeId) && pair.includes(edge.toNodeId));
-    const curve = hasWire ? 64 : 18;
-    const controlX = midX - (dy / length) * curve;
-    const controlY = midY + (dx / length) * curve;
-    return { labelX: (from.x + 2 * controlX + to.x) / 4, labelY: (from.y + 2 * controlY + to.y) / 4, path: `M ${from.x} ${from.y} Q ${controlX} ${controlY} ${to.x} ${to.y}` };
-  }
-
-  function officialRelationshipLabel(relationship: typeof officialRelationships[number]) {
-    const direction = relationship.type.directional ? '→' : '↔';
-    return `${direction} ${relationship.type.name}`;
-  }
-
   async function createPin(input: { text: string; x: number; y: number; color?: string }) {
     setAnnotationsBusy(true);
     try {
@@ -680,18 +645,8 @@ export default function InvestigationBoardPage() {
     }
   }
 
-  function edgeGeometry(edge: BoardEdgeItem) {
-    const from = nodeCenter(edge.fromNodeId);
-    const to = nodeCenter(edge.toNodeId);
-    const dx = to.x - from.x;
-    const dy = to.y - from.y;
-    const length = Math.max(1, Math.sqrt(dx * dx + dy * dy));
-    const midX = (from.x + to.x) / 2;
-    const midY = (from.y + to.y) / 2;
-    const curve = edge.curve ?? 0;
-    const controlX = midX - (dy / length) * curve;
-    const controlY = midY + (dx / length) * curve;
-    return { from, to, controlX, controlY, labelX: (from.x + 2 * controlX + to.x) / 4, labelY: (from.y + 2 * controlY + to.y) / 4, path: `M ${from.x} ${from.y} Q ${controlX} ${controlY} ${to.x} ${to.y}` };
+  function openFile(fileId: string) {
+    router.push(`/campaigns/${campaignId}/arquivos/${fileId}` as never);
   }
 
   return (
@@ -774,122 +729,31 @@ export default function InvestigationBoardPage() {
         <div ref={worldRef} className={styles.world} style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}>
           {filters.layers.annotations && visibleGroups.map((group) => <div key={group.id} className={styles.boardGroup} style={{ left: group.x, top: group.y, width: group.width, height: group.height, color: group.color, borderColor: group.color, backgroundColor: `${group.color}18` }} role="note" aria-label={`Agrupamento ${group.name}, ${group.items.length} fichas`}><strong>{group.name}</strong><small>{group.items.length} ficha{group.items.length === 1 ? '' : 's'}</small></div>)}
           {filters.layers.annotations && visiblePins.map((pin) => <div key={pin.id} className={styles.boardPin} style={{ left: pin.x, top: pin.y, background: pin.color }} role="note" aria-label={`Pin: ${pin.text}`} title={pin.text}><span>•</span></div>)}
-          <svg className={styles.svgLayer} viewBox="-4000 -4000 8000 8000" preserveAspectRatio="none" aria-label="Ligações do quadro de investigação">
-            <defs>
-              <marker id="board-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth">
-                <path d="M0,0 L8,4 L0,8 z" fill="context-stroke" />
-              </marker>
-              <marker id="official-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth">
-                <path d="M0,0 L8,4 L0,8" fill="none" stroke="context-stroke" strokeWidth="1.2" />
-              </marker>
-            </defs>
-            {visiblePathSegments.map((segment) => {
-              const geometry = officialRelationshipGeometry(segment.fromFileId, segment.toFileId);
-              const isOfficial = segment.source === 'RELATIONSHIP';
-              return <g key={`path-${segment.key}`} className={isOfficial ? styles.pathSegmentOfficial : styles.pathSegmentEvidence} aria-label={`${isOfficial ? 'Caminho por relação oficial' : 'Caminho por evidência de hipótese'}: ${segment.label}`}>
-                <title>{isOfficial ? 'Relação oficial no caminho' : 'Evidência de hipótese no caminho — não é relação oficial'}</title>
-                <path className={styles.pathHitArea} d={geometry.path} fill="none" stroke="transparent" strokeWidth={22} />
-                <path className={styles.pathSegmentLine} d={geometry.path} fill="none" markerEnd={isOfficial ? 'url(#official-arrow)' : undefined} />
-                <text className={styles.pathSegmentLabel} x={geometry.labelX} y={geometry.labelY - 12} textAnchor="middle">{isOfficial ? 'oficial' : 'evidência'}</text>
-              </g>;
-            })}
-            {filteredEdges.map((edge) => {
-              const geometry = edgeGeometry(edge);
-              return (
-                  <g key={edge.id}>
-                    <title>{edge.label || 'Conexão do quadro de investigação'}</title>
-                    <path
-                    className={styles.edgeHitArea}
-                    d={geometry.path}
-                    fill="none"
-                    stroke="transparent"
-                    strokeWidth={16}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setSelectedEdge(edge);
-                    }}
-                  />
-                  <path
-                    className={styles.edgeLine}
-                    d={geometry.path}
-                    fill="none"
-                    stroke={edge.color || '#c8a66a'}
-                          markerEnd="url(#board-arrow)"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setSelectedEdge(edge);
-                    }}
-                  />
-                  <text className={styles.edgeLabel} x={geometry.labelX} y={geometry.labelY - 7} textAnchor="middle">
-                    {edge.label || 'Conexão'}
-                  </text>
-                </g>
-              );
-            })}
-            {filters.layers.officialRelationships && filteredOfficialRelationships.map((relationship) => {
-              const geometry = officialRelationshipGeometry(relationship.sourceId, relationship.targetId);
-              const relationLabel = officialRelationshipLabel(relationship);
-              const selected = selectedOfficialRelationshipId === relationship.id;
-              const color = relationship.type.color ?? '#86aaa2';
-              const sourceNode = nodes.find((node) => node.fileId === relationship.sourceId);
-              const targetNode = nodes.find((node) => node.fileId === relationship.targetId);
-              if (!sourceNode || !targetNode) return null;
-              return (
-                <g key={`official-${relationship.id}`} className={`${styles.officialRelationship} ${selected ? styles.officialRelationshipSelected : ''}`} role="button" tabIndex={0} aria-label={`Relação oficial ${relationLabel} entre ${sourceNode.file.name} e ${targetNode.file.name}`} onClick={(event) => { event.stopPropagation(); setSelectedOfficialRelationshipId(relationship.id); }} onKeyDown={(event) => { if (event.key !== 'Enter' && event.key !== ' ') return; event.preventDefault(); event.stopPropagation(); setSelectedOfficialRelationshipId(relationship.id); }}>
-                  <title>Relação oficial: {relationLabel}. Importância {OFFICIAL_IMPORTANCE_LABELS[relationship.importance]}. Visibilidade {OFFICIAL_VISIBILITY_LABELS[relationship.visibility]}.</title>
-                  <path className={styles.officialRelationshipHitArea} d={geometry.path} fill="none" stroke="transparent" strokeWidth={18} />
-                  <path className={styles.officialRelationshipLine} d={geometry.path} fill="none" stroke={color} markerEnd={relationship.type.directional ? 'url(#official-arrow)' : undefined} strokeDasharray="8 5" />
-                  <text className={styles.officialRelationshipLabel} x={geometry.labelX} y={geometry.labelY + 13} textAnchor="middle" fill={color}>{relationLabel}</text>
-                </g>
-              );
-            })}
-
-          </svg>
+          <BoardConnections
+            nodes={nodes}
+            edges={edges}
+            visibleEdges={filteredEdges}
+            relationships={filters.layers.officialRelationships ? filteredOfficialRelationships : []}
+            pathSegments={visiblePathSegments}
+            selectedRelationshipId={selectedOfficialRelationshipId}
+            onSelectEdge={setSelectedEdge}
+            onSelectRelationship={setSelectedOfficialRelationshipId}
+          />
 
           {filters.layers.files && filteredNodes.map((node) => (
-            <div
+            <BoardNodeCard
               key={node.id}
-              className={`${styles.node} ${connectSourceId === node.id ? styles.nodeConnectSource : ''} ${highlightedFileIds.has(node.fileId) ? styles.nodeHighlighted : ''}`}
-              style={{ left: node.x, top: node.y }}
-              role="button"
-              tabIndex={0}
-              aria-label={`${node.file.name}. ${connectMode ? 'Selecione para criar uma conexão.' : 'Pressione Enter para abrir o arquivo.'}`}
-              aria-pressed={connectSourceId === node.id}
+              node={node}
+              connecting={connectMode}
+              isSource={connectSourceId === node.id}
+              highlighted={highlightedFileIds.has(node.fileId)}
+              canRemove={!layoutPreview}
               onPointerDown={(event) => onNodePointerDown(node, event)}
               onClick={(event) => { if (connectMode && !wasDragged(event)) pickForConnection(node); }}
-              onKeyDown={(event) => {
-                if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
-                event.preventDefault();
-                if (!connectMode) {
-                  router.push(`/campaigns/${campaignId}/arquivos/${node.fileId}` as never);
-                  return;
-                }
-                pickForConnection(node);
-              }}
-              onDoubleClick={() => !connectMode && router.push(`/campaigns/${campaignId}/arquivos/${node.fileId}` as never)}
-            >
-              <div className={styles.nodeHeader}>
-                <FileTypeIcon type={node.file.type} size={13} />
-                <span className={styles.nodeType}>{FILE_TYPE_LABELS[node.file.type]}</span>
-              </div>
-              <div className={styles.nodeName}>{node.file.name}</div>
-              <button
-                className={styles.nodeRemove}
-                type="button"
-                onPointerDown={(event) => event.stopPropagation()}
-                onDoubleClick={(event) => event.stopPropagation()}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  void removeNode(node);
-                }}
-                disabled={Boolean(layoutPreview)}
-                aria-label={`Tirar ${node.file.name} do quadro`}
-              >
-                ×
-              </button>
-            </div>
+              onActivate={() => connectMode ? pickForConnection(node) : openFile(node.fileId)}
+              onOpen={() => { if (!connectMode) openFile(node.fileId); }}
+              onRemove={() => void removeNode(node)}
+            />
           ))}
         </div>
 
@@ -909,7 +773,7 @@ export default function InvestigationBoardPage() {
             onReset={resetFilters}
             onFocusFile={focusFile}
             onAddToBoard={addEvidenceToBoard}
-            onOpenFile={(fileId) => router.push(`/campaigns/${campaignId}/arquivos/${fileId}` as never)}
+            onOpenFile={openFile}
           />
         )}
 
@@ -992,23 +856,7 @@ export default function InvestigationBoardPage() {
         />
 
         {selectedOfficialRelationship && (
-          <aside className={styles.officialRelationshipPanel} tabIndex={-1} onMouseDown={(event) => event.stopPropagation()} onKeyDown={(event) => { if (event.key === 'Escape') setSelectedOfficialRelationshipId(null); }} aria-label="Detalhes da relação oficial">
-            <div className={styles.officialRelationshipPanelTitle}><div><span className={styles.officialRelationshipEyebrow}><ArrowLeftRight size={13} /> Relação oficial</span><strong>{officialRelationshipLabel(selectedOfficialRelationship)}</strong></div><button type="button" className={styles.officialRelationshipClose} onClick={() => setSelectedOfficialRelationshipId(null)} aria-label="Fechar detalhes da relação oficial">×</button></div>
-            <dl className={styles.officialRelationshipDetails}>
-              <div><dt>Origem</dt><dd>{nodes.find((node) => node.fileId === selectedOfficialRelationship.sourceId)?.file.name ?? 'Fora do quadro'}</dd></div>
-              <div><dt>Destino</dt><dd>{nodes.find((node) => node.fileId === selectedOfficialRelationship.targetId)?.file.name ?? 'Fora do quadro'}</dd></div>
-              <div><dt>Tipo</dt><dd>{selectedOfficialRelationship.type.name}</dd></div>
-              <div><dt>Importância</dt><dd>{OFFICIAL_IMPORTANCE_LABELS[selectedOfficialRelationship.importance]}</dd></div>
-              <div><dt>Visibilidade</dt><dd>{OFFICIAL_VISIBILITY_LABELS[selectedOfficialRelationship.visibility]}</dd></div>
-              {selectedOfficialRelationship.label && <div><dt>Rótulo</dt><dd>{selectedOfficialRelationship.label}</dd></div>}
-              {selectedOfficialRelationship.description && <div><dt>Descrição</dt><dd>{selectedOfficialRelationship.description}</dd></div>}
-            </dl>
-            <div className={styles.officialRelationshipActions}>
-              <button type="button" onClick={() => router.push(`/campaigns/${campaignId}/arquivos/${selectedOfficialRelationship.sourceId}` as never)}><ExternalLink size={13} /> Abrir origem</button>
-              <button type="button" onClick={() => router.push(`/campaigns/${campaignId}/arquivos/${selectedOfficialRelationship.targetId}` as never)}><ExternalLink size={13} /> Abrir destino</button>
-            </div>
-            <p className={styles.officialRelationshipReadonly}>Para editar esta relação, abra uma das fichas.</p>
-          </aside>
+          <OfficialRelationshipPanel campaignId={campaignId} relationship={selectedOfficialRelationship} nodes={nodes} onClose={() => setSelectedOfficialRelationshipId(null)} />
         )}
 
         {selectedEdge && edges.some((edge) => edge.id === selectedEdge.id) && (

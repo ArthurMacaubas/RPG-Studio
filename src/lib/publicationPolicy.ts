@@ -112,18 +112,3 @@ export async function getPublicViewerContext(campaignId: string): Promise<Extrac
   if (!config?.isEnabled || config.campaign.isArchived) throw new AccessDeniedError('Modo Jogador indisponível.', 404);
   return { kind: 'PUBLIC', campaignId };
 }
-
-export async function assertViewerCanReadFile(
-  fileId: string,
-  options: { requirePlayerMode?: boolean } = {}
-): Promise<{ viewer: ViewerContext; file: Prisma.CampaignFileGetPayload<{ select: typeof publishedFileSelect }> }> {
-  const identity = await prisma.campaignFile.findUnique({ where: { id: fileId }, select: { campaignId: true } });
-  if (!identity) throw new AccessDeniedError('Arquivo não encontrado.', 404);
-  const viewer = await getViewerContext(identity.campaignId, options);
-  const file = await prisma.campaignFile.findFirst({
-    where: { id: fileId, ...publishedFileWhere(viewer) },
-    select: publishedFileSelect
-  });
-  if (!file) throw new AccessDeniedError('Arquivo não encontrado.', 404);
-  return { viewer, file };
-}

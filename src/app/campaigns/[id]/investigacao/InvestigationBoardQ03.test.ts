@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const editor = readFileSync(new URL('./InvestigationBoardEditor.tsx', import.meta.url), 'utf8');
+const editor = ['InvestigationBoardEditor.tsx', 'BoardConnections.tsx', 'OfficialRelationshipPanel.tsx', 'officialRelationship.ts']
+  .map((name) => readFileSync(new URL(`./${name}`, import.meta.url), 'utf8'))
+  .join('\n');
 const edgePanel = readFileSync(new URL('./BoardEdgePanel.tsx', import.meta.url), 'utf8');
 const playerBoard = readFileSync(new URL('../../../../components/PlayerInvestigationBoard.tsx', import.meta.url), 'utf8');
 const relationshipService = readFileSync(new URL('../../../../services/relationshipService.ts', import.meta.url), 'utf8');
@@ -19,8 +21,8 @@ describe('Q03 — overlay readonly do grafo oficial', () => {
 
   it('mantém a relação oficial readonly e não cria, edita ou remove dados ao selecionar', () => {
     expect(editor).toContain('Para editar esta relação, abra uma das fichas.');
-    expect(editor).toContain('setSelectedOfficialRelationshipId(relationship.id)');
-    expect(editor).toContain('if (event.key === \'Escape\') setSelectedOfficialRelationshipId(null)');
+    expect(editor).toContain('onSelectRelationship(relationship.id)');
+    expect(editor).toContain('if (event.key === \'Escape\') onClose()');
     expect(editor).toContain('Abrir origem');
     expect(editor).toContain('Abrir destino');
     expect(editor).not.toContain('relationshipsApi.create');
@@ -31,7 +33,7 @@ describe('Q03 — overlay readonly do grafo oficial', () => {
   it('separa visualmente a camada oficial dos fios BoardEdge e preserva as ações editáveis somente no fio', () => {
     expect(editor).toContain('styles.officialRelationship');
     expect(editor).toContain('styles.edgeLine');
-    expect(editor).toContain('setSelectedEdge(edge)');
+    expect(editor).toContain('onSelectEdge(edge)');
     expect(edgePanel).toContain('boardApi.updateEdge(edge.id, patch)');
     expect(edgePanel).toContain('boardApi.removeEdge(edge.id)');
     expect(editor).toContain('officialRelationshipPanel');

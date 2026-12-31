@@ -27,7 +27,7 @@
 .loadingGrid > div { height: 280px; }
 @keyframes pulse { 50% { opacity: .55; } }
 @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
-@media (max-width: 520px) { .headerActions { width: 100%; } .headerActions > * { flex: 1; justify-content: center; } .loading { padding: var(--space-4); } .loadingGrid { grid-template-columns: 1fr; } }
+@media (max-width: 520px) { .loading { padding: var(--space-4); } .loadingGrid { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .loadingBar, .loadingGrid > div { animation: none; } }
 
 .column { display: grid; min-width: 0; gap: var(--space-4); }

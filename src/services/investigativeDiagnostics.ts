@@ -216,7 +216,3 @@ export function computeInvestigativeDiagnostics(input: InvestigativeDiagnosticsI
     return a.id.localeCompare(b.id);
   });
 }
-
-export function diagnosticFixtureFile(id: string, name: string, data: unknown = {}): DiagnosticFile {
-  return { id, name, type: 'CLUE', isArchived: false, isTrashed: false, data };
-}

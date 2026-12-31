@@ -6,7 +6,9 @@ const annotationsPanel = readFileSync(new URL('./BoardAnnotationsPanel.tsx', imp
 const playerBoard = readFileSync(new URL('../../../../components/PlayerInvestigationBoard.tsx', import.meta.url), 'utf8');
 const api = readFileSync(new URL('../../../../lib/api.ts', import.meta.url), 'utf8');
 const service = readFileSync(new URL('../../../../services/boardAnnotationService.ts', import.meta.url), 'utf8');
-const transfer = readFileSync(new URL('../../../../services/campaignTransferService.ts', import.meta.url), 'utf8');
+const transfer = ['campaignExportService', 'campaignImportService']
+  .map((name) => readFileSync(new URL(`../../../../services/${name}.ts`, import.meta.url), 'utf8'))
+  .join('\n');
 const schema = readFileSync(new URL('../../../../../prisma/schema.prisma', import.meta.url), 'utf8');
 
  describe('Q04 — pins, notas e agrupamentos visuais', () => {

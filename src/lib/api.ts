@@ -174,9 +174,6 @@ export const combatApi = {
   list(campaignId: string) {
     return request<CombatEncounter[]>(`/api/campaigns/${campaignId}/combat`);
   },
-  get(campaignId: string, encounterId: string) {
-    return request<CombatEncounter>(`/api/campaigns/${campaignId}/combat/${encounterId}`);
-  },
   create(campaignId: string, input: { name: string; sessionId?: string; participants: CombatParticipantInput[] }) {
     return request<CombatEncounter>(`/api/campaigns/${campaignId}/combat`, { method: 'POST', body: JSON.stringify(input) });
   },
@@ -228,10 +225,6 @@ export const filesApi = {
     if (query.direction) params.set('dir', query.direction);
     if (query.withData) params.set('include', 'data');
     return request<CampaignFile[]>(`/api/campaigns/${campaignId}/files?${params.toString()}`);
-  },
-
-  counts(campaignId: string) {
-    return request<Record<string, number>>(`/api/campaigns/${campaignId}/files/counts`);
   },
 
   get(fileId: string) {
@@ -366,10 +359,6 @@ export const searchApi = {
 };
 
 export const campaignsApi = {
-  list(includeArchived = false) {
-    const suffix = includeArchived ? '?archived=true' : '';
-    return request<Campaign[]>(`/api/campaigns${suffix}`);
-  },
   get(id: string) {
     return request<CampaignDetail>(`/api/campaigns/${id}`);
   },
@@ -385,9 +374,6 @@ export const campaignsApi = {
 };
 
 export const campaignHealthApi = {
-  get(campaignId: string) {
-    return request<CampaignHealth>(`/api/campaigns/${campaignId}/health`);
-  },
   simulate(campaignId: string) {
     return request<CampaignHealth>(`/api/campaigns/${campaignId}/health/simulate`, { method: 'POST' });
   }
@@ -637,9 +623,6 @@ export const hypothesesApi = {
     const query = status ? `?status=${encodeURIComponent(status)}` : '';
     return request<InvestigationHypothesis[]>(`/api/campaigns/${campaignId}/hypotheses${query}`);
   },
-  get(campaignId: string, hypothesisId: string) {
-    return request<InvestigationHypothesis>(`/api/campaigns/${campaignId}/hypotheses/${hypothesisId}`);
-  },
   create(campaignId: string, input: { title: string; summary?: string | null }) {
     return request<InvestigationHypothesis>(`/api/campaigns/${campaignId}/hypotheses`, { method: 'POST', body: JSON.stringify(input) });
   },
@@ -666,9 +649,6 @@ export const sessionPlansApi = {
   },
   create(campaignId: string, input: { name: string; date?: string | null; summary?: string | null; checklist?: unknown; objectives?: unknown; agenda?: unknown; postSummary?: string | null; status?: 'PLANNED' | 'COMPLETED'; order?: number; fileIds?: string[]; hypothesisIds?: string[]; viewIds?: string[] }) {
     return request<SessionPlanning>(`/api/campaigns/${campaignId}/session-plans`, { method: 'POST', body: JSON.stringify(input) });
-  },
-  get(sessionId: string) {
-    return request<SessionPlanning>(`/api/session-plans/${sessionId}`);
   },
   update(sessionId: string, input: Partial<{ name: string; date: string | null; summary: string | null; checklist: unknown; objectives: unknown; agenda: unknown; postSummary: string | null; status: 'PLANNED' | 'COMPLETED'; order: number; fileIds: string[]; hypothesisIds: string[]; viewIds: string[] }>) {
     return request<SessionPlanning>(`/api/session-plans/${sessionId}`, { method: 'PATCH', body: JSON.stringify(input) });
