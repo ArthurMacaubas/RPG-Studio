@@ -52,7 +52,7 @@
 .summaryBlock p,
 .emptyCopy,
 .loadingCopy,
-.unavailableCopy,
+.unavailableCopy {
   color: #9caeaa;
   line-height: 1.55;
 }
@@ -350,10 +350,6 @@
 .unavailableCopy {
   margin: 0;
   font-size: 0.8rem;
-}
-
-  margin: 0;
-  font-size: 0.76rem;
 }
 
 @media (max-width: 900px) {

@@ -11,6 +11,8 @@ import styles from './sessionPlanning.module.css';
 import SessionContextPanel from './SessionContextPanel';
 import { findPreviousSession, orderSessionPlans } from './sessionContextSelectors';
 
+const DISCARD_MESSAGE = 'Há alterações não salvas neste planejamento. Sair sem salvar?';
+
 type ItemKey = 'checklist' | 'objectives' | 'agenda';
 type Draft = Omit<SessionPlanning, 'id' | 'campaignId' | 'files' | 'hypotheses' | 'views' | 'completedAt'> & { id: string; completedAt: string | null };
 
@@ -57,11 +59,34 @@ export default function SessionPlanningPanel({ campaignId, initialPlanId = '' }:
   const [newName, setNewName] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [linksChanged, setLinksChanged] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
   const selectedPlan = useMemo(() => plans.find((plan) => plan.id === selectedId) ?? null, [plans, selectedId]);
   const previousPlan = useMemo(() => findPreviousSession(plans, selectedId), [plans, selectedId]);
+
+  const unsaved = Boolean(draft && selectedPlan) && (linksChanged || JSON.stringify(draft) !== JSON.stringify(toDraft(selectedPlan!)));
+
+  // Links de navegação interna não disparam beforeunload, então a confirmação também cobre cliques.
+  useEffect(() => {
+    if (!unsaved) return;
+    const onUnload = (event: BeforeUnloadEvent) => event.preventDefault();
+    const onClick = (event: MouseEvent) => {
+      const link = (event.target as Element | null)?.closest?.('a[href]');
+      if (!link || link.getAttribute('target') === '_blank' || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (!window.confirm(DISCARD_MESSAGE)) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    window.addEventListener('beforeunload', onUnload);
+    document.addEventListener('click', onClick, true);
+    return () => {
+      window.removeEventListener('beforeunload', onUnload);
+      document.removeEventListener('click', onClick, true);
+    };
+  }, [unsaved]);
 
   async function load() {
     setLoading(true);
@@ -94,6 +119,8 @@ export default function SessionPlanningPanel({ campaignId, initialPlanId = '' }:
   }, [campaignId]);
 
   function selectPlan(id: string) {
+    if (id === selectedId || (unsaved && !window.confirm(DISCARD_MESSAGE))) return;
+    setLinksChanged(false);
     setSelectedId(id);
     const plan = plans.find((item) => item.id === id);
     setDraft(plan ? toDraft(plan) : null);
@@ -110,7 +137,7 @@ export default function SessionPlanningPanel({ campaignId, initialPlanId = '' }:
 
   async function createPlan(event: React.FormEvent) {
     event.preventDefault();
-    if (!newName.trim()) return;
+    if (!newName.trim() || (unsaved && !window.confirm(DISCARD_MESSAGE))) return;
     setBusy(true);
     setError('');
     try {
@@ -119,6 +146,7 @@ export default function SessionPlanningPanel({ campaignId, initialPlanId = '' }:
       setSelectedId(plan.id);
       setDraft(toDraft(plan));
       setNewName('');
+      setLinksChanged(false);
       setMessage('Planejamento criado.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Não foi possível criar o planejamento.');
@@ -148,6 +176,7 @@ export default function SessionPlanningPanel({ campaignId, initialPlanId = '' }:
       });
       setPlans((current) => orderSessionPlans(current.map((plan) => plan.id === updated.id ? updated : plan)));
       setDraft(toDraft(updated));
+      setLinksChanged(false);
       setMessage(status === 'COMPLETED' ? 'Sessão concluída; só você vê este planejamento.' : 'Planejamento salvo.');
       return true;
     } catch (cause) {
@@ -172,6 +201,7 @@ export default function SessionPlanningPanel({ campaignId, initialPlanId = '' }:
       setPlans(remaining);
       setSelectedId(remaining[0]?.id ?? '');
       setDraft(remaining[0] ? toDraft(remaining[0]) : null);
+      setLinksChanged(false);
       setMessage('Planejamento removido.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Não foi possível remover o planejamento.');
@@ -205,6 +235,7 @@ export default function SessionPlanningPanel({ campaignId, initialPlanId = '' }:
 
   function setLinked(kind: 'files' | 'hypotheses' | 'views', values: string[]) {
     if (!draft) return;
+    setLinksChanged(true);
     const nextPlan = kind === 'files' ? { ...selectedPlan!, files: files.filter((file) => values.includes(file.id)).map((file) => ({ id: file.id, name: file.name, type: file.type, isArchived: file.isArchived, isTrashed: file.isTrashed })) } : kind === 'hypotheses' ? { ...selectedPlan!, hypotheses: hypotheses.filter((item) => values.includes(item.id)).map((item) => ({ id: item.id, title: item.title, status: item.status })) } : { ...selectedPlan!, views: views.filter((view) => values.includes(view.id)).map((item) => ({ id: item.id, name: item.name, kind: item.kind })) };
     setPlans((current) => current.map((item) => item.id === draft.id ? nextPlan : item));
   }
@@ -225,7 +256,7 @@ export default function SessionPlanningPanel({ campaignId, initialPlanId = '' }:
           {plans.length === 0 ? <p className={styles.muted}>Nenhum planejamento ainda.</p> : <div className={styles.planList}>{plans.map((plan) => <button type="button" key={plan.id} className={`${styles.planButton} ${selectedId === plan.id ? styles.planButtonActive : ''}`} onClick={() => selectPlan(plan.id)}><strong>{plan.name}</strong><small>{plan.status === 'COMPLETED' ? 'Concluída' : 'Rascunho'} · {plan.objectives.length} objetivos</small></button>)}</div>}
         </aside>
         {draft && selectedPlan ? <div className={styles.editor}>
-          <div className={styles.editorTop}><div><span className={styles.eyebrow}>Rascunho selecionado</span><h3>{draft.name || 'Sem título'}</h3></div><div className={styles.actions}><button type="button" className={styles.secondary} onClick={removePlan} disabled={busy}><Trash2 size={14} /> Remover</button><button type="button" className={styles.primary} onClick={() => void savePlan()} disabled={busy || !draft.name.trim()}><Save size={14} /> Salvar</button><button type="button" className={styles.primary} onClick={() => void playPlan()} disabled={busy || !draft.name.trim()}><Play size={14} /> Levar para a mesa</button>{draft.status !== 'COMPLETED' && <button type="button" className={styles.complete} onClick={() => void savePlan('COMPLETED')} disabled={busy || !draft.name.trim()}><Check size={14} /> Concluir</button>}</div></div>
+          <div className={styles.editorTop}><div><span className={styles.eyebrow}>{unsaved ? 'Alterações não salvas' : 'Tudo salvo'}</span><h3>{draft.name || 'Sem título'}</h3></div><div className={styles.actions}><button type="button" className={styles.secondary} onClick={removePlan} disabled={busy}><Trash2 size={14} /> Remover</button><button type="button" className={styles.primary} onClick={() => void savePlan()} disabled={busy || !draft.name.trim()}><Save size={14} /> Salvar</button><button type="button" className={styles.primary} onClick={() => void playPlan()} disabled={busy || !draft.name.trim()}><Play size={14} /> Levar para a mesa</button>{draft.status !== 'COMPLETED' && <button type="button" className={styles.complete} onClick={() => void savePlan('COMPLETED')} disabled={busy || !draft.name.trim()}><Check size={14} /> Concluir</button>}</div></div>
           <div className={styles.fields}><label>Título<input value={draft.name} onChange={(event) => setDraft((current) => current ? { ...current, name: event.target.value } : current)} maxLength={160} /></label><label>Data<input type="datetime-local" value={localDateValue(draft.date)} onChange={(event) => setDraft((current) => current ? { ...current, date: isoDateValue(event.target.value) } : current)} /></label><label className={styles.wide}>Resumo da sessão<textarea value={draft.summary ?? ''} onChange={(event) => setDraft((current) => current ? { ...current, summary: event.target.value } : current)} maxLength={4000} rows={3} /></label></div>
           <div className={styles.itemGrid}><ItemEditor title="Objetivos" items={draft.objectives} onAdd={() => addItem('objectives')} onChange={(id, patch) => updateItem('objectives', id, patch)} onRemove={(id) => removeItem('objectives', id)} /><ItemEditor title="Roteiro" items={draft.agenda} onAdd={() => addItem('agenda')} onChange={(id, patch) => updateItem('agenda', id, patch)} onRemove={(id) => removeItem('agenda', id)} /><ItemEditor title="Checklist" items={draft.checklist} onAdd={() => addItem('checklist')} onChange={(id, patch) => updateItem('checklist', id, patch)} onRemove={(id) => removeItem('checklist', id)} /></div>
           <label className={styles.postSummary}>Resumo pós-sessão<textarea value={draft.postSummary ?? ''} onChange={(event) => setDraft((current) => current ? { ...current, postSummary: event.target.value } : current)} maxLength={20000} rows={5} placeholder="Notas privadas após a mesa…" /></label>
