@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ChevronRight, Layers3 } from 'lucide-react';
+import { ChevronRight, Layers3, Search } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
+import { openCommandPalette } from '@/components/ui/CommandPalette';
 import type { CampaignRole } from '@/lib/access';
 import styles from './CampaignHeader.module.css';
 
@@ -32,7 +33,10 @@ export function CampaignHeader({ campaignId, campaignName, role }: { campaignId:
           {!isRoot && <><ChevronRight size={14} aria-hidden="true" /><span>{location}</span></>}
         </div>
       </div>
-      <Badge tone={role === 'OWNER' ? 'accent' : 'info'}>{role === 'OWNER' ? 'Mestre' : 'Jogador'}</Badge>
+      <div className={styles.tools}>
+        <button type="button" className={styles.search} onClick={openCommandPalette} aria-label="Buscar" title="Buscar (Ctrl+K)"><Search size={14} aria-hidden="true" /><span>Buscar</span></button>
+        <Badge tone={role === 'OWNER' ? 'accent' : 'info'}>{role === 'OWNER' ? 'Mestre' : 'Jogador'}</Badge>
+      </div>
     </header>
   );
 }

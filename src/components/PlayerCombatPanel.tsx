@@ -9,10 +9,27 @@ import styles from './PlayerCombatPanel.module.css';
 
 export function PlayerCombatPanel({ campaignId }: { campaignId: string }) {
   const [encounter, setEncounter] = useState<PlayerCombatView | null>(null);
+  const inCombat = encounter !== null;
 
   useEffect(() => {
-    combatApi.playerView(campaignId).then(({ encounter: activeEncounter }) => setEncounter(activeEncounter)).catch(() => setEncounter(null));
-  }, [campaignId]);
+    let latest = 0;
+    const load = () => {
+      if (document.hidden) return;
+      const current = ++latest;
+      combatApi.playerView(campaignId)
+        .then(({ encounter: activeEncounter }) => { if (current === latest) setEncounter(activeEncounter); })
+        .catch(() => undefined); // Uma falha momentânea não apaga o combate da tela.
+    };
+    load();
+    // Atualiza sozinho só durante um combate; fora dele, ao voltar para a página.
+    const timer = inCombat ? setInterval(load, 15000) : null;
+    document.addEventListener('visibilitychange', load);
+    return () => {
+      latest = -1;
+      if (timer) clearInterval(timer);
+      document.removeEventListener('visibilitychange', load);
+    };
+  }, [campaignId, inCombat]);
 
   if (!encounter) return null;
 

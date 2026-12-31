@@ -65,12 +65,12 @@ export function CampaignBriefingEditor({ campaignId }: { campaignId: string }) {
   }
 
   return (
-    <Panel className={styles.panel} eyebrow="Briefing público" title="Mensagem curada para jogadores" action={briefing ? <Badge tone={briefing.isPublished ? 'success' : 'neutral'}>{briefing.isPublished ? 'Publicado' : 'Rascunho'}</Badge> : undefined}>
-      <p className={styles.hint}>Escreva somente o contexto que você deseja compartilhar. Sessões, objetivos, hipóteses, evidências e notas do Mestre não são incluídas automaticamente.</p>
-      {loading ? <p className={styles.loading}>Carregando briefing…</p> : <form className={styles.form} onSubmit={(event) => { event.preventDefault(); void save(); }}>
+    <Panel className={styles.panel} title="Mensagem para os jogadores" action={briefing ? <Badge tone={briefing.isPublished ? 'success' : 'neutral'}>{briefing.isPublished ? 'Publicado' : 'Rascunho'}</Badge> : undefined}>
+      <p className={styles.hint}>Só o que você escrever aqui é enviado. Suas notas e planejamentos não entram.</p>
+      {loading ? <p className={styles.loading}>Carregando mensagem…</p> : <form className={styles.form} onSubmit={(event) => { event.preventDefault(); void save(); }}>
         <label className={styles.field}><span>Título</span><input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={160} placeholder="Ex.: Antes da próxima sessão" required /></label>
         <label className={styles.field}><span>Mensagem</span><textarea value={body} onChange={(event) => setBody(event.target.value)} maxLength={MAX_BODY_LENGTH} rows={6} placeholder="Contexto, avisos ou informações que os jogadores já podem conhecer." required /></label>
-        <div className={styles.footer}><small>{body.length.toLocaleString('pt-BR')} / {MAX_BODY_LENGTH.toLocaleString('pt-BR')} caracteres</small><div className={styles.actions}><Button type="submit" size="sm" icon={<Save size={14} />} disabled={saving || !title.trim() || !body.trim()}>{saving ? 'Salvando…' : 'Salvar rascunho'}</Button>{briefing && <Button type="button" variant={briefing.isPublished ? 'ghost' : 'secondary'} size="sm" icon={briefing.isPublished ? <EyeOff size={14} /> : <Eye size={14} />} onClick={() => void togglePublished()} disabled={saving}>{briefing.isPublished ? 'Retirar publicação' : 'Publicar briefing'}</Button>}</div></div>
+        <div className={styles.footer}><small>{body.length.toLocaleString('pt-BR')} / {MAX_BODY_LENGTH.toLocaleString('pt-BR')} caracteres</small><div className={styles.actions}><Button type="submit" size="sm" icon={<Save size={14} />} disabled={saving || !title.trim() || !body.trim()}>{saving ? 'Salvando…' : 'Salvar rascunho'}</Button>{briefing && <Button type="button" variant={briefing.isPublished ? 'ghost' : 'secondary'} size="sm" icon={briefing.isPublished ? <EyeOff size={14} /> : <Eye size={14} />} onClick={() => void togglePublished()} disabled={saving}>{briefing.isPublished ? 'Retirar publicação' : 'Publicar mensagem'}</Button>}</div></div>
       </form>}
     </Panel>
   );

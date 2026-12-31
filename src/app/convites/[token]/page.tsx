@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { withNext } from '@/lib/safeNextPath';
 import { authApi, InvitePreview, invitesApi } from '@/lib/api';
 import styles from '../invite.module.css';
 
@@ -13,6 +14,7 @@ export default function InvitePreviewPage() {
   const [preview, setPreview] = useState<InvitePreview | null>(null);
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [acceptError, setAcceptError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -27,13 +29,13 @@ export default function InvitePreviewPage() {
 
   async function accept() {
     setSubmitting(true);
-    setError(null);
+    setAcceptError(null);
     try {
       const result = await invitesApi.accept(token);
       router.push(`/campaigns/${result.campaign.id}` as never);
       router.refresh();
-    } catch (acceptError) {
-      setError(acceptError instanceof Error ? acceptError.message : 'Não foi possível aceitar o convite.');
+    } catch (failure) {
+      setAcceptError(failure instanceof Error ? failure.message : 'Não foi possível aceitar o convite.');
     } finally {
       setSubmitting(false);
     }
@@ -58,10 +60,11 @@ export default function InvitePreviewPage() {
           <div><dt>Convite enviado para</dt><dd>{preview.inviteeEmail}</dd></div>
           <div><dt>Expira em</dt><dd>{new Date(preview.expiresAt).toLocaleDateString('pt-BR')}</dd></div>
         </dl>
+        {acceptError && <p className={styles.error} role="alert">{acceptError}</p>}
         {authenticated === false ? (
           <div className={styles.notice}>
             Entre ou crie uma conta com o e-mail convidado para aceitar este convite.
-            <div className={styles.actions}><Link href={'/login' as never} className={styles.primaryButton}>Entrar</Link><Link href={'/registro' as never} className={styles.secondaryButton}>Criar conta</Link></div>
+            <div className={styles.actions}><Link href={withNext('/login', `/convites/${token}`) as never} className={styles.primaryButton}>Entrar</Link><Link href={withNext('/registro', `/convites/${token}`) as never} className={styles.secondaryButton}>Criar conta</Link></div>
           </div>
         ) : (
           <button className={styles.primaryButton} onClick={accept} disabled={submitting}>{submitting ? 'Aceitando...' : 'Aceitar convite'}</button>

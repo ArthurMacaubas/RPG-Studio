@@ -102,3 +102,12 @@ export function parseLibraryType(value: string | null | undefined): FileType | u
 export function libraryHref(campaignId: string, type?: FileType) {
   return `/campaigns/${campaignId}/arquivos${type ? `?tipo=${type}` : ''}`;
 }
+
+/** Destino do jogador quando ele abre uma tela que só faz sentido para o Mestre. */
+export function playerRedirect(pathname: string, campaignId: string): string | null {
+  const base = `/campaigns/${campaignId}`;
+  const [first, second] = pathname.replace(base, '').split('/').filter(Boolean);
+  if (first === 'jogador') return null;
+  if (first === 'investigacao') return `${base}/jogador/investigacao`;
+  return first === 'arquivos' && second ? `${base}/jogador?arquivo=${second}` : `${base}/jogador`;
+}

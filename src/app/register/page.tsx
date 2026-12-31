@@ -1,7 +1,8 @@
 import { AuthForm } from '@/components/AuthForm';
+import { safeNextPath } from '@/lib/safeNextPath';
 
 export const dynamic = 'force-dynamic';
 
-export default function RegisterPage() {
-  return <AuthForm mode="register" />;
+export default function RegisterPage({ searchParams }: { searchParams: { next?: string | string[] } }) {
+  return <AuthForm mode="register" next={safeNextPath(searchParams.next)} />;
 }

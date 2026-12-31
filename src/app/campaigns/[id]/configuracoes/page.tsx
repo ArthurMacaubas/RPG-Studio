@@ -1,13 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { Download, Eye, Plus, Radio, ShieldCheck, Trash2, Users } from 'lucide-react';
+import { Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { tagsApi, campaignsApi } from '@/lib/api';
 import { CustomSystemBuilder } from '@/components/CustomSystemBuilder';
-import type { Campaign, Tag } from '@/types';
-import { SYSTEM_LABELS } from '@/types';
+import type { Tag } from '@/types';
 import styles from './page.module.css';
 
 const DEFAULT_COLOR = '#7B5CFF';
@@ -16,7 +14,6 @@ export default function ConfiguracoesPage() {
   const params = useParams<{ id: string }>();
   const campaignId = params?.id ?? '';
   const [tags, setTags] = useState<Tag[]>([]);
-  const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [isCustomSystem, setIsCustomSystem] = useState(false);
   const [newName, setNewName] = useState('');
   const [newColor, setNewColor] = useState(DEFAULT_COLOR);
@@ -25,7 +22,6 @@ export default function ConfiguracoesPage() {
   async function refresh() {
     const [tagList, campaign] = await Promise.all([tagsApi.list(campaignId), campaignsApi.get(campaignId)]);
     setTags(tagList);
-    setCampaign(campaign);
     setIsCustomSystem(campaign.system === 'CUSTOM');
   }
 
@@ -60,25 +56,15 @@ export default function ConfiguracoesPage() {
   return (
     <main className={styles.page}>
       <h1 className={styles.title}>Configurações</h1>
-      <p className={styles.subtitle}>Preferências e recursos compartilhados desta campanha.</p>
-
-      <div className={`${styles.panel} ${styles.overviewPanel}`}>
-        <div className={styles.panelTitle}>Centro de controle</div>
-        <div className={styles.panelHint}>Atalhos para as decisões que mais impactam a experiência da mesa{campaign ? ` · ${SYSTEM_LABELS[campaign.system]}` : ''}.</div>
-        <div className={styles.settingsGrid}>
-          <Link href={`/campaigns/${campaignId}/convites` as never} className={styles.settingsCard}><Users size={17} /><span><strong>Membros e convites</strong><small>Gerencie quem participa da campanha.</small></span></Link>
-          <Link href={`/campaigns/${campaignId}/modo-jogador` as never} className={styles.settingsCard}><Eye size={17} /><span><strong>Visibilidade do jogador</strong><small>Escolha o que aparece na área autenticada.</small></span></Link>
-          <Link href={`/campaigns/${campaignId}/sala` as never} className={styles.settingsCard}><Radio size={17} /><span><strong>Sala de sessão</strong><small>Controle o ritmo e a pauta da mesa.</small></span></Link>
-          <Link href={`/campaigns/${campaignId}/importar-exportar` as never} className={styles.settingsCard}><Download size={17} /><span><strong>Backup e exportação</strong><small>Gere uma cópia visual ou documental.</small></span></Link>
-        </div>
-        <div className={styles.accessNote}><ShieldCheck size={16} /><span><strong>Visibilidade por acesso</strong> Tags só aparecem para jogadores quando estão vinculadas a pelo menos um arquivo que eles podem visualizar. O catálogo completo continua disponível para o Mestre.</span></div>
-      </div>
+      <p className={styles.subtitle}>Tags e regras desta campanha.</p>
 
       <div className={styles.panel}>
         <div className={styles.panelTitle}>Tags</div>
         <div className={styles.panelHint}>
           Crie, edite a cor e a descrição, ou exclua as tags usadas nos arquivos desta campanha.
         </div>
+
+        <div className={styles.accessNote}><ShieldCheck size={16} /><span><strong>Visibilidade por acesso</strong> Tags só aparecem para jogadores quando estão vinculadas a pelo menos um arquivo que eles podem visualizar. O catálogo completo continua disponível para o Mestre.</span></div>
 
         <div className={styles.tagList}>
           {tags.length === 0 && <div className={styles.emptyRow}>Nenhuma tag criada ainda.</div>}

@@ -16,10 +16,12 @@ function ringColor(health: CampaignHealth) {
 
 export function CampaignHealthWidget({ campaignId, health }: { campaignId: string; health: CampaignHealth }) {
   const [currentHealth, setCurrentHealth] = useState(health);
+  const [showAll, setShowAll] = useState(false);
   const [isSimulating, setIsSimulating] = useState(false);
   const [simulationError, setSimulationError] = useState<string | null>(null);
   const offset = CIRCUMFERENCE - (currentHealth.score / 100) * CIRCUMFERENCE;
-  const allIssues = [...currentHealth.errors, ...currentHealth.warnings, ...currentHealth.suggestions].slice(0, 6);
+  const allIssues = [...currentHealth.errors, ...currentHealth.warnings, ...currentHealth.suggestions];
+  const visibleIssues = showAll ? allIssues : allIssues.slice(0, 3);
   const simulation = currentHealth.simulation;
 
   async function runSimulation() {
@@ -47,10 +49,10 @@ export function CampaignHealthWidget({ campaignId, health }: { campaignId: strin
                   : ''
             }`}
           />
-          Compilador V6
+          Saúde da campanha
         </div>
         <button className={styles.simulateButton} onClick={runSimulation} disabled={isSimulating}>
-          {isSimulating ? 'Simulando...' : 'Simular grafo'}
+          {isSimulating ? 'Verificando...' : 'Verificar caminhos'}
         </button>
       </div>
 
@@ -92,7 +94,7 @@ export function CampaignHealthWidget({ campaignId, health }: { campaignId: strin
 
       {allIssues.length > 0 ? (
         <div className={styles.issueList}>
-          {allIssues.map((issue) => (
+          {visibleIssues.map((issue) => (
             <div key={issue.id} className={styles.issueRow}>
               <span
                 className={`${styles.issueTag} ${
@@ -113,6 +115,7 @@ export function CampaignHealthWidget({ campaignId, health }: { campaignId: strin
               </div>
             </div>
           ))}
+          {allIssues.length > 3 && <button type="button" className={styles.moreButton} onClick={() => setShowAll(!showAll)} aria-expanded={showAll}>{showAll ? 'Mostrar menos' : `Ver todos (${allIssues.length})`}</button>}
         </div>
       ) : (
         <div className={styles.clean}>Nenhum problema encontrado. Campanha saudável.</div>

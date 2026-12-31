@@ -23,7 +23,7 @@ export interface UpdateCampaignInput {
 export const campaignService = {
   async list(opts: { includeArchived?: boolean } = {}) {
     const user = await requireUser();
-    return prisma.campaign.findMany({
+    const campaigns = await prisma.campaign.findMany({
       where: {
         OR: [{ ownerId: user.id }, { members: { some: { userId: user.id } } }],
         isArchived: opts.includeArchived ? undefined : false
@@ -33,6 +33,10 @@ export const campaignService = {
         _count: { select: { files: true, sessions: true } }
       }
     });
+    // O total de arquivos revelaria ao jogador quanto conteúdo ainda não foi publicado.
+    return campaigns.map((campaign) => campaign.ownerId === user.id
+      ? { ...campaign, role: 'OWNER' as const }
+      : { ...campaign, role: 'PLAYER' as const, _count: null });
   },
 
   async get(id: string) {

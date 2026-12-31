@@ -38,6 +38,8 @@ antigas por tipo, como `/npcs`, redirecionam para `/arquivos?tipo=NPC`.
 Em Sessões, **Preparar** edita o planejamento e **Jogar** mostra os objetivos, o
 roteiro e o checklist dele. Os arquivos do tipo Sessão continuam na Biblioteca.
 
+O jogador tem uma área própria (`/jogador`) com personagem, descobertas e mensagens do Mestre. Ao abrir uma tela do Mestre pelo endereço, ele é levado de volta para essa área; a autorização dos dados continua no servidor.
+
 ## V14 — Segurança de acesso e consistência de visibilidade
 
 A V14 reforça os fluxos de autenticação e convites sem substituir a

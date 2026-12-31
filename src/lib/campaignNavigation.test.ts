@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CAMPAIGN_SECTIONS, libraryHref, parseLibraryType, resolveSection } from './campaignNavigation';
+import { CAMPAIGN_SECTIONS, libraryHref, parseLibraryType, playerRedirect, resolveSection } from './campaignNavigation';
 
 const at = (route: string) => resolveSection(`/campaigns/c1${route}`, 'c1');
 
@@ -38,5 +38,18 @@ describe('navegação da campanha', () => {
     expect(parseLibraryType(null)).toBeUndefined();
     expect(libraryHref('c1', 'CLUE')).toBe('/campaigns/c1/arquivos?tipo=CLUE');
     expect(libraryHref('c1')).toBe('/campaigns/c1/arquivos');
+  });
+});
+
+describe('playerRedirect', () => {
+  it.each([
+    ['/campaigns/c1/jogador', null],
+    ['/campaigns/c1/jogador/investigacao', null],
+    ['/campaigns/c1/arquivos/f1', '/campaigns/c1/jogador?arquivo=f1'],
+    ['/campaigns/c1/investigacao', '/campaigns/c1/jogador/investigacao'],
+    ['/campaigns/c1/configuracoes', '/campaigns/c1/jogador'],
+    ['/campaigns/c1', '/campaigns/c1/jogador']
+  ])('%s leva a %s', (pathname, expected) => {
+    expect(playerRedirect(pathname, 'c1')).toBe(expected);
   });
 });

@@ -4,9 +4,10 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useState } from 'react';
 import { authApi } from '@/lib/api';
+import { withNext } from '@/lib/safeNextPath';
 import styles from './AuthForm.module.css';
 
-export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
+export function AuthForm({ mode, next }: { mode: 'login' | 'register'; next: string }) {
   const router = useRouter();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -25,7 +26,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
       } else {
         await authApi.login({ email, password });
       }
-      router.push('/');
+      router.push(next as never);
       router.refresh();
     } catch (submissionError) {
       setError(submissionError instanceof Error ? submissionError.message : 'Erro inesperado.');
@@ -62,7 +63,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
         </form>
         <p className={styles.switcher}>
           {isRegister ? 'Já possui uma conta?' : 'Ainda não possui uma conta?'}{' '}
-          <Link href={(isRegister ? '/login' : '/registro') as never}>{isRegister ? 'Entrar' : 'Cadastrar-se'}</Link>
+          <Link href={withNext(isRegister ? '/login' : '/registro', next) as never}>{isRegister ? 'Entrar' : 'Cadastrar-se'}</Link>
         </p>
       </section>
     </main>
