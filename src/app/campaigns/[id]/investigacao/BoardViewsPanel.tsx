@@ -64,10 +64,10 @@ export default function BoardViewsPanel({ views, warnings, busy, currentSnapshot
   return (
     <aside className={styles.viewsPanel} aria-label="Vistas salvas do quadro">
       <div className={styles.viewsHeading}>
-        <div><p className={styles.eyebrow}><Bookmark size={13} /> Navegação administrativa</p><h2>Vistas salvas</h2></div>
+        <div><p className={styles.eyebrow}><Bookmark size={13} /> Só você vê</p><h2>Vistas salvas</h2></div>
         <span className={styles.viewsCount}>{views.length}</span>
       </div>
-      <p className={styles.viewsIntro}>Salve uma configuração de navegação por sessão, caso ou arco. Restaurar aplica somente o estado local do quadro. O snapshot atual referencia {currentAnnotationCount === 1 ? '1 anotação' : `${currentAnnotationCount} anotações`}.</p>
+      <p className={styles.viewsIntro}>Salve uma configuração de navegação por sessão, caso ou arco. Restaurar só muda o que você está vendo. A vista atual inclui {currentAnnotationCount === 1 ? '1 anotação' : `${currentAnnotationCount} anotações`}.</p>
       {warnings.map((warning) => <p key={warning} className={styles.viewsWarning} role="status">{warning}</p>)}
 
       <form className={styles.viewForm} onSubmit={createView}>
@@ -80,7 +80,7 @@ export default function BoardViewsPanel({ views, warnings, busy, currentSnapshot
       </form>
 
       <div className={styles.viewsList} aria-live="polite">
-        {views.length === 0 ? <p className={styles.viewsEmpty}>Nenhuma vista salva ainda. O snapshot atual inclui filtros, camadas, pan, zoom e referências válidas de anotações.</p> : views.map((view, index) => (
+        {views.length === 0 ? <p className={styles.viewsEmpty}>Nenhuma vista salva ainda. Uma vista guarda a posição, o zoom, os filtros e as anotações visíveis.</p> : views.map((view, index) => (
           <article className={styles.viewCard} key={view.id}>
             <div className={styles.viewCardHeading}><div><strong>{view.name}</strong><small>{KIND_LABELS[view.kind]}{view.description ? ` · ${view.description}` : ''}</small></div><span>{view.snapshot.pinIds.length + view.snapshot.groupIds.length} ref.</span></div>
             <div className={styles.viewCardMeta}>{Math.round(view.snapshot.zoom * 100)}% · {view.snapshot.filters.search ? 'busca ativa' : 'sem busca'} · {view.snapshot.filters.layers.annotations ? 'anotações visíveis' : 'anotações ocultas'}</div>

@@ -29,7 +29,7 @@ export default function InvestigationDiagnosticsPanel({ issues, isOpen, onClose,
   return (
     <aside className={styles.panel} aria-label="Diagnósticos do Quadro" aria-live="polite">
       <div className={styles.header}>
-        <div><p className={styles.eyebrow}><Wrench size={13} /> Leitura administrativa</p><h2>Diagnósticos do Quadro</h2></div>
+        <div><p className={styles.eyebrow}><Wrench size={13} /> Só você vê</p><h2>Diagnósticos do Quadro</h2></div>
         <button type="button" className={styles.closeButton} onClick={onClose} aria-label="Fechar diagnósticos"><X size={15} /></button>
       </div>
       <p className={styles.summary}>{issues.length ? `${issues.length} sugest${issues.length === 1 ? 'ão' : 'ões'} para revisão manual` : 'Nenhuma sugestão acionável no estado carregado.'}</p>

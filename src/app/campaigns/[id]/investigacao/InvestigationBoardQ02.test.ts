@@ -25,26 +25,26 @@ describe('Q02 — filtros, busca e camadas do quadro', () => {
   it('mantém o jogador separado do painel administrativo', () => {
     expect(playerBoard).not.toContain('HypothesesPanel');
     expect(playerBoard).not.toContain('InvestigationFiltersPanel');
-    expect(editor).toContain("aria-label=\"Mostrar filtros e camadas\"");
+    expect(editor).toContain("aria-label=\"Explorar: mostrar filtros e camadas\"");
   });
 
   it('expõe busca, filtros combináveis, estado vazio e camadas com legenda textual', () => {
     expect(filtersPanel).toContain('Nome, tipo, tags ou hipótese...');
     expect(filtersPanel).toContain('Somente favoritas');
     expect(filtersPanel).toContain('Relações oficiais');
-    expect(filtersPanel).toContain('Fonte canônica');
-    expect(filtersPanel).toContain('Arestas visuais');
+    expect(filtersPanel).toContain('Criadas nas fichas');
+    expect(filtersPanel).toContain('Fios do quadro');
     expect(filtersPanel).toContain('Evidências');
     expect(filtersPanel).toContain('Hipóteses');
     expect(filtersPanel).toContain('Resultados locais');
-    expect(filtersPanel).toContain('Filtros, resultados e camadas são locais e reversíveis; nenhuma alteração é persistida por esta navegação.');
+    expect(filtersPanel).toContain('Filtros só mudam o que você vê. Nada é salvo.');
   });
 
   it('integra diagnósticos acionáveis sem importar a superfície para o jogador', () => {
     expect(editor).toContain('computeInvestigativeDiagnostics');
     expect(editor).toContain('InvestigationDiagnosticsPanel');
     expect(editor).toContain('handleDiagnosticAction');
-    expect(editor).toContain('setShowDiagnostics(false)');
+    expect(editor).toContain("isOpen={activePanel === 'diagnostics'}");
     expect(playerBoard).not.toContain('InvestigationDiagnosticsPanel');
   });
 });

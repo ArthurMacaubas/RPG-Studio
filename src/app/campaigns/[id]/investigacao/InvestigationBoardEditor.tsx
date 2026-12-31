@@ -3,14 +3,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeftRight, ExternalLink, Plus, Link2, ZoomIn, ZoomOut, Maximize, Lightbulb, SlidersHorizontal, Layers3, Bookmark, Wand2, Search, Wrench } from 'lucide-react';
-import { Breadcrumb } from '@/components/Breadcrumb';
+import { ArrowLeftRight, ExternalLink, Plus, Link2, ZoomIn, ZoomOut, Maximize, Lightbulb, SlidersHorizontal, Layers3, Bookmark, Wand2, Search, Stethoscope } from 'lucide-react';
 import { FileTypeIcon } from '@/components/fileTypeIcon';
 import { AddToBoardModal } from '@/components/AddToBoardModal';
 import { useToast } from '@/components/ui/ToastProvider';
 import { boardAnnotationsApi, boardApi, boardViewsApi, filesApi, hypothesesApi, relationshipsApi } from '@/lib/api';
 import type { BoardEdgeItem, BoardNodeItem, CampaignFile, CompilerIssue, InvestigationBoardGroup, InvestigationBoardPinItem, InvestigationBoardViewItem, InvestigationBoardViewKind, InvestigationBoardViewSnapshot, RelationshipImportance, RelationshipVisibility } from '@/types';
 import HypothesesPanel from './HypothesesPanel';
+import BoardToolsMenu, { type BoardPanel } from './BoardToolsMenu';
 import InvestigationFiltersPanel, { DEFAULT_INVESTIGATION_FILTERS, type InvestigationFilterState } from './InvestigationFiltersPanel';
 import BoardAnnotationsPanel from './BoardAnnotationsPanel';
 import BoardViewsPanel from './BoardViewsPanel';
@@ -47,11 +47,10 @@ export default function InvestigationBoardPage() {
   const [connectMode, setConnectMode] = useState(false);
   const [connectSourceId, setConnectSourceId] = useState<string | null>(null);
   const [selectedEdge, setSelectedEdge] = useState<BoardEdgeItem | null>(null);
-  const [showHypotheses, setShowHypotheses] = useState(true);
-  const [showFilters, setShowFilters] = useState(true);
+  // Um painel por vez, para o quadro continuar visível.
+  const [activePanel, setActivePanel] = useState<BoardPanel | null>(null);
   const [filters, setFilters] = useState<InvestigationFilterState>(DEFAULT_INVESTIGATION_FILTERS);
   const [investigationFilters, setInvestigationFilters] = useState<BoardInvestigationFilters>({ presence: 'ALL', usedAsEvidence: false, inOpenHypothesis: false, importantRelationship: false });
-  const [showDiagnostics, setShowDiagnostics] = useState(false);
   const [focusHypothesisId, setFocusHypothesisId] = useState<string | null>(null);
   const [pendingFileFocusId, setPendingFileFocusId] = useState<string | null>(null);
   const [allFiles, setAllFiles] = useState<CampaignFile[]>([]);
@@ -61,16 +60,13 @@ export default function InvestigationBoardPage() {
   const [highlightedFileIds, setHighlightedFileIds] = useState<Set<string>>(new Set());
   const [pins, setPins] = useState<InvestigationBoardPinItem[]>([]);
   const [groups, setGroups] = useState<InvestigationBoardGroup[]>([]);
-  const [showAnnotations, setShowAnnotations] = useState(false);
   const [annotationsBusy, setAnnotationsBusy] = useState(false);
   const [views, setViews] = useState<InvestigationBoardViewItem[]>([]);
   const [viewWarnings, setViewWarnings] = useState<string[]>([]);
-  const [showViews, setShowViews] = useState(false);
   const [viewsBusy, setViewsBusy] = useState(false);
   const [activeViewId, setActiveViewId] = useState<string | null>(null);
   const [activeViewAnnotationIds, setActiveViewAnnotationIds] = useState<{ pinIds: Set<string>; groupIds: Set<string> } | null>(null);
   const [hypotheses, setHypotheses] = useState<Awaited<ReturnType<typeof hypothesesApi.list>>>([]);
-  const [showLayoutPaths, setShowLayoutPaths] = useState(false);
   const [layoutPreview, setLayoutPreview] = useState<{ original: BoardNodePosition[]; proposed: AutoLayoutResult['positions']; cycleNodeIds: string[] } | null>(null);
   const [layoutBusy, setLayoutBusy] = useState(false);
   const [layoutError, setLayoutError] = useState('');
@@ -259,7 +255,7 @@ export default function InvestigationBoardPage() {
   const focusFile = useCallback((fileId: string) => {
     const node = nodes.find((item) => item.fileId === fileId);
     if (!node) {
-      toast({ tone: 'info', title: 'Ficha fora do quadro', message: 'Adicione a evidência ao canvas para posicioná-la.' });
+      toast({ tone: 'info', title: 'Ficha fora do quadro', message: 'Adicione a evidência ao quadro para posicioná-la.' });
       return;
     }
     const width = wrapRef.current?.clientWidth ?? 800;
@@ -325,12 +321,10 @@ export default function InvestigationBoardPage() {
   }, [allFiles, nodes]);
   const updateFilters = useCallback((next: InvestigationFilterState) => {
     setFilters(next);
-    setShowHypotheses(next.layers.hypotheses);
   }, []);
   const resetFilters = useCallback(() => {
     setFilters(DEFAULT_INVESTIGATION_FILTERS);
     setInvestigationFilters({ presence: 'ALL', usedAsEvidence: false, inOpenHypothesis: false, importantRelationship: false });
-    setShowHypotheses(true);
   }, []);
   const highlightHypothesisFiles = useCallback((fileIds: string[]) => {
     setHighlightedFileIds(filters.layers.evidence ? new Set(fileIds.filter((fileId) => visibleNodeFileIds.has(fileId))) : new Set());
@@ -343,17 +337,8 @@ export default function InvestigationBoardPage() {
     setPendingFileFocusId(null);
   }, []);
 
-  const toggleDiagnostics = useCallback(() => {
-    setShowDiagnostics((current) => {
-      const next = !current;
-      if (next) {
-        setShowFilters(false);
-        setShowAnnotations(false);
-        setShowViews(false);
-        setShowLayoutPaths(false);
-      }
-      return next;
-    });
+  const togglePanel = useCallback((panel: BoardPanel) => {
+    setActivePanel((current) => current === panel ? null : panel);
   }, []);
 
   const handleDiagnosticAction = useCallback((issue: CompilerIssue) => {
@@ -361,29 +346,28 @@ export default function InvestigationBoardPage() {
     const hypothesisId = entityIds.find((id) => hypotheses.some((hypothesis) => hypothesis.id === id));
     if (hypothesisId || issue.code?.startsWith('HYPOTHESIS_') || issue.code === 'REFUTED_HYPOTHESIS_WITHOUT_CONTRADICTION') {
       setFocusHypothesisId(hypothesisId ?? entityIds[0] ?? null);
-      setShowHypotheses(true);
+      setActivePanel('hypotheses');
       setFilters((current) => ({ ...current, layers: { ...current.layers, hypotheses: true, evidence: true } }));
       return;
     }
     const fileId = issue.code === 'EVIDENCE_FILE_UNAVAILABLE' ? entityIds[1] : issue.fileId ?? entityIds.find((id) => allFiles.some((file) => file.id === id));
     if (fileId && (issue.code === 'EVIDENCE_FILE_UNAVAILABLE' || issue.code === 'CRITICAL_CLUE_WITHOUT_HYPOTHESIS')) {
-      setShowHypotheses(true);
+      setActivePanel('hypotheses');
       focusFile(fileId);
       return;
     }
     if (issue.code === 'BOARD_ANNOTATION_REFERENCE_INVALID') {
-      setShowViews(true);
-      setShowDiagnostics(false);
+      setActivePanel('views');
       return;
     }
     if (issue.code === 'IMPORTANT_RELATIONSHIP_OUTSIDE_ACTIVE_BOARD') {
       const relationship = officialRelationships.find((item) => item.id === entityIds[0]);
       if (relationship) {
-        setShowDiagnostics(false);
+        setActivePanel(null);
         setSelectedOfficialRelationshipId(null);
         const present = [relationship.sourceId, relationship.targetId].filter((fileId) => boardFileIds.has(fileId));
         if (present[0]) focusFile(present[0]);
-        toast({ tone: 'info', title: 'Relação importante revisada', message: 'Um endpoint foi focado quando disponível. Adicione manualmente o nó ausente para revisar a relação no canvas.' });
+        toast({ tone: 'info', title: 'Relação importante revisada', message: 'Adicione ao quadro a ficha que falta para ver a relação completa.' });
       }
       return;
     }
@@ -444,7 +428,7 @@ export default function InvestigationBoardPage() {
       const positionsByFileId = new Map(result.positions.map((position) => [position.fileId, position]));
       setNodes((current) => current.map((node) => { const position = positionsByFileId.get(node.fileId); return position ? { ...node, x: position.x, y: position.y } : node; }));
       setLayoutPreview(null);
-      toast({ tone: 'success', title: 'Layout aplicado', message: 'As posições foram salvas explicitamente; relações, fichas e arestas permaneceram intactas.' });
+      toast({ tone: 'success', title: 'Layout aplicado', message: 'As novas posições foram salvas.' });
     } catch (error) {
       setLayoutError(error instanceof Error ? error.message : 'Não foi possível salvar as posições.');
     } finally {
@@ -488,7 +472,7 @@ export default function InvestigationBoardPage() {
     try {
       const updated = await boardViewsApi.update(view.id, { snapshot: currentViewSnapshot });
       setViews((current) => current.map((item) => item.id === updated.id ? updated : item));
-      toast({ tone: 'success', title: 'Vista atualizada', message: 'O snapshot de navegação foi atualizado.' });
+      toast({ tone: 'success', title: 'Vista atualizada', message: 'A vista foi atualizada.' });
     } catch (error) {
       toast({ tone: 'error', title: 'Não foi possível atualizar a vista', message: error instanceof Error ? error.message : 'Tente novamente.' });
       throw error;
@@ -506,7 +490,7 @@ export default function InvestigationBoardPage() {
         setActiveViewId(null);
         setActiveViewAnnotationIds(null);
       }
-      toast({ tone: 'success', title: 'Vista removida', message: 'A configuração foi removida; o quadro canônico permaneceu intacto.' });
+      toast({ tone: 'success', title: 'Vista removida', message: 'A vista foi removida. O quadro não mudou.' });
     } catch (error) {
       toast({ tone: 'error', title: 'Não foi possível remover a vista', message: error instanceof Error ? error.message : 'Tente novamente.' });
       throw error;
@@ -533,14 +517,13 @@ export default function InvestigationBoardPage() {
     setPan(view.snapshot.pan);
     setZoom(view.snapshot.zoom);
     setFilters(view.snapshot.filters);
-    setShowHypotheses(view.snapshot.filters.layers.hypotheses);
     setActiveViewId(view.id);
     setActiveViewAnnotationIds({ pinIds: new Set(view.snapshot.pinIds), groupIds: new Set(view.snapshot.groupIds) });
     setHighlightedFileIds(new Set());
     setFocusHypothesisId(null);
     setPendingFileFocusId(null);
     setSelectedOfficialRelationshipId(null);
-    toast({ tone: 'info', title: `Vista restaurada: ${view.name}`, message: 'Somente a navegação local foi alterada; o quadro canônico não foi modificado.' });
+    toast({ tone: 'info', title: `Vista restaurada: ${view.name}`, message: 'Só a visualização mudou. O quadro continua igual.' });
   }
 
   useEffect(() => {
@@ -548,7 +531,7 @@ export default function InvestigationBoardPage() {
     const view = views.find((item) => item.id === requestedViewId);
     if (view) {
       restoreView(view);
-      setShowViews(false);
+      setActivePanel(null);
     }
     // A função restaura apenas estado local e é deliberadamente estável para este pedido de abertura.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -558,12 +541,12 @@ export default function InvestigationBoardPage() {
     if (!requestedHypothesisId) return;
     const hypothesis = hypotheses.find((item) => item.id === requestedHypothesisId);
     if (!hypothesis) return;
-    setShowHypotheses(true);
+    setActivePanel('hypotheses');
     setFocusHypothesisId(requestedHypothesisId);
     setPendingFileFocusId(null);
     setFilters((current) => ({ ...current, layers: { ...current.layers, hypotheses: true, evidence: true } }));
     setHighlightedFileIds(new Set(hypothesis.evidence.map((item) => item.fileId)));
-    toast({ tone: 'info', title: `Hipótese destacada: ${hypothesis.title}`, message: 'O destaque usa evidências locais e não altera a hipótese nem as relações oficiais.' });
+    toast({ tone: 'info', title: `Hipótese destacada: ${hypothesis.title}`, message: 'As evidências dela estão destacadas no quadro.' });
   }, [requestedHypothesisId, hypotheses, toast]);
 
   useEffect(() => {
@@ -577,14 +560,14 @@ export default function InvestigationBoardPage() {
       setFocusHypothesisId(null);
       setPendingFileFocusId(null);
       focusFile(requestedFileId);
-      toast({ tone: 'info', title: 'Ficha focada no quadro', message: 'O foco é transitório e não altera o canvas.' });
+      toast({ tone: 'info', title: 'Ficha focada no quadro', message: 'O foco é temporário e não altera o quadro.' });
       return;
     }
     if (allFiles.some((file) => file.id === requestedFileId)) {
       setFocusHypothesisId(null);
       setPendingFileFocusId(requestedFileId);
-      setShowFilters(true);
-      toast({ tone: 'info', title: 'Ficha fora do canvas', message: 'Use a ação Adicionar ao quadro para criar um nó explicitamente.' });
+      setActivePanel('filters');
+      toast({ tone: 'info', title: 'Ficha fora do quadro', message: 'Use “Adicionar ao quadro” para incluí-la.' });
     }
   }, [allFiles, focusFile, nodes, requestedFileId, toast]);
 
@@ -748,10 +731,13 @@ export default function InvestigationBoardPage() {
 
   return (
     <div className={styles.page}>
-      <Breadcrumb items={[{ label: 'Campanha', href: `/campaigns/${campaignId}` }, { label: 'Quadro de Investigação' }]} />
       <div className={styles.headerRow}>
         <h1 className={styles.title}>Quadro de Investigação</h1>
         <div className={styles.toolbarRight}>
+          <button className={styles.toolButton} onClick={() => setShowAddModal(true)} disabled={Boolean(layoutPreview)}>
+            <Plus size={13} />
+            Adicionar
+          </button>
           <button
             className={`${styles.toolButton} ${connectMode ? styles.toolButtonActive : ''}`}
             onClick={() => {
@@ -764,34 +750,21 @@ export default function InvestigationBoardPage() {
             <Link2 size={13} />
             {connectMode ? 'Conectando...' : 'Conectar'}
           </button>
-          <button className={styles.toolButton} onClick={() => setShowAddModal(true)} disabled={Boolean(layoutPreview)}>
-            <Plus size={13} />
-            Adicionar
-          </button>
-          <button className={`${styles.toolButton} ${showFilters ? styles.toolButtonActive : ''}`} onClick={() => { setShowDiagnostics(false); setShowFilters((value) => !value); }} aria-pressed={showFilters} aria-label="Mostrar filtros e camadas">
+          <button className={`${styles.toolButton} ${activePanel === 'filters' ? styles.toolButtonActive : ''}`} onClick={() => togglePanel('filters')} aria-pressed={activePanel === 'filters'} aria-label="Explorar: mostrar filtros e camadas" disabled={Boolean(layoutPreview)}>
             <SlidersHorizontal size={13} />
             Explorar
           </button>
-          <button className={`${styles.toolButton} ${showDiagnostics ? styles.toolButtonActive : ''}`} onClick={toggleDiagnostics} aria-pressed={showDiagnostics} aria-expanded={showDiagnostics} aria-label="Mostrar diagnósticos do quadro">
-            <Wrench size={13} />
-            Diagnósticos{diagnosticIssues.length ? ` · ${diagnosticIssues.length}` : ''}
-          </button>
-          <button className={`${styles.toolButton} ${showHypotheses ? styles.toolButtonActive : ''}`} onClick={() => { setShowDiagnostics(false); setShowHypotheses((value) => { const next = !value; setFilters((current) => ({ ...current, layers: { ...current.layers, hypotheses: next } })); if (!next) setHighlightedFileIds(new Set()); return next; }); }} aria-pressed={showHypotheses}>
-            <Lightbulb size={13} />
-            Hipóteses
-          </button>
-          <button className={`${styles.toolButton} ${showAnnotations ? styles.toolButtonActive : ''}`} onClick={() => { setShowDiagnostics(false); setShowAnnotations((value) => { const next = !value; if (next) { setShowViews(false); setShowLayoutPaths(false); } return next; }); }} aria-pressed={showAnnotations} aria-label="Mostrar pins e agrupamentos">
-            <Layers3 size={13} />
-            Anotações
-          </button>
-          <button className={`${styles.toolButton} ${showViews ? styles.toolButtonActive : ''}`} onClick={() => { setShowDiagnostics(false); setShowViews((value) => { const next = !value; if (next) { setShowLayoutPaths(false); setShowAnnotations(false); } return next; }); }} aria-pressed={showViews} aria-label="Mostrar vistas salvas">
-            <Bookmark size={13} />
-            Vistas{activeViewId ? ' · ativa' : ''}
-          </button>
-          <button className={`${styles.toolButton} ${showLayoutPaths ? styles.toolButtonActive : ''}`} onClick={() => { setShowDiagnostics(false); setShowLayoutPaths((value) => { const next = !value; if (next) { setShowViews(false); setShowAnnotations(false); } return next; }); }} aria-pressed={showLayoutPaths} aria-label="Mostrar auto-layout e caminhos">
-            <Wand2 size={13} />
-            Layout
-          </button>
+          <BoardToolsMenu
+            active={activePanel}
+            onSelect={togglePanel}
+            items={[
+              { panel: 'hypotheses', label: 'Hipóteses', hint: 'Teorias e as evidências de cada uma', icon: <Lightbulb size={15} />, disabled: Boolean(layoutPreview) },
+              { panel: 'annotations', label: 'Anotações', hint: 'Alfinetes e agrupamentos', icon: <Layers3 size={15} />, disabled: Boolean(layoutPreview) },
+              { panel: 'views', label: 'Vistas', hint: 'Posições e filtros salvos', icon: <Bookmark size={15} />, badge: activeViewId ? 'ativa' : undefined, disabled: Boolean(layoutPreview) },
+              { panel: 'layout', label: 'Layout', hint: 'Organizar fichas e achar caminhos', icon: <Wand2 size={15} /> },
+              { panel: 'diagnostics', label: 'Diagnósticos', hint: 'Pontas soltas da investigação', icon: <Stethoscope size={15} />, badge: diagnosticIssues.length ? String(diagnosticIssues.length) : undefined, disabled: Boolean(layoutPreview) }
+            ]}
+          />
           <button className={styles.toolButton} onClick={() => setZoom((z) => Math.max(0.3, z - 0.1))} aria-label="Diminuir zoom">
             <ZoomOut size={13} />
           </button>
@@ -814,9 +787,9 @@ export default function InvestigationBoardPage() {
       >
         {pendingFileFocusId && allFiles.some((file) => file.id === pendingFileFocusId) && (
           <div className={styles.contextBanner} role="status">
-            <div><strong>Ficha vinculada fora do canvas.</strong><span>O quadro não cria nós automaticamente.</span></div>
+            <div><strong>Esta ficha ainda não está no quadro.</strong></div>
             <button type="button" className={styles.contextBannerAction} onClick={() => void addEvidenceToBoard(pendingFileFocusId).then(() => setPendingFileFocusId(null)).catch(() => undefined)}>Adicionar ao quadro</button>
-            <button type="button" className={styles.contextBannerClose} onClick={() => setPendingFileFocusId(null)} aria-label="Dispensar aviso de ficha fora do canvas">Dispensar</button>
+            <button type="button" className={styles.contextBannerClose} onClick={() => setPendingFileFocusId(null)} aria-label="Dispensar aviso de ficha fora do quadro">Dispensar</button>
           </div>
         )}
 
@@ -826,7 +799,7 @@ export default function InvestigationBoardPage() {
           </div>
         ) : !filters.layers.files ? (
           <div className={styles.emptyHint} role="status">
-            A camada de fichas está desligada. Ative-a em &quot;Camadas visuais&quot; para voltar a ver os nós.
+            A camada de fichas está desligada. Ative-a em &quot;Camadas visuais&quot; para voltar a ver as fichas.
           </div>
         ) : filteredNodes.length === 0 ? (
           <div className={styles.emptyHint} role="status">
@@ -965,7 +938,7 @@ export default function InvestigationBoardPage() {
           ))}
         </div>
 
-        {showFilters && (
+        {activePanel === 'filters' && (
           <InvestigationFiltersPanel
             filters={filters}
             investigationFilters={investigationFilters}
@@ -985,7 +958,7 @@ export default function InvestigationBoardPage() {
           />
         )}
 
-        {showAnnotations && (
+        {activePanel === 'annotations' && (
           <BoardAnnotationsPanel
             pins={pins}
             groups={groups}
@@ -1000,7 +973,7 @@ export default function InvestigationBoardPage() {
           />
         )}
 
-        {showLayoutPaths && (
+        {activePanel === 'layout' && (
           <BoardLayoutPathsPanel
             nodes={nodes}
             files={allFiles}
@@ -1023,11 +996,11 @@ export default function InvestigationBoardPage() {
             onHypothesisChange={(hypothesisId) => { setPathHypothesisId(hypothesisId); setSelectedPathIndex(0); setPathResult(null); }}
             onFindPath={findPath}
             onSelectPath={(pathIndex) => setSelectedPathIndex(pathIndex)}
-            onClose={() => setShowLayoutPaths(false)}
+            onClose={() => setActivePanel(null)}
           />
         )}
 
-        {showViews && (
+        {activePanel === 'views' && (
           <BoardViewsPanel
             views={views}
             warnings={viewWarnings}
@@ -1041,7 +1014,7 @@ export default function InvestigationBoardPage() {
           />
         )}
 
-        {showHypotheses && (
+        {activePanel === 'hypotheses' && (
           <HypothesesPanel
             campaignId={campaignId}
             boardFileIds={boardFileIds}
@@ -1058,8 +1031,8 @@ export default function InvestigationBoardPage() {
 
         <InvestigationDiagnosticsPanel
           issues={diagnosticIssues}
-          isOpen={showDiagnostics}
-          onClose={() => setShowDiagnostics(false)}
+          isOpen={activePanel === 'diagnostics'}
+          onClose={() => setActivePanel(null)}
           onAction={handleDiagnosticAction}
         />
 
@@ -1079,7 +1052,7 @@ export default function InvestigationBoardPage() {
               <button type="button" onClick={() => router.push(`/campaigns/${campaignId}/arquivos/${selectedOfficialRelationship.sourceId}` as never)}><ExternalLink size={13} /> Abrir origem</button>
               <button type="button" onClick={() => router.push(`/campaigns/${campaignId}/arquivos/${selectedOfficialRelationship.targetId}` as never)}><ExternalLink size={13} /> Abrir destino</button>
             </div>
-            <p className={styles.officialRelationshipReadonly}>Somente leitura nesta camada; a relação oficial não é editável pelo overlay.</p>
+            <p className={styles.officialRelationshipReadonly}>Para editar esta relação, abra uma das fichas.</p>
           </aside>
         )}
 

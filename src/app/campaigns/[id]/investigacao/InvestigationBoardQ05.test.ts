@@ -32,7 +32,7 @@ describe('contrato de vistas Q05', () => {
     const restoreBlock = editorSource.slice(editorSource.indexOf('function restoreView'), editorSource.indexOf('useEffect(() => {', editorSource.indexOf('function restoreView')));
     expect(restoreBlock).not.toContain('boardApi.');
     expect(restoreBlock).not.toContain('boardAnnotationsApi.');
-    expect(restoreBlock).toContain('Somente a navegação local foi alterada');
+    expect(restoreBlock).toContain('Só a visualização mudou');
   });
 
   it('expõe ações acessíveis e deixa claro que vistas não publicam conteúdo', () => {

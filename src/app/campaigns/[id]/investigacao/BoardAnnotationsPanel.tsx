@@ -97,7 +97,7 @@ export default function BoardAnnotationsPanel({ pins, groups, nodes, busy, onCre
   return (
     <aside className={styles.annotationsPanel} aria-label="Pins e agrupamentos do Mestre">
       <div className={styles.annotationsHeader}>
-        <div><p className={styles.annotationsEyebrow}><Layers3 size={13} /> Anotação administrativa</p><h2>Pins e grupos</h2></div>
+        <div><p className={styles.annotationsEyebrow}><Layers3 size={13} /> Só você vê</p><h2>Pins e grupos</h2></div>
         <span className={styles.annotationsCount}>{pins.length + groups.length}</span>
       </div>
       <p className={styles.annotationsIntro}>Organize o raciocínio visual. Esses elementos não são fichas, relações oficiais, fios ou evidências.</p>

@@ -73,12 +73,11 @@ const VISIBILITY_OPTIONS: Array<{ value: RelationshipVisibility; label: string }
   { value: 'P4', label: 'P4' }
 ];
 const LAYER_OPTIONS: Array<{ key: LayerKey; label: string; note: string; swatch: string }> = [
-  { key: 'files', label: 'Fichas', note: 'Nós persistidos', swatch: 'fileSwatch' },
-  { key: 'officialRelationships', label: 'Relações oficiais', note: 'Fonte canônica', swatch: 'relationshipSwatch' },
-  { key: 'visualEdges', label: 'Arestas visuais', note: 'Fios do quadro', swatch: 'edgeSwatch' },
+  { key: 'files', label: 'Fichas', note: 'Cartões do quadro', swatch: 'fileSwatch' },
+  { key: 'officialRelationships', label: 'Relações oficiais', note: 'Criadas nas fichas', swatch: 'relationshipSwatch' },
+  { key: 'visualEdges', label: 'Fios do quadro', note: 'Desenhados à mão', swatch: 'edgeSwatch' },
   { key: 'evidence', label: 'Evidências', note: 'Destaque temporário', swatch: 'evidenceSwatch' },
-  { key: 'hypotheses', label: 'Hipóteses', note: 'Raciocínio do Mestre', swatch: 'hypothesisSwatch' },
-  { key: 'annotations', label: 'Anotações do Mestre', note: 'Pins e agrupamentos', swatch: 'annotationSwatch' }
+  { key: 'annotations', label: 'Anotações do Mestre', note: 'Alfinetes e agrupamentos', swatch: 'annotationSwatch' }
 ];
 
 function updateFilter<K extends keyof InvestigationFilterState>(filters: InvestigationFilterState, key: K, value: InvestigationFilterState[K]) {
@@ -174,7 +173,7 @@ export default function InvestigationFiltersPanel({ filters, investigationFilter
 
       <details className={styles.details} open>
         <summary>Relações oficiais</summary>
-        <p className={styles.layerCount}>Fonte canônica; o overlay é somente leitura e não edita dados nesta camada.</p>
+        <p className={styles.layerCount}>Relações criadas nas fichas. Aqui elas são só para leitura.</p>
         <div className={styles.fieldsGrid}>
           <label>Importância<select value={filters.relationshipImportance} onChange={(event) => onChange(updateFilter(filters, 'relationshipImportance', event.target.value as RelationshipImportance | 'ALL'))}><option value="ALL">Todas</option>{IMPORTANCE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
           <label>Visibilidade<select value={filters.relationshipVisibility} onChange={(event) => onChange(updateFilter(filters, 'relationshipVisibility', event.target.value as RelationshipVisibility | 'ALL'))}><option value="ALL">Todas</option>{VISIBILITY_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
@@ -204,7 +203,7 @@ export default function InvestigationFiltersPanel({ filters, investigationFilter
       )}
 
       {files.length > 0 && visibleNodeCount === 0 && <p className={styles.emptyState}>Há {files.length} ficha{files.length === 1 ? '' : 's'} no escopo selecionado, mas nenhuma está representada no canvas atual.</p>}
-      <p className={styles.caption}>Filtros, resultados e camadas são locais e reversíveis; nenhuma alteração é persistida por esta navegação.</p>
+      <p className={styles.caption}>Filtros só mudam o que você vê. Nada é salvo.</p>
     </aside>
   );
 }
