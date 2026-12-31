@@ -4,8 +4,8 @@ import { apiErrorResponse, apiValidationErrorResponse } from '@/lib/apiErrors';
 import { campaignService } from '@/services/campaignService';
 
 const updateSchema = z.object({
-  name: z.string().min(1).max(120).optional(),
-  description: z.string().max(2000).optional(),
+  name: z.string().trim().min(1).max(120).optional(),
+  description: z.string().trim().max(2000).transform((value) => value || null).optional(),
   coverImage: z.string().url().optional(),
   isArchived: z.boolean().optional()
 });

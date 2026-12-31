@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { authApi } from '@/lib/api';
@@ -20,5 +21,5 @@ export function SessionControls({ userName }: { userName: string }) {
     }
   }
 
-  return <div className={styles.controls}><span className={styles.user}>Olá, {userName}</span><button type="button" onClick={() => void logout()} disabled={submitting}>{submitting ? 'Saindo...' : 'Sair'}</button></div>;
+  return <div className={styles.controls}><Link href={'/conta' as never} className={styles.user} title="Nome e senha">{userName}</Link><button type="button" onClick={() => void logout()} disabled={submitting}>{submitting ? 'Saindo...' : 'Sair'}</button></div>;
 }

@@ -60,6 +60,7 @@ const AUDIT_LABELS: Record<string, string> = {
   INVITE_REVOKED: 'Convite cancelado',
   LOGIN: 'Entrada na conta',
   MEMBER_AUDIENCE_UPDATED: 'Grupo de segredos alterado',
+  MEMBER_LEFT: 'Jogador saiu da campanha',
   MEMBER_REMOVED: 'Jogador removido',
   PLAYER_CHARACTER_CREATED: 'Personagem criado por jogador',
   PLAYER_CHARACTER_UPDATED: 'Ficha alterada por jogador',

@@ -4,11 +4,12 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { tagsApi, campaignsApi } from '@/lib/api';
+import { CampaignDetailsForm, CampaignLifecycle } from '@/components/CampaignSettings';
 import { CustomSystemBuilder } from '@/components/CustomSystemBuilder';
 import { useConfirm } from '@/components/ui/ConfirmProvider';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { useAction } from '@/hooks/useAction';
-import type { Tag } from '@/types';
+import type { CampaignDetail, Tag } from '@/types';
 import styles from './page.module.css';
 
 const DEFAULT_COLOR = '#7B5CFF';
@@ -17,7 +18,7 @@ export default function ConfiguracoesPage() {
   const params = useParams<{ id: string }>();
   const campaignId = params?.id ?? '';
   const [tags, setTags] = useState<Tag[]>([]);
-  const [isCustomSystem, setIsCustomSystem] = useState(false);
+  const [campaign, setCampaign] = useState<CampaignDetail | null>(null);
   const [newName, setNewName] = useState('');
   const [newColor, setNewColor] = useState(DEFAULT_COLOR);
   const [submitting, setSubmitting] = useState(false);
@@ -26,9 +27,9 @@ export default function ConfiguracoesPage() {
 
   async function refresh() {
     await run(async () => {
-      const [tagList, campaign] = await Promise.all([tagsApi.list(campaignId), campaignsApi.get(campaignId)]);
+      const [tagList, detail] = await Promise.all([tagsApi.list(campaignId), campaignsApi.get(campaignId)]);
       setTags(tagList);
-      setIsCustomSystem(campaign.system === 'CUSTOM');
+      setCampaign(detail);
     }, 'Não foi possível carregar as configurações');
   }
 
@@ -62,7 +63,9 @@ export default function ConfiguracoesPage() {
 
   return (
     <main className={styles.page}>
-      <PageHeader title="Configurações" description="Tags e regras desta campanha." />
+      <PageHeader title="Configurações" description="Nome, tags e regras desta campanha." />
+
+      {campaign && <CampaignDetailsForm campaign={campaign} onSaved={(saved) => setCampaign({ ...campaign, ...saved })} />}
 
       <div className={styles.panel}>
         <div className={styles.panelTitle}>Tags</div>
@@ -129,7 +132,9 @@ export default function ConfiguracoesPage() {
         </div>
       </div>
 
-      {isCustomSystem && <CustomSystemBuilder campaignId={campaignId} />}
+      {campaign?.system === 'CUSTOM' && <CustomSystemBuilder campaignId={campaignId} />}
+
+      {campaign && <CampaignLifecycle campaign={campaign} onChanged={(saved) => setCampaign({ ...campaign, ...saved })} />}
     </main>
   );
 }

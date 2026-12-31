@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import { randomBytes, createHash, timingSafeEqual, scrypt as scryptCallback } from 'node:crypto';
 import { promisify } from 'node:util';
+import { PublicApiError } from '@/lib/apiErrors';
 import { prisma } from '@/lib/prisma';
 import { oncePerRequest } from '@/lib/requestCache';
 import { recordAudit } from '@/services/auditService';
@@ -137,6 +138,27 @@ export async function loginUser(email: string, password: string) {
   await createSession(user.id);
   void recordAudit({ actorId: user.id, action: 'LOGIN', entityType: 'User', entityId: user.id, metadata: { email: user.email } }).catch(() => undefined);
   return publicUser({ id: user.id, name: user.name, email: user.email, createdAt: user.createdAt });
+}
+
+export async function updateUserName(name: string) {
+  const user = await requireUser();
+  return prisma.user.update({ where: { id: user.id }, data: { name }, select: { id: true, name: true, email: true, createdAt: true } });
+}
+
+/** Troca a senha e encerra as sessões abertas em outros aparelhos. */
+export async function changePassword(currentPassword: string, newPassword: string) {
+  const { id } = await requireUser();
+  const stored = await prisma.user.findUnique({ where: { id }, select: { passwordHash: true } });
+  if (!(await verifyPassword(currentPassword, stored?.passwordHash ?? UNKNOWN_USER_HASH))) {
+    throw new PublicApiError(400, 'INVALID_REQUEST', 'A senha atual não confere.');
+  }
+  const passwordHash = await hashPassword(newPassword);
+  const token = (await cookies()).get(AUTH_COOKIE_NAME)?.value ?? '';
+  await prisma.$transaction([
+    prisma.user.update({ where: { id }, data: { passwordHash } }),
+    prisma.authSession.deleteMany({ where: { userId: id, tokenHash: { not: hashToken(token) } } })
+  ]);
+  void recordAudit({ actorId: id, action: 'PASSWORD_CHANGED', entityType: 'User', entityId: id }).catch(() => undefined);
 }
 
 export function normalizeUserEmail(email: string) {

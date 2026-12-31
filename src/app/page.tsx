@@ -12,11 +12,16 @@ export const dynamic = 'force-dynamic';
 async function getHomeData() {
   const user = await getCurrentUser();
   if (!user) redirect('/login');
-  return { user, campaigns: await campaignService.list() };
+  const all = await campaignService.list({ includeArchived: true });
+  return {
+    user,
+    campaigns: all.filter((campaign) => !campaign.isArchived),
+    archived: all.filter((campaign) => campaign.isArchived && campaign.role === 'OWNER')
+  };
 }
 
 export default async function HomePage() {
-  const { user, campaigns } = await getHomeData();
+  const { user, campaigns, archived } = await getHomeData();
 
   return (
     <main className={styles.page}>
@@ -59,6 +64,17 @@ export default async function HomePage() {
             </Link>
           ))}
         </div>
+      )}
+
+      {archived.length > 0 && (
+        <details className={styles.archived}>
+          <summary>Campanhas arquivadas ({archived.length})</summary>
+          <ul>
+            {archived.map((campaign) => (
+              <li key={campaign.id}><Link href={`/campaigns/${campaign.id}/configuracoes` as never}>{campaign.name}</Link></li>
+            ))}
+          </ul>
+        </details>
       )}
     </main>
   );

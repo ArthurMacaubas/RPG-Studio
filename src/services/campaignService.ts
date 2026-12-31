@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
-import { assertCampaignAccess, assertOwnedCampaignForWrite, getCampaignAccess } from '@/lib/access';
+import { assertCampaignRole, getCampaignAccess } from '@/lib/access';
+import { PublicApiError } from '@/lib/apiErrors';
 import { requireUser } from '@/lib/auth';
 import { fileRefSelect } from '@/lib/fileSelects';
 import type { SystemType } from '@/types';
@@ -12,7 +13,7 @@ export interface CreateCampaignInput {
 
 export interface UpdateCampaignInput {
   name?: string;
-  description?: string;
+  description?: string | null;
   coverImage?: string;
   isArchived?: boolean;
 }
@@ -102,28 +103,22 @@ export const campaignService = {
   },
 
   async update(id: string, input: UpdateCampaignInput) {
-    await assertOwnedCampaignForWrite(id);
-    return prisma.campaign.update({ where: { id }, data: input });
-  },
-
-  async archive(id: string) {
-    await assertOwnedCampaignForWrite(id);
+    const { campaign } = await assertCampaignRole(id, 'OWNER');
+    // Arquivada, a campanha só aceita ser restaurada.
+    if (campaign.isArchived && input.isArchived !== false) throw new PublicApiError(409, 'CONFLICT', 'A campanha está arquivada. Restaure-a para editar.');
+    const { isArchived, ...fields } = input;
     return prisma.campaign.update({
       where: { id },
-      data: { isArchived: true, archivedAt: new Date() }
-    });
-  },
-
-  async restore(id: string) {
-    await assertOwnedCampaignForWrite(id);
-    return prisma.campaign.update({
-      where: { id },
-      data: { isArchived: false, archivedAt: null }
+      data: { ...fields, ...(isArchived === undefined ? {} : { isArchived, archivedAt: isArchived ? new Date() : null }) }
     });
   },
 
   async remove(id: string) {
-    await assertOwnedCampaignForWrite(id);
-    return prisma.campaign.delete({ where: { id } });
+    await assertCampaignRole(id, 'OWNER');
+    // O tipo de relação não pode sair enquanto houver relações que o usam.
+    await prisma.$transaction([
+      prisma.relationship.deleteMany({ where: { campaignId: id } }),
+      prisma.campaign.delete({ where: { id } })
+    ]);
   }
 };

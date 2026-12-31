@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const editor = readFileSync(new URL('./InvestigationBoardEditor.tsx', import.meta.url), 'utf8');
+const edgePanel = readFileSync(new URL('./BoardEdgePanel.tsx', import.meta.url), 'utf8');
 const playerBoard = readFileSync(new URL('../../../../components/PlayerInvestigationBoard.tsx', import.meta.url), 'utf8');
 const relationshipService = readFileSync(new URL('../../../../services/relationshipService.ts', import.meta.url), 'utf8');
 
@@ -31,8 +32,8 @@ describe('Q03 — overlay readonly do grafo oficial', () => {
     expect(editor).toContain('styles.officialRelationship');
     expect(editor).toContain('styles.edgeLine');
     expect(editor).toContain('setSelectedEdge(edge)');
-    expect(editor).toContain('boardApi.updateEdge(updated.id, patch)');
-    expect(editor).toContain('boardApi.removeEdge(selectedEdge.id)');
+    expect(edgePanel).toContain('boardApi.updateEdge(edge.id, patch)');
+    expect(edgePanel).toContain('boardApi.removeEdge(edge.id)');
     expect(editor).toContain('officialRelationshipPanel');
   });
 

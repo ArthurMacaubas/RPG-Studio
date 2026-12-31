@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma';
-import { assertCampaignRole } from '@/lib/access';
+import { assertCampaignRole, getCampaignAccess } from '@/lib/access';
 import { recordAudit } from '@/services/auditService';
 
 export class CampaignMemberError extends Error {
@@ -29,9 +29,13 @@ export const campaignMemberService = {
     });
   },
 
-  async remove(campaignId: string, userId: string) {
-    const access = await assertCampaignRole(campaignId, 'OWNER');
-    if (userId === access.user.id) throw new CampaignMemberError('O proprietário não pode ser removido da própria campanha.', 422);
+  /** O Mestre remove um jogador; `me` é o próprio jogador saindo. */
+  async remove(campaignId: string, memberId: string) {
+    const access = await getCampaignAccess(campaignId);
+    const userId = memberId === 'me' ? access.user.id : memberId;
+    const isLeaving = userId === access.user.id;
+    if (access.role !== 'OWNER' && !isLeaving) throw new CampaignMemberError('A operação exige acesso de Mestre.', 403);
+    if (access.role === 'OWNER' && isLeaving) throw new CampaignMemberError('O proprietário não pode ser removido da própria campanha.', 422);
 
     const member = await prisma.campaignMember.findUnique({
       where: { campaignId_userId: { campaignId, userId } },
@@ -48,7 +52,7 @@ export const campaignMemberService = {
     void recordAudit({
       campaignId,
       actorId: access.user.id,
-      action: 'MEMBER_REMOVED',
+      action: isLeaving ? 'MEMBER_LEFT' : 'MEMBER_REMOVED',
       entityType: 'CampaignMember',
       entityId: member.id,
       metadata: { userId: member.userId, email: member.user.email }
