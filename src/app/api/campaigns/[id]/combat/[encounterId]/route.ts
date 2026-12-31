@@ -9,3 +9,12 @@ export async function GET(_request: Request, { params }: { params: { id: string;
     return apiErrorResponse(error, 'Não foi possível carregar o encontro.');
   }
 }
+
+export async function DELETE(_request: Request, { params }: { params: { id: string; encounterId: string } }) {
+  try {
+    await combatService.remove(params.id, params.encounterId);
+    return new NextResponse(null, { status: 204 });
+  } catch (error) {
+    return apiErrorResponse(error, 'Não foi possível apagar o combate.');
+  }
+}

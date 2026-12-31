@@ -5,16 +5,9 @@ import { recordAudit } from '@/services/auditService';
 import type { SheetData } from '@/types';
 import { logEdit } from '@/services/historyService';
 import { withAttachments } from '@/services/attachmentService';
+import { DomainError } from '@/lib/apiErrors';
 
-export class PlayerCharacterError extends Error {
-  status: number;
-
-  constructor(message: string, status = 422) {
-    super(message);
-    this.name = 'PlayerCharacterError';
-    this.status = status;
-  }
-}
+export class PlayerCharacterError extends DomainError {}
 
 const characterInclude = {
   tags: { include: { tag: true } }

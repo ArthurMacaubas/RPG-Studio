@@ -14,10 +14,11 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   iconOnly?: boolean;
 }
 
-export function Button({ variant = 'primary', size = 'md', loading = false, icon, iconOnly = false, children, className = '', disabled, ...props }: ButtonProps) {
+export function Button({ variant = 'primary', size = 'md', loading = false, icon, iconOnly = false, children, className = '', disabled, type = 'button', ...props }: ButtonProps) {
   return (
     <button
       {...props}
+      type={type}
       disabled={disabled || loading}
       className={`${styles.button} ${styles[variant]} ${styles[size]} ${iconOnly ? styles.iconOnly : ''} ${className}`}
     >

@@ -24,6 +24,11 @@ function makeItem(label = ''): SessionPlanItem {
   return { id: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`, label, done: false };
 }
 
+/** Linhas deixadas em branco não vão para o planejamento. */
+function filledItems(items: SessionPlanItem[]) {
+  return items.filter((item) => item.label.trim());
+}
+
 function toDraft(plan: SessionPlanning): Draft {
   return {
     id: plan.id,
@@ -170,9 +175,9 @@ export default function SessionPlanningPanel({ campaignId, initialPlanId = '' }:
         name: draft.name,
         date: draft.date,
         summary: draft.summary,
-        checklist: draft.checklist,
-        objectives: draft.objectives,
-        agenda: draft.agenda,
+        checklist: filledItems(draft.checklist),
+        objectives: filledItems(draft.objectives),
+        agenda: filledItems(draft.agenda),
         postSummary: draft.postSummary,
         status: status ?? draft.status,
         order: draft.order,
@@ -235,14 +240,11 @@ export default function SessionPlanningPanel({ campaignId, initialPlanId = '' }:
   const draftFiles = draft ? plans.find((plan) => plan.id === draft.id)?.files.map((file) => file.id) ?? [] : [];
   const draftHypotheses = draft ? plans.find((plan) => plan.id === draft.id)?.hypotheses.map((hypothesis) => hypothesis.id) ?? [] : [];
   const draftViews = draft ? plans.find((plan) => plan.id === draft.id)?.views.map((view) => view.id) ?? [] : [];
-  const linkedFileIds = draftFiles;
-  const linkedHypothesisIds = draftHypotheses;
-  const linkedViewIds = draftViews;
 
   function setLinked(kind: 'files' | 'hypotheses' | 'views', values: string[]) {
     if (!draft) return;
     setLinksChanged(true);
-    const nextPlan = kind === 'files' ? { ...selectedPlan!, files: files.filter((file) => values.includes(file.id)).map((file) => ({ id: file.id, name: file.name, type: file.type, isArchived: file.isArchived, isTrashed: file.isTrashed })) } : kind === 'hypotheses' ? { ...selectedPlan!, hypotheses: hypotheses.filter((item) => values.includes(item.id)).map((item) => ({ id: item.id, title: item.title, status: item.status })) } : { ...selectedPlan!, views: views.filter((view) => values.includes(view.id)).map((item) => ({ id: item.id, name: item.name, kind: item.kind })) };
+    const nextPlan = kind === 'files' ? { ...selectedPlan!, files: [...selectedPlan!.files.filter((file) => values.includes(file.id) && !files.some((item) => item.id === file.id)), ...files.filter((file) => values.includes(file.id)).map((file) => ({ id: file.id, name: file.name, type: file.type, isArchived: file.isArchived, isTrashed: file.isTrashed }))] } : kind === 'hypotheses' ? { ...selectedPlan!, hypotheses: hypotheses.filter((item) => values.includes(item.id)).map((item) => ({ id: item.id, title: item.title, status: item.status })) } : { ...selectedPlan!, views: views.filter((view) => values.includes(view.id)).map((item) => ({ id: item.id, name: item.name, kind: item.kind })) };
     setPlans((current) => current.map((item) => item.id === draft.id ? nextPlan : item));
   }
 
@@ -263,8 +265,8 @@ export default function SessionPlanningPanel({ campaignId, initialPlanId = '' }:
           <div className={styles.fields}><label>Título<input value={draft.name} onChange={(event) => setDraft((current) => current ? { ...current, name: event.target.value } : current)} maxLength={160} /></label><label>Data<input type="datetime-local" value={localDateValue(draft.date)} onChange={(event) => setDraft((current) => current ? { ...current, date: isoDateValue(event.target.value) } : current)} /></label><label className={styles.wide}>Resumo da sessão<textarea value={draft.summary ?? ''} onChange={(event) => setDraft((current) => current ? { ...current, summary: event.target.value } : current)} maxLength={4000} rows={3} /></label></div>
           <div className={styles.itemGrid}><ItemEditor title="Objetivos" items={draft.objectives} onAdd={() => addItem('objectives')} onChange={(id, patch) => updateItem('objectives', id, patch)} onRemove={(id) => removeItem('objectives', id)} /><ItemEditor title="Roteiro" items={draft.agenda} onAdd={() => addItem('agenda')} onChange={(id, patch) => updateItem('agenda', id, patch)} onRemove={(id) => removeItem('agenda', id)} /><ItemEditor title="Checklist" items={draft.checklist} onAdd={() => addItem('checklist')} onChange={(id, patch) => updateItem('checklist', id, patch)} onRemove={(id) => removeItem('checklist', id)} /></div>
           <label className={styles.postSummary}>Resumo pós-sessão<textarea value={draft.postSummary ?? ''} onChange={(event) => setDraft((current) => current ? { ...current, postSummary: event.target.value } : current)} maxLength={20000} rows={5} placeholder="Notas privadas após a mesa…" /></label>
-          <div className={styles.linksGrid}><LinkSelect label="Fichas vinculadas" values={linkedFileIds} options={files.map((file) => ({ id: file.id, label: file.name }))} onChange={(values) => setLinked('files', values)} /><LinkSelect label="Hipóteses vinculadas" values={linkedHypothesisIds} options={hypotheses.map((item) => ({ id: item.id, label: item.title }))} onChange={(values) => setLinked('hypotheses', values)} /><LinkSelect label="Vistas vinculadas" values={linkedViewIds} options={views.map((view) => ({ id: view.id, label: `${view.name} · ${view.kind}` }))} onChange={(values) => setLinked('views', values)} /></div>
-          <div className={styles.linkedSummary}><strong>Atalhos</strong><div className={styles.linkedRows}>{selectedPlan.files.map((file) => <a key={file.id} href={`/campaigns/${campaignId}/arquivos/${file.id}`}><ExternalLink size={13} /> {file.name}</a>)}{selectedPlan.hypotheses.map((hypothesis) => <button type="button" key={hypothesis.id} onClick={() => router.push(`/campaigns/${campaignId}/investigacao?hypothesisId=${encodeURIComponent(hypothesis.id)}`)}><ExternalLink size={13} /> Destacar hipótese: {hypothesis.title}</button>)}{selectedPlan.views.map((view) => <button type="button" key={view.id} onClick={() => router.push(`/campaigns/${campaignId}/investigacao?viewId=${encodeURIComponent(view.id)}`)}><ExternalLink size={13} /> Restaurar vista: {view.name}</button>)}</div></div>
+          <div className={styles.linksGrid}><LinkSelect label="Fichas vinculadas" values={draftFiles} options={files.map((file) => ({ id: file.id, label: file.name }))} onChange={(values) => setLinked('files', values)} /><LinkSelect label="Hipóteses vinculadas" values={draftHypotheses} options={hypotheses.map((item) => ({ id: item.id, label: item.title }))} onChange={(values) => setLinked('hypotheses', values)} /><LinkSelect label="Vistas vinculadas" values={draftViews} options={views.map((view) => ({ id: view.id, label: `${view.name} · ${view.kind}` }))} onChange={(values) => setLinked('views', values)} /></div>
+          <div className={styles.linkedSummary}><strong>Atalhos</strong><div className={styles.linkedRows}>{selectedPlan.files.map((file) => <a key={file.id} href={`/campaigns/${campaignId}/arquivos/${file.id}`}><ExternalLink size={13} /> {file.name}{file.isTrashed ? ' (na lixeira)' : ''}</a>)}{selectedPlan.hypotheses.map((hypothesis) => <button type="button" key={hypothesis.id} onClick={() => router.push(`/campaigns/${campaignId}/investigacao?hypothesisId=${encodeURIComponent(hypothesis.id)}`)}><ExternalLink size={13} /> Destacar hipótese: {hypothesis.title}</button>)}{selectedPlan.views.map((view) => <button type="button" key={view.id} onClick={() => router.push(`/campaigns/${campaignId}/investigacao?viewId=${encodeURIComponent(view.id)}`)}><ExternalLink size={13} /> Restaurar vista: {view.name}</button>)}</div></div>
         </div> : <div className={styles.empty}><h3>Prepare a primeira sessão</h3><p>Dê um nome a ela na caixa ao lado para começar.</p></div>}
       </div>
       <SessionContextPanel

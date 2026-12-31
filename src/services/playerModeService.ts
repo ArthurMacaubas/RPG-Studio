@@ -6,6 +6,7 @@ import { randomBytes } from 'crypto';
 import { getPublicViewerContext, getViewerContext, publicationSelect, publicationStateOf, publishedFileWhere, type ViewerContext } from '@/lib/publicationPolicy';
 import { withAttachments } from '@/services/attachmentService';
 import { campaignBriefingService } from '@/services/campaignBriefingService';
+import { DomainError } from '@/lib/apiErrors';
 
 function playerRelationshipPayload(relationships: Array<{ id: string; fromId: string; toId: string; label: string | null; description: string | null; importance: 'CRITICAL' | 'IMPORTANT' | 'NORMAL' | 'OPTIONAL'; from: { name: string }; to: { name: string }; type: { key: string; name: string } }>) {
   return relationships.map((relationship) => ({ id: relationship.id, sourceId: relationship.fromId, targetId: relationship.toId, sourceName: relationship.from.name, targetName: relationship.to.name, type: { key: relationship.type.key, name: relationship.type.name }, label: relationship.label, description: relationship.description, importance: relationship.importance }));
@@ -56,7 +57,7 @@ export const playerModeService = {
     const access = await getCampaignAccess(campaignId, { write: true });
     const uniqueIds = [...new Set(fileIds)];
     const found = await prisma.campaignFile.count({ where: { id: { in: uniqueIds }, campaignId, isTrashed: false } });
-    if (found !== uniqueIds.length) throw Object.assign(new Error('Um ou mais arquivos não pertencem à campanha ou estão indisponíveis.'), { status: 404 });
+    if (found !== uniqueIds.length) throw new DomainError('Um ou mais arquivos não pertencem à campanha ou estão indisponíveis.', 404);
     await prisma.$transaction([
       prisma.playerVisibility.createMany({ data: uniqueIds.map((fileId) => ({ fileId, isVisible })), skipDuplicates: true }),
       prisma.playerVisibility.updateMany({ where: { fileId: { in: uniqueIds } }, data: { isVisible } })
@@ -104,7 +105,7 @@ export const playerModeService = {
       where: { campaignId_userId: { campaignId, userId } },
       include: { user: { select: { id: true, name: true, email: true } } }
     });
-    if (!member) throw Object.assign(new Error('Jogador não encontrado nesta campanha.'), { status: 404 });
+    if (!member) throw new DomainError('Jogador não encontrado nesta campanha.', 404);
 
     const config = await prisma.playerModeConfig.findUnique({ where: { campaignId }, select: { isEnabled: true } });
     const previewViewer: ViewerContext = { kind: 'PLAYER', campaignId, userId, audience: member.audience };

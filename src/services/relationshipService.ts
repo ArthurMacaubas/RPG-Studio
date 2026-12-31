@@ -6,6 +6,7 @@ import { logHistory } from './historyService';
 import type { RelationshipImportance, RelationshipKind, RelationshipVisibility } from '@/types';
 import { Prisma } from '@prisma/client';
 import { getPublicViewerContext, getViewerContext, publishedFileWhere, type ViewerContext } from '@/lib/publicationPolicy';
+import { DomainError } from '@/lib/apiErrors';
 
 const LEGACY_KINDS: RelationshipKind[] = ['GENERIC', 'LEADS_TO', 'BELONGS_TO', 'CONTAINS', 'BLOCKS', 'UNLOCKS'];
 
@@ -31,15 +32,7 @@ export interface UpdateRelationshipInput {
   visibility?: RelationshipVisibility;
 }
 
-export class RelationshipIntegrityError extends Error {
-  status: number;
-
-  constructor(message: string, status = 422) {
-    super(message);
-    this.name = 'RelationshipIntegrityError';
-    this.status = status;
-  }
-}
+export class RelationshipIntegrityError extends DomainError {}
 
 function legacyKindForType(key: string): RelationshipKind {
   return LEGACY_KINDS.includes(key as RelationshipKind) ? key as RelationshipKind : 'GENERIC';

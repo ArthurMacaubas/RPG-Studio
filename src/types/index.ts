@@ -183,6 +183,16 @@ export interface CombatParticipant {
   sourceFile?: Pick<CampaignFile, 'id' | 'name' | 'type'> | null;
 }
 
+export interface CombatParticipantInput {
+  sourceFileId?: string;
+  name: string;
+  kind: CombatParticipantKind;
+  initiative: number;
+  initiativeBonus?: number;
+  currentHp?: number | null;
+  maxHp?: number | null;
+}
+
 export interface CombatEncounter {
   id: string;
   campaignId: string;

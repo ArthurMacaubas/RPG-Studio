@@ -40,7 +40,7 @@ import type {
   InvestigationHypothesis,
   HypothesisEvidence,
   CombatEncounter,
-  CombatParticipant,
+  CombatParticipantInput,
   PlayerCombatView
 } from '@/types';
 
@@ -175,14 +175,23 @@ export const combatApi = {
   get(campaignId: string, encounterId: string) {
     return request<CombatEncounter>(`/api/campaigns/${campaignId}/combat/${encounterId}`);
   },
-  create(campaignId: string, input: { name: string; sessionId?: string; participants: Array<{ sourceFileId?: string; name: string; kind: 'CHARACTER' | 'THREAT'; initiative: number; initiativeBonus?: number; currentHp?: number | null; maxHp?: number | null; conditions?: string[]; isVisibleToPlayers?: boolean }> }) {
+  create(campaignId: string, input: { name: string; sessionId?: string; participants: CombatParticipantInput[] }) {
     return request<CombatEncounter>(`/api/campaigns/${campaignId}/combat`, { method: 'POST', body: JSON.stringify(input) });
   },
-  action(campaignId: string, encounterId: string, action: 'START' | 'ADVANCE' | 'END') {
+  action(campaignId: string, encounterId: string, action: 'START' | 'ADVANCE' | 'BACK' | 'END') {
     return request<CombatEncounter>(`/api/campaigns/${campaignId}/combat/${encounterId}/action`, { method: 'POST', body: JSON.stringify({ action }) });
   },
-  updateParticipant(campaignId: string, encounterId: string, participantId: string, input: { hitPointDelta?: number; conditions?: string[]; isVisibleToPlayers?: boolean }) {
-    return request<CombatParticipant>(`/api/campaigns/${campaignId}/combat/${encounterId}/participants/${participantId}`, { method: 'PATCH', body: JSON.stringify(input) });
+  updateParticipant(campaignId: string, encounterId: string, participantId: string, input: { hitPointDelta?: number; initiative?: number; isDefeated?: boolean; conditions?: string[]; isVisibleToPlayers?: boolean }) {
+    return request<CombatEncounter>(`/api/campaigns/${campaignId}/combat/${encounterId}/participants/${participantId}`, { method: 'PATCH', body: JSON.stringify(input) });
+  },
+  addParticipants(campaignId: string, encounterId: string, participants: CombatParticipantInput[]) {
+    return request<CombatEncounter>(`/api/campaigns/${campaignId}/combat/${encounterId}/participants`, { method: 'POST', body: JSON.stringify({ participants }) });
+  },
+  removeParticipant(campaignId: string, encounterId: string, participantId: string) {
+    return request<CombatEncounter>(`/api/campaigns/${campaignId}/combat/${encounterId}/participants/${participantId}`, { method: 'DELETE' });
+  },
+  remove(campaignId: string, encounterId: string) {
+    return request<void>(`/api/campaigns/${campaignId}/combat/${encounterId}`, { method: 'DELETE' });
   },
   playerView(campaignId: string) {
     return request<{ encounter: PlayerCombatView | null }>(`/api/campaigns/${campaignId}/combat/player`);

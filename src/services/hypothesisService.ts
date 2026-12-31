@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { assertCampaignRole, assertOwnedCampaignForWrite } from '@/lib/access';
 import type { EvidenceStance, HypothesisStatus, InvestigationHypothesis, HypothesisEvidence } from '@/types';
 import { prisma } from '@/lib/prisma';
+import { DomainError } from '@/lib/apiErrors';
 
 const HYPOTHESIS_STATUSES: HypothesisStatus[] = ['OPEN', 'SUPPORTED', 'REFUTED', 'RESOLVED'];
 const EVIDENCE_STANCES: EvidenceStance[] = ['SUPPORTS', 'CONTRADICTS', 'CONTEXT'];
@@ -27,15 +28,7 @@ type HypothesisWithEvidence = {
   }>;
 };
 
-export class HypothesisIntegrityError extends Error {
-  status: number;
-
-  constructor(message: string, status = 422) {
-    super(message);
-    this.name = 'HypothesisIntegrityError';
-    this.status = status;
-  }
-}
+export class HypothesisIntegrityError extends DomainError {}
 
 function assertHypothesisStatus(value: string): asserts value is HypothesisStatus {
   if (!HYPOTHESIS_STATUSES.includes(value as HypothesisStatus)) throw new HypothesisIntegrityError('Estado de hipótese inválido.');

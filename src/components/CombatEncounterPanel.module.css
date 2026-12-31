@@ -1,32 +1,38 @@
 .loading { color: var(--color-text-muted); margin: 0; }
-.createIntro { border-radius: var(--radius-md); display: flex; gap: .65rem; align-items: flex-start; padding: .8rem; border: 1px solid var(--color-border); background: var(--color-surface-elevated); color: var(--color-text-muted); font-size: .84rem; line-height: 1.45; }
-.createIntro svg { color: var(--color-accent); flex: 0 0 auto; }
-.createRow { display: grid; grid-template-columns: 1.25fr 1.25fr auto; gap: .55rem; margin-top: .8rem; }
-.createRow input, .createRow select, .conditionRow input, .draftRow input { min-width: 0; border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); border-radius: .45rem; padding: .52rem .6rem; font: inherit; }
-.draftList { display: grid; gap: .4rem; margin-top: .75rem; }
-.draftRow { border-radius: var(--radius-md); display: grid; grid-template-columns: minmax(8rem, 1fr) auto auto auto auto; gap: .45rem; align-items: center; border: 1px solid var(--color-border); padding: .45rem .55rem; background: var(--color-surface-elevated); }
-.draftRow label { display: flex; align-items: center; gap: .25rem; font-size: .7rem; color: var(--color-text-muted); }
-.draftRow input { width: 3.2rem; padding: .28rem; }
-.draftRow button, .conditionRow button, .hpControl button { border: 0; background: transparent; color: var(--color-text-muted); cursor: pointer; }
-.createFooter, .combatToolbar, .participantLead, .participantControls, .conditionRow { display: flex; align-items: center; gap: .55rem; }
+.nameField { display: grid; gap: .3rem; font-size: .78rem; color: var(--color-text-muted); }
+.nameField input, .addRow select, .conditions, .draftRow input, .hpControl input, .initiative { min-width: 0; border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); border-radius: .45rem; padding: .52rem .6rem; font: inherit; }
+.addRow { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: .7rem; }
+.addRow select { flex: 1 1 11rem; }
+.draftList, .history ul { list-style: none; padding: 0; margin: .75rem 0 0; display: grid; gap: .4rem; }
+.draftRow { border-radius: var(--radius-md); display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; border: 1px solid var(--color-border); padding: .45rem .55rem; background: var(--color-surface-elevated); }
+.draftRow label { display: flex; align-items: center; gap: .3rem; font-size: .74rem; color: var(--color-text-muted); }
+.draftRow input { width: 3.9rem; padding: .32rem; }
+.draftRow .draftName { flex: 1 1 9rem; width: auto; }
+.draftRow button, .iconButton { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border: 0; border-radius: .45rem; background: transparent; color: var(--color-text-muted); cursor: pointer; }
+.draftRow button:hover, .iconButton:hover { background: var(--color-surface-hover); color: var(--color-danger); }
+.createFooter, .combatToolbar, .participantLead, .participantControls, .participantTools, .history li { display: flex; align-items: center; gap: .55rem; }
 .createFooter { justify-content: space-between; margin-top: .8rem; }
-.createFooter small, .combatToolbar small, .participantLead small { color: var(--color-text-muted); display: block; font-size: .72rem; }
-.combatToolbar { justify-content: space-between; margin-bottom: .7rem; }
-.combatToolbar > div:last-child { display: flex; gap: .35rem; flex-wrap: wrap; justify-content: flex-end; }
-.participants { display: grid; gap: .45rem; }
+.createFooter small, .combatToolbar small, .participantLead small, .history small { color: var(--color-text-muted); display: block; font-size: .74rem; }
+.combatToolbar { justify-content: space-between; flex-wrap: wrap; margin-bottom: .7rem; }
+.combatToolbar > div:last-child { display: flex; gap: .35rem; flex-wrap: wrap; }
+.participants { display: grid; gap: .45rem; margin-bottom: .6rem; }
 .participant { border-radius: var(--radius-md); border: 1px solid var(--color-border); background: var(--color-surface-elevated); padding: .6rem; display: grid; gap: .5rem; }
 .participantCurrent { border-color: var(--color-accent); box-shadow: inset 3px 0 0 var(--color-accent); }
-.participantDefeated { opacity: .58; }
-.initiative { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%; background: var(--color-accent); color: var(--color-on-accent); font-weight: 800; font-size: .78rem; }
+.participantDefeated .participantLead strong { color: var(--color-text-muted); text-decoration: line-through; }
+.initiative { width: 3rem; padding: .3rem; text-align: center; font-weight: 700; font-size: .85rem; }
 .participantLead { min-width: 0; }
 .participantLead > div { min-width: 0; flex: 1; }
 .participantLead strong { font-size: .88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
-.participantControls { justify-content: space-between; }
+.participantControls { justify-content: space-between; flex-wrap: wrap; }
 .hpControl { display: flex; align-items: center; gap: .38rem; color: var(--color-accent-secondary); }
-.hpControl strong { color: var(--color-text); min-width: 3.5rem; text-align: center; font-size: .8rem; }
-.hpControl button { font-size: 1rem; border: 1px solid var(--color-border); width: 1.45rem; height: 1.45rem; }
-.visibilityToggle { display: inline-flex; gap: .3rem; align-items: center; color: var(--color-text-muted); font-size: .72rem; cursor: pointer; }
-.noHp { color: var(--color-text-muted); font-size: .75rem; }
-.conditionRow input { flex: 1; font-size: .76rem; padding: .42rem .5rem; }
-.conditionRow button { color: var(--color-accent); font-size: .74rem; white-space: nowrap; }
-@media (max-width: 700px) { .createRow { grid-template-columns: 1fr; } .draftRow { grid-template-columns: 1fr auto auto; } .draftRow label { grid-column: span 1; } .combatToolbar, .participantControls { align-items: flex-start; flex-direction: column; } .combatToolbar > div:last-child { justify-content: flex-start; } .participantLead { flex-wrap: wrap; } }
+.hpControl strong { color: var(--color-text); min-width: 3.2rem; font-size: .85rem; }
+.hpControl input { width: 3.6rem; padding: .3rem; text-align: center; }
+.hpControl button, .textButton { border: 1px solid var(--color-border); border-radius: .45rem; background: transparent; color: var(--color-text); padding: .32rem .6rem; font: inherit; font-size: .78rem; cursor: pointer; }
+.hpControl button:hover:not(:disabled), .textButton:hover { border-color: var(--color-accent); }
+.hpControl button:disabled { opacity: .5; cursor: default; }
+.visibilityToggle { display: inline-flex; gap: .3rem; align-items: center; color: var(--color-text-muted); font-size: .76rem; cursor: pointer; }
+.conditions { width: 100%; font-size: .8rem; padding: .42rem .5rem; }
+.joinBox { border: 1px dashed var(--color-border); border-radius: var(--radius-md); padding: .1rem .7rem .7rem; }
+.history { margin-top: .9rem; font-size: .82rem; }
+.history summary { cursor: pointer; color: var(--color-text-muted); }
+.history li { justify-content: space-between; }

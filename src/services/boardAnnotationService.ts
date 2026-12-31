@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma';
 import { Prisma } from '@prisma/client';
 import { assertCampaignRole } from '@/lib/access';
 import type { InvestigationBoardGroup, InvestigationBoardGroupItem, InvestigationBoardPinItem } from '@/types';
+import { DomainError } from '@/lib/apiErrors';
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 const MAX_PIN_TEXT = 280;
@@ -10,15 +11,7 @@ const MIN_GROUP_SIZE = 80;
 const MAX_GROUP_SIZE = 5000;
 const MAX_COORDINATE = 100000;
 
-export class BoardAnnotationIntegrityError extends Error {
-  status: number;
-
-  constructor(message: string, status = 422) {
-    super(message);
-    this.name = 'BoardAnnotationIntegrityError';
-    this.status = status;
-  }
-}
+export class BoardAnnotationIntegrityError extends DomainError {}
 
 function text(value: string, field: string, maxLength: number) {
   const normalized = value.trim();

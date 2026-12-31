@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { assertCampaignAccess, assertFileAccess, getCampaignAccess } from '@/lib/access';
 import { fileRefSelect } from '@/lib/fileSelects';
+import { DomainError } from '@/lib/apiErrors';
 
 export interface CreateFavoriteFolderInput {
   campaignId: string;
@@ -33,23 +34,23 @@ export const favoriteFolderService = {
 
   async update(id: string, input: { name?: string; icon?: string; color?: string; isCollapsed?: boolean }) {
     const folder = await prisma.favoriteFolder.findUnique({ where: { id }, select: { campaignId: true } });
-    if (!folder) throw Object.assign(new Error('Pasta favorita não encontrada.'), { status: 404 });
+    if (!folder) throw new DomainError('Pasta favorita não encontrada.', 404);
     await assertCampaignAccess(folder.campaignId, { write: true });
     return prisma.favoriteFolder.update({ where: { id }, data: input });
   },
 
   async remove(id: string) {
     const folder = await prisma.favoriteFolder.findUnique({ where: { id }, select: { campaignId: true } });
-    if (!folder) throw Object.assign(new Error('Pasta favorita não encontrada.'), { status: 404 });
+    if (!folder) throw new DomainError('Pasta favorita não encontrada.', 404);
     await assertCampaignAccess(folder.campaignId, { write: true });
     return prisma.favoriteFolder.delete({ where: { id } });
   },
 
   async reorder(folderIds: string[]) {
     const folders = await prisma.favoriteFolder.findMany({ where: { id: { in: folderIds } }, select: { id: true, campaignId: true } });
-    if (folders.length !== new Set(folderIds).size) throw Object.assign(new Error('Uma ou mais pastas favoritas não foram encontradas.'), { status: 404 });
+    if (folders.length !== new Set(folderIds).size) throw new DomainError('Uma ou mais pastas favoritas não foram encontradas.', 404);
     const campaignIds = new Set(folders.map((folder) => folder.campaignId));
-    if (campaignIds.size !== 1) throw Object.assign(new Error('As pastas precisam pertencer à mesma campanha.'), { status: 422 });
+    if (campaignIds.size !== 1) throw new DomainError('As pastas precisam pertencer à mesma campanha.', 422);
     await assertCampaignAccess(folders[0]!.campaignId, { write: true });
     return prisma.$transaction(
       folderIds.map((id, order) => prisma.favoriteFolder.update({ where: { id }, data: { order } }))
@@ -98,7 +99,7 @@ export const favoriteFolderService = {
 
   async reorderEntries(folderId: string, fileIdsInOrder: string[]) {
     const folder = await prisma.favoriteFolder.findUnique({ where: { id: folderId }, select: { campaignId: true } });
-    if (!folder) throw Object.assign(new Error('Pasta favorita não encontrada.'), { status: 404 });
+    if (!folder) throw new DomainError('Pasta favorita não encontrada.', 404);
     await assertCampaignAccess(folder.campaignId, { write: true });
     return prisma.$transaction(
       fileIdsInOrder.map((fileId, order) =>

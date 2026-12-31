@@ -10,6 +10,7 @@ import { favoriteFolderService } from './favoriteFolderService';
 import { requireUser } from '@/lib/auth';
 import { recordAudit } from '@/services/auditService';
 import { getViewerContext, publishedFileWhere, publicationSelect } from '@/lib/publicationPolicy';
+import { DomainError } from '@/lib/apiErrors';
 
 export interface ListFilesParams {
   campaignId: string;
@@ -127,13 +128,13 @@ export const fileService = {
     await assertCampaignAccess(input.campaignId, { write: true });
     const tagIds = [...new Set(input.tagIds ?? [])];
     if (tagIds.length !== (input.tagIds?.length ?? 0)) {
-      throw Object.assign(new Error('A criação do arquivo contém IDs de tag duplicados.'), { status: 422 });
+      throw new DomainError('A criação do arquivo contém IDs de tag duplicados.', 422);
     }
     const file = await prisma.$transaction(async (tx) => {
       if (tagIds.length) {
         const tags = await tx.tag.findMany({ where: { id: { in: tagIds } }, select: { id: true, campaignId: true } });
         if (tags.length !== tagIds.length || tags.some((tag) => tag.campaignId !== input.campaignId)) {
-          throw Object.assign(new Error('Todas as tags precisam existir e pertencer à mesma campanha do arquivo.'), { status: 422 });
+          throw new DomainError('Todas as tags precisam existir e pertencer à mesma campanha do arquivo.', 422);
         }
       }
       return tx.campaignFile.create({
@@ -241,7 +242,7 @@ export const fileService = {
   async bulk(ids: string[], action: 'archive' | 'restore' | 'trash' | 'restoreFromTrash' | 'permanentDelete', authorId?: string) {
     const uniqueIds = [...new Set(ids)];
     const checkedFiles = await prisma.campaignFile.findMany({ where: { id: { in: uniqueIds } }, select: { id: true, campaignId: true } });
-    if (checkedFiles.length !== uniqueIds.length) throw Object.assign(new Error('Um ou mais arquivos não foram encontrados.'), { status: 404 });
+    if (checkedFiles.length !== uniqueIds.length) throw new DomainError('Um ou mais arquivos não foram encontrados.', 404);
     await Promise.all([...new Set(checkedFiles.map((file) => file.campaignId))].map((campaignId) => assertCampaignAccess(campaignId, { write: true })));
     const actorId = authorId ?? (await requireUser()).id;
     switch (action) {
@@ -288,12 +289,12 @@ export const fileService = {
 
   async addComment(fileId: string, body: string) {
     const identity = await prisma.campaignFile.findUnique({ where: { id: fileId }, select: { campaignId: true } });
-    if (!identity) throw Object.assign(new Error('Arquivo não encontrado.'), { status: 404 });
+    if (!identity) throw new DomainError('Arquivo não encontrado.', 404);
     const viewer = await getViewerContext(identity.campaignId, { requirePlayerMode: true });
     const file = await prisma.campaignFile.findFirst({ where: { id: fileId, ...publishedFileWhere(viewer) }, select: { id: true, campaignId: true } });
-    if (!file) throw Object.assign(new Error('Arquivo não encontrado.'), { status: 404 });
+    if (!file) throw new DomainError('Arquivo não encontrado.', 404);
     const authorId = viewer.kind === 'PUBLIC' ? undefined : viewer.userId;
-    if (!authorId) throw Object.assign(new Error('Autenticação obrigatória.'), { status: 401 });
+    if (!authorId) throw new DomainError('Autenticação obrigatória.', 401);
     const comment = await prisma.comment.create({ data: { fileId, body, authorId } });
     void recordAudit({ campaignId: file.campaignId, actorId: authorId, action: 'FILE_COMMENT_CREATED', entityType: 'Comment', entityId: comment.id, metadata: { fileId } }).catch(() => undefined);
     return comment;

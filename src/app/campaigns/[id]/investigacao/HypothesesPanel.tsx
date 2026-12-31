@@ -5,6 +5,8 @@ import { ChevronDown, ChevronUp, ExternalLink, Lightbulb, Plus, Search, Trash2 }
 import { hypothesesApi, filesApi } from '@/lib/api';
 import type { CampaignFile, EvidenceStance, HypothesisEvidence, HypothesisStatus, InvestigationHypothesis } from '@/types';
 import { FILE_TYPE_LABELS } from '@/types';
+import { useConfirm } from '@/components/ui/ConfirmProvider';
+import { swapOrder } from '@/lib/order';
 import styles from './hypotheses.module.css';
 
 const STATUS_OPTIONS: Array<{ value: HypothesisStatus; label: string }> = [
@@ -43,6 +45,7 @@ function countByStance(hypothesis: InvestigationHypothesis, stance: EvidenceStan
 }
 
 export default function HypothesesPanel({ campaignId, boardFileIds, onFocusFile, onAddToBoard, onHighlightFiles, focusHypothesisId, statusFilter: externalStatusFilter, evidenceStanceFilter: externalEvidenceStanceFilter, onStatusFilterChange, onEvidenceStanceFilterChange }: HypothesesPanelProps) {
+  const confirm = useConfirm();
   const [hypotheses, setHypotheses] = useState<InvestigationHypothesis[]>([]);
   const [files, setFiles] = useState<CampaignFile[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -101,8 +104,12 @@ export default function HypothesesPanel({ campaignId, boardFileIds, onFocusFile,
     setEvidenceFileId('');
     setEvidenceNote('');
     setEvidenceStance('SUPPORTS');
+  }, [selectedId, selected?.title, selected?.summary, selected?.status]);
+
+  // Separado dos campos: vincular uma evidência não pode apagar o texto que está sendo editado.
+  useEffect(() => {
     onHighlightFiles(selected?.evidence.map((evidence) => evidence.fileId) ?? []);
-  }, [selectedId, selected?.title, selected?.summary, selected?.status, selected?.evidence, onHighlightFiles]);
+  }, [selected?.evidence, onHighlightFiles]);
 
   useEffect(() => () => onHighlightFiles([]), [onHighlightFiles]);
 
@@ -158,7 +165,7 @@ export default function HypothesesPanel({ campaignId, boardFileIds, onFocusFile,
   }
 
   async function deleteHypothesis() {
-    if (!selected) return;
+    if (!selected || !(await confirm({ title: 'Remover hipótese?', message: `“${selected.title}” e as evidências ligadas a ela serão apagadas. As fichas continuam na Biblioteca.`, confirmLabel: 'Remover hipótese' }))) return;
     setBusy(true);
     try {
       await hypothesesApi.remove(campaignId, selected.id);
@@ -189,7 +196,7 @@ export default function HypothesesPanel({ campaignId, boardFileIds, onFocusFile,
     }
   }
 
-  async function updateEvidence(evidence: HypothesisEvidence, patch: { stance?: EvidenceStance; note?: string | null; order?: number }) {
+  async function updateEvidence(evidence: HypothesisEvidence, patch: { stance?: EvidenceStance; note?: string | null }) {
     if (!selected) return;
     setBusy(true);
     try {
@@ -202,8 +209,23 @@ export default function HypothesesPanel({ campaignId, boardFileIds, onFocusFile,
     }
   }
 
-  async function deleteEvidence(evidence: HypothesisEvidence) {
+  async function moveEvidence(group: HypothesisEvidence[], index: number, direction: -1 | 1) {
     if (!selected) return;
+    const changes = swapOrder(group, index, index + direction);
+    setBusy(true);
+    try {
+      const updated = await Promise.all(changes.map(({ id, order }) => hypothesesApi.updateEvidence(campaignId, selected.id, id, { order })));
+      setHypotheses((current) => current.map((hypothesis) => hypothesis.id === selected.id ? { ...hypothesis, evidence: hypothesis.evidence.map((item) => updated.find((next) => next.id === item.id) ?? item) } : hypothesis));
+    } catch {
+      setError('Não foi possível mudar a ordem das evidências.');
+      void load();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteEvidence(evidence: HypothesisEvidence) {
+    if (!selected || !(await confirm({ title: 'Remover evidência?', message: `A posição e a nota de “${evidence.file.name}” nesta hipótese serão apagadas.`, confirmLabel: 'Remover evidência' }))) return;
     setBusy(true);
     try {
       await hypothesesApi.removeEvidence(campaignId, selected.id, evidence.id);
@@ -284,7 +306,7 @@ export default function HypothesesPanel({ campaignId, boardFileIds, onFocusFile,
           <div className={styles.evidenceHeader}><div><h4>Evidências</h4><span>{selected.evidence.length} vinculada{selected.evidence.length === 1 ? '' : 's'}</span></div><span className={styles.evidenceLegend}><span>+ {countByStance(selected, 'SUPPORTS')}</span><span>− {countByStance(selected, 'CONTRADICTS')}</span><span>• {countByStance(selected, 'CONTEXT')}</span></span></div>
           {(['SUPPORTS', 'CONTRADICTS', 'CONTEXT'] as EvidenceStance[]).map((stance) => {
             const evidence = selected.evidence.filter((item) => item.stance === stance).sort((a, b) => a.order - b.order);
-            return <div className={styles.evidenceGroup} key={stance}><h5>{STANCE_LABELS[stance]} <span>{evidence.length}</span></h5>{evidence.length === 0 ? <p className={styles.groupEmpty}>Nenhuma evidência neste grupo.</p> : evidence.map((item, index) => <EvidenceRow key={item.id} evidence={item} index={index} total={evidence.length} isOnBoard={boardFileIds.has(item.fileId)} busy={busy} onFocus={() => onFocusFile(item.fileId)} onAddToBoard={() => onAddToBoard(item.fileId)} onUpdate={updateEvidence} onRemove={deleteEvidence} />)}</div>;
+            return <div className={styles.evidenceGroup} key={stance}><h5>{STANCE_LABELS[stance]} <span>{evidence.length}</span></h5>{evidence.length === 0 ? <p className={styles.groupEmpty}>Nenhuma evidência neste grupo.</p> : evidence.map((item, index) => <EvidenceRow key={item.id} evidence={item} index={index} total={evidence.length} isOnBoard={boardFileIds.has(item.fileId)} busy={busy} onFocus={() => onFocusFile(item.fileId)} onAddToBoard={() => onAddToBoard(item.fileId)} onUpdate={updateEvidence} onMove={(direction) => moveEvidence(evidence, index, direction)} onRemove={deleteEvidence} />)}</div>;
           })}
 
           <form className={styles.evidenceForm} onSubmit={addEvidence}>
@@ -311,11 +333,12 @@ type EvidenceRowProps = {
   busy: boolean;
   onFocus: () => void;
   onAddToBoard: () => Promise<void>;
-  onUpdate: (evidence: HypothesisEvidence, patch: { stance?: EvidenceStance; note?: string | null; order?: number }) => Promise<void>;
+  onUpdate: (evidence: HypothesisEvidence, patch: { stance?: EvidenceStance; note?: string | null }) => Promise<void>;
+  onMove: (direction: -1 | 1) => Promise<void>;
   onRemove: (evidence: HypothesisEvidence) => Promise<void>;
 };
 
-function EvidenceRow({ evidence, index, total, isOnBoard, busy, onFocus, onAddToBoard, onUpdate, onRemove }: EvidenceRowProps) {
+function EvidenceRow({ evidence, index, total, isOnBoard, busy, onFocus, onAddToBoard, onUpdate, onMove, onRemove }: EvidenceRowProps) {
   const [note, setNote] = useState(evidence.note ?? '');
   const [stance, setStance] = useState(evidence.stance);
   const [addError, setAddError] = useState('');
@@ -335,8 +358,8 @@ function EvidenceRow({ evidence, index, total, isOnBoard, busy, onFocus, onAddTo
       <label>Nota<textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={1000} /></label>
       <div className={styles.evidenceActions}>
         <button type="button" className={styles.smallButton} disabled={busy || (stance === evidence.stance && note === (evidence.note ?? ''))} onClick={() => onUpdate(evidence, { stance, note: note.trim() || null })}>Salvar</button>
-        <button type="button" className={styles.smallButton} disabled={busy || index === 0} onClick={() => onUpdate(evidence, { order: Math.max(0, evidence.order - 1) })} aria-label="Mover evidência para cima"><ChevronUp size={14} /></button>
-        <button type="button" className={styles.smallButton} disabled={busy || index === total - 1} onClick={() => onUpdate(evidence, { order: evidence.order + 1 })} aria-label="Mover evidência para baixo"><ChevronDown size={14} /></button>
+        <button type="button" className={styles.smallButton} disabled={busy || index === 0} onClick={() => void onMove(-1)} aria-label="Mover evidência para cima"><ChevronUp size={14} /></button>
+        <button type="button" className={styles.smallButton} disabled={busy || index === total - 1} onClick={() => void onMove(1)} aria-label="Mover evidência para baixo"><ChevronDown size={14} /></button>
         {!isOnBoard && <button type="button" className={styles.smallButton} disabled={busy} onClick={() => void addToBoard()}>Adicionar ao quadro</button>}
         <button type="button" className={styles.smallDangerButton} disabled={busy} onClick={() => void onRemove(evidence)} aria-label={`Remover evidência ${evidence.file.name}`}><Trash2 size={14} /></button>
       </div>

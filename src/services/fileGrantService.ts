@@ -2,10 +2,11 @@ import { prisma } from '@/lib/prisma';
 import { assertFileAccess } from '@/lib/access';
 import { requireUser } from '@/lib/auth';
 import { recordAudit } from '@/services/auditService';
+import { DomainError } from '@/lib/apiErrors';
 
 async function assertPlayerInCampaign(campaignId: string, userId: string) {
   const member = await prisma.campaignMember.findUnique({ where: { campaignId_userId: { campaignId, userId } }, select: { role: true } });
-  if (!member || member.role !== 'PLAYER') throw Object.assign(new Error('O usuário precisa ser um jogador desta campanha.'), { status: 422 });
+  if (!member || member.role !== 'PLAYER') throw new DomainError('O usuário precisa ser um jogador desta campanha.', 422);
 }
 
 export const fileGrantService = {

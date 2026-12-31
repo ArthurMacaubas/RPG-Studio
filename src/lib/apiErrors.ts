@@ -27,6 +27,24 @@ export class PublicApiError extends Error {
   }
 }
 
+const CODE_BY_STATUS: Record<number, PublicApiErrorCode> = {
+  400: 'INVALID_REQUEST',
+  401: 'AUTHENTICATION_REQUIRED',
+  403: 'ACCESS_DENIED',
+  404: 'RESOURCE_NOT_FOUND',
+  409: 'CONFLICT',
+  422: 'INVALID_REFERENCE',
+  429: 'RATE_LIMITED'
+};
+
+/** Regra do jogo ou da campanha que não foi cumprida. A mensagem é escrita para o usuário e chega à tela. */
+export class DomainError extends PublicApiError {
+  constructor(message: string, status = 422) {
+    super(status, CODE_BY_STATUS[status] ?? 'INTERNAL_ERROR', message);
+    this.name = 'DomainError';
+  }
+}
+
 interface StatusError extends Error {
   status?: number;
 }

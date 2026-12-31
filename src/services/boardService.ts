@@ -3,16 +3,9 @@ import { assertCampaignAccess, getCampaignAccess } from '@/lib/access';
 import { fileSummarySelect } from '@/lib/fileSelects';
 import { getViewerContext, publishedFileWhere, publicationSelect, type ViewerContext } from '@/lib/publicationPolicy';
 import { withAttachments } from '@/services/attachmentService';
+import { DomainError } from '@/lib/apiErrors';
 
-export class BoardIntegrityError extends Error {
-  status: number;
-
-  constructor(message: string, status = 422) {
-    super(message);
-    this.name = 'BoardIntegrityError';
-    this.status = status;
-  }
-}
+export class BoardIntegrityError extends DomainError {}
 
 async function getNode(id: string) {
   const node = await prisma.boardNode.findUnique({ where: { id }, select: { id: true, campaignId: true } });

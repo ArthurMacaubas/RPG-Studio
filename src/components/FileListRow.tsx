@@ -1,6 +1,6 @@
 'use client';
 
-import { Star } from 'lucide-react';
+import { MoreHorizontal, Star } from 'lucide-react';
 import { FileTypeIcon } from './fileTypeIcon';
 import type { CampaignFile } from '@/types';
 import { FILE_TYPE_LABELS } from '@/types';
@@ -53,6 +53,16 @@ export function FileListRow({ file, selected, onOpen, onSelectToggle, onToggleFa
         aria-label="Favoritar"
       >
         <Star size={13} fill={file.isFavorite ? 'currentColor' : 'none'} />
+      </button>
+      <button
+        className={styles.starButton}
+        onClick={(e) => {
+          e.stopPropagation();
+          onContextMenu(e);
+        }}
+        aria-label={`Mais ações para ${file.name}`}
+      >
+        <MoreHorizontal size={14} />
       </button>
     </div>
   );

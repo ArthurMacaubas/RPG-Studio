@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { assertCampaignAccess, assertFileAccess, getCampaignAccess } from '@/lib/access';
 import { getViewerContext, publishedFileWhere } from '@/lib/publicationPolicy';
+import { DomainError } from '@/lib/apiErrors';
 
 export interface CreateTagInput {
   campaignId: string;
@@ -30,14 +31,14 @@ export const tagService = {
 
   async update(id: string, input: UpdateTagInput) {
     const tag = await prisma.tag.findUnique({ where: { id }, select: { campaignId: true } });
-    if (!tag) throw Object.assign(new Error('Tag não encontrada.'), { status: 404 });
+    if (!tag) throw new DomainError('Tag não encontrada.', 404);
     await assertCampaignAccess(tag.campaignId, { write: true });
     return prisma.tag.update({ where: { id }, data: input });
   },
 
   async remove(id: string) {
     const tag = await prisma.tag.findUnique({ where: { id }, select: { campaignId: true } });
-    if (!tag) throw Object.assign(new Error('Tag não encontrada.'), { status: 404 });
+    if (!tag) throw new DomainError('Tag não encontrada.', 404);
     await assertCampaignAccess(tag.campaignId, { write: true });
     return prisma.tag.delete({ where: { id } });
   },
@@ -46,7 +47,7 @@ export const tagService = {
     const file = await assertFileAccess(fileId, { write: true });
     const tags = await prisma.tag.findMany({ where: { id: { in: tagIds } }, select: { id: true, campaignId: true } });
     if (tags.length !== new Set(tagIds).size || tags.some((tag) => tag.campaignId !== file.campaignId)) {
-      throw Object.assign(new Error('Todas as tags precisam existir e pertencer à campanha do arquivo.'), { status: 422 });
+      throw new DomainError('Todas as tags precisam existir e pertencer à campanha do arquivo.', 422);
     }
     return prisma.$transaction([
       prisma.fileTag.deleteMany({ where: { fileId } }),
