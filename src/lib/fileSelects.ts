@@ -10,11 +10,10 @@ export const fileRefSelect = {
   isTrashed: true
 } satisfies Prisma.CampaignFileSelect;
 
-/** Listagens: tudo menos o texto completo, que só a página do arquivo usa. */
+/** Listagens: o que um cartão mostra. Texto e ficha completos ficam para quem os usa. */
 export const fileSummarySelect = {
   ...fileRefSelect,
   description: true,
-  data: true,
   isFavorite: true,
   restrictToGrants: true,
   trashedAt: true,

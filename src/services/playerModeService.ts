@@ -32,8 +32,8 @@ export const playerModeService = {
   async getOrCreateConfig(campaignId: string) {
     await assertCampaignAccess(campaignId);
     const existing = await prisma.playerModeConfig.findUnique({ where: { campaignId } });
-    if (existing) return existing;
-    return prisma.playerModeConfig.create({ data: { campaignId, isEnabled: false } });
+    // Duas telas abertas ao mesmo tempo podem pedir a criação juntas.
+    return existing ?? prisma.playerModeConfig.upsert({ where: { campaignId }, create: { campaignId, isEnabled: false }, update: {} });
   },
 
   async setEnabled(campaignId: string, isEnabled: boolean) {
@@ -109,7 +109,13 @@ export const playerModeService = {
 
     const config = await prisma.playerModeConfig.findUnique({ where: { campaignId }, select: { isEnabled: true } });
     const previewViewer: ViewerContext = { kind: 'PLAYER', campaignId, userId, audience: member.audience };
-    const files = config?.isEnabled ? await visibleFilesFor(previewViewer) : [];
+    const files = config?.isEnabled
+      ? await prisma.campaignFile.findMany({
+          where: publishedFileWhere(previewViewer),
+          select: { id: true, name: true, type: true, restrictToGrants: true, tags: { select: { tag: true } } },
+          orderBy: { updatedAt: 'desc' }
+        })
+      : [];
 
     const previewFiles = files.map((file) => ({
       id: file.id,

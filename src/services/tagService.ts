@@ -43,10 +43,11 @@ export const tagService = {
     return prisma.tag.delete({ where: { id } });
   },
 
-  async setFileTags(fileId: string, tagIds: string[]) {
+  async setFileTags(fileId: string, requestedIds: string[]) {
+    const tagIds = [...new Set(requestedIds)];
     const file = await assertFileAccess(fileId, { write: true });
     const tags = await prisma.tag.findMany({ where: { id: { in: tagIds } }, select: { id: true, campaignId: true } });
-    if (tags.length !== new Set(tagIds).size || tags.some((tag) => tag.campaignId !== file.campaignId)) {
+    if (tags.length !== tagIds.length || tags.some((tag) => tag.campaignId !== file.campaignId)) {
       throw new DomainError('Todas as tags precisam existir e pertencer à campanha do arquivo.', 422);
     }
     return prisma.$transaction([

@@ -935,6 +935,7 @@ export interface GraphSimulationBranch {
   deadEnds: string[];
   blockedNodes: string[];
   paths: GraphPath[];
+  pathsTruncated?: boolean;
   issues: GraphSimulationIssue[];
 }
 

@@ -93,7 +93,7 @@ export function SessionCommandCenter({ campaignId, initialPlanId }: SessionComma
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [sessionPlans, sessionFiles, playerMode, audit] = await Promise.all([sessionPlansApi.list(campaignId), filesApi.list(campaignId, { scope: 'active', type: 'SESSION', sort: 'updatedAt', direction: 'desc' }), playerModeApi.get(campaignId), auditApi.list(campaignId, 24)]);
+      const [sessionPlans, sessionFiles, playerMode, audit] = await Promise.all([sessionPlansApi.list(campaignId), filesApi.list(campaignId, { scope: 'active', type: 'SESSION', sort: 'updatedAt', direction: 'desc', withData: true }), playerModeApi.get(campaignId), auditApi.list(campaignId, 24)]);
       latest.current = { plans: sessionPlans, sessions: sessionFiles };
       setPlans(sessionPlans);
       setSessions(sessionFiles);

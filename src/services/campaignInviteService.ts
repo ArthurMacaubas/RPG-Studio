@@ -43,6 +43,8 @@ export const campaignInviteService = {
     const access = await assertCampaignRole(campaignId, 'OWNER');
     const inviteeEmail = normalizeEmail(input.inviteeEmail);
     if (inviteeEmail === access.user.email.toLowerCase()) throw inviteError('O Mestre já é proprietário da campanha.', 422);
+    const alreadyMember = await prisma.campaignMember.findFirst({ where: { campaignId, user: { email: inviteeEmail } }, select: { id: true } });
+    if (alreadyMember) throw inviteError('Essa pessoa já participa da campanha.', 409);
     const expiresInDays = Math.min(Math.max(input.expiresInDays ?? DEFAULT_EXPIRY_DAYS, 1), 30);
     const token = randomBytes(32).toString('base64url');
     const invite = await prisma.campaignInvite.create({
@@ -138,6 +140,7 @@ export const campaignInviteService = {
     await assertCampaignRole(campaignId, 'OWNER');
     const invite = await prisma.campaignInvite.findFirst({ where: { id: inviteId, campaignId } });
     if (!invite) throw inviteError('Convite não encontrado.', 404);
+    if (invite.status === 'ACCEPTED') throw inviteError('Este convite já foi aceito. Para tirar a pessoa da campanha, use a lista de jogadores.', 409);
     const revoked = await prisma.campaignInvite.update({ where: { id: inviteId }, data: { status: 'REVOKED' }, select: { id: true, status: true } });
     const user = await requireUser();
     void recordAudit({ campaignId, actorId: user.id, action: 'INVITE_REVOKED', entityType: 'CampaignInvite', entityId: revoked.id }).catch(() => undefined);

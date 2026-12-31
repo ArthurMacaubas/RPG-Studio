@@ -30,9 +30,9 @@ export function CombatEncounterPanel({ campaignId, sessionId }: { campaignId: st
     try {
       const [combatEncounters, characters, npcs, threats] = await Promise.all([
         combatApi.list(campaignId),
-        filesApi.list(campaignId, { scope: 'active', type: 'CHARACTER', sort: 'name', direction: 'asc' }),
-        filesApi.list(campaignId, { scope: 'active', type: 'NPC', sort: 'name', direction: 'asc' }),
-        filesApi.list(campaignId, { scope: 'active', type: 'THREAT', sort: 'name', direction: 'asc' })
+        filesApi.list(campaignId, { scope: 'active', type: 'CHARACTER', sort: 'name', direction: 'asc', withData: true }),
+        filesApi.list(campaignId, { scope: 'active', type: 'NPC', sort: 'name', direction: 'asc', withData: true }),
+        filesApi.list(campaignId, { scope: 'active', type: 'THREAT', sort: 'name', direction: 'asc', withData: true })
       ]);
       setEncounters(combatEncounters);
       setSources([...characters, ...npcs, ...threats]);

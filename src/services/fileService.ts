@@ -21,6 +21,8 @@ export interface ListFilesParams {
   search?: string;
   sort?: SortField;
   direction?: 'asc' | 'desc';
+  /** Ficha completa (atributos, checklist). Fica de fora das listas comuns, que só mostram nome e resumo. */
+  withData?: boolean;
 }
 
 export interface CreateFileInput {
@@ -66,27 +68,35 @@ export const fileService = {
     favoritesOnly,
     search,
     sort = 'updatedAt',
-    direction = 'desc'
+    direction = 'desc',
+    withData = false
   }: ListFilesParams) {
     const viewer = await getViewerContext(campaignId, { requirePlayerMode: true });
     return prisma.campaignFile.findMany({
+      // Em AND, e não espalhado: o OR da busca apagaria o OR que esconde do jogador os arquivos restritos.
       where: {
-        ...publishedFileWhere(viewer),
-        type,
-        isTrashed: viewer.kind === 'OWNER' ? scope === 'trash' : false,
-        isArchived: viewer.kind === 'OWNER' ? scope === 'archived' ? true : scope === 'active' ? false : undefined : false,
-        isFavorite: favoritesOnly ? true : undefined,
-        tags: tagIds?.length ? { some: { tagId: { in: tagIds } } } : undefined,
-        OR: search
-          ? [
-              { name: { contains: search, mode: 'insensitive' } },
-              { description: { contains: search, mode: 'insensitive' } },
-              { content: { contains: search, mode: 'insensitive' } },
-              { id: { equals: search } }
-            ]
-          : undefined
+        AND: [
+          publishedFileWhere(viewer),
+          {
+            type,
+            isTrashed: viewer.kind === 'OWNER' ? scope === 'trash' : false,
+            isArchived: viewer.kind === 'OWNER' ? scope === 'archived' ? true : scope === 'active' ? false : undefined : false,
+            isFavorite: favoritesOnly ? true : undefined,
+            tags: tagIds?.length ? { some: { tagId: { in: tagIds } } } : undefined
+          },
+          search
+            ? {
+                OR: [
+                  { name: { contains: search, mode: 'insensitive' } },
+                  { description: { contains: search, mode: 'insensitive' } },
+                  { content: { contains: search, mode: 'insensitive' } },
+                  { id: { equals: search } }
+                ]
+              }
+            : {}
+        ]
       },
-      select: fileSummarySelect,
+      select: withData ? { ...fileSummarySelect, data: true } : fileSummarySelect,
       orderBy: { [sort]: direction }
     });
   },
@@ -226,16 +236,16 @@ export const fileService = {
   },
 
   async setFavorite(id: string, isFavorite: boolean, folderId?: string, authorId?: string) {
-    await assertFileAccess(id, { write: true });
-    const file = await prisma.campaignFile.update({ where: { id }, data: { isFavorite } });
-    if (isFavorite) {
-      const targetFolderId = folderId ?? await getOrCreateDefaultFavoriteFolderId(file.campaignId);
-      await favoriteFolderService.addFile(targetFolderId, id);
-    } else {
-      await prisma.favoriteEntry.deleteMany({ where: { fileId: id } });
+    const file = await assertFileAccess(id, { write: true });
+    if (isFavorite) await favoriteFolderService.addFile(folderId ?? await getOrCreateDefaultFavoriteFolderId(file.campaignId), id);
+    else {
+      await prisma.$transaction([
+        prisma.favoriteEntry.deleteMany({ where: { fileId: id } }),
+        prisma.campaignFile.update({ where: { id }, data: { isFavorite: false }, select: { id: true } })
+      ]);
     }
     await logHistory(id, isFavorite ? 'favorited' : 'unfavorited', undefined, authorId);
-    return file;
+    return { ...file, isFavorite };
   },
 
   // Bulk actions power multi-select in the explorer toolbar.
@@ -266,7 +276,7 @@ export const fileService = {
         break;
       case 'permanentDelete':
         await prisma.campaignFile.deleteMany({ where: { id: { in: uniqueIds } } });
-        await Promise.all(checkedFiles.map((file) => recordAudit({ campaignId: file.campaignId, actorId, action: 'FILE_PERMANENTLY_DELETED', entityType: 'CampaignFile', entityId: file.id }).catch(() => undefined)));
+        await prisma.auditEvent.createMany({ data: checkedFiles.map((file) => ({ campaignId: file.campaignId, actorId, action: 'FILE_PERMANENTLY_DELETED', entityType: 'CampaignFile', entityId: file.id })) }).catch(() => undefined);
         break;
     }
     const historyAction =

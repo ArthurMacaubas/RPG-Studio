@@ -154,6 +154,8 @@ export interface ListFilesQuery {
   search?: string;
   sort?: SortField;
   direction?: 'asc' | 'desc';
+  /** Traz também a ficha (atributos, checklist). */
+  withData?: boolean;
 }
 
 export const playerCharacterApi = {
@@ -224,6 +226,7 @@ export const filesApi = {
     if (query.search) params.set('search', query.search);
     if (query.sort) params.set('sort', query.sort);
     if (query.direction) params.set('dir', query.direction);
+    if (query.withData) params.set('include', 'data');
     return request<CampaignFile[]>(`/api/campaigns/${campaignId}/files?${params.toString()}`);
   },
 
