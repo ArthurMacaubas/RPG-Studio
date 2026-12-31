@@ -1,3 +1,1 @@
 .page { display: grid; width: min(100%, 640px); gap: var(--space-5); margin: 0 auto; padding: clamp(24px, 5vw, 56px) 16px 80px; }
-.back { justify-self: start; color: var(--color-text-muted); font-size: var(--font-size-small); text-underline-offset: 3px; }
-.back:hover { color: var(--color-accent); }

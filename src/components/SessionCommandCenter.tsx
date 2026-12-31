@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Circle, Clock3, ExternalLink, FileText, ListChecks, NotebookPen, Pause, Play, RefreshCw, ShieldCheck } from 'lucide-react';
+import { Check, Circle, ExternalLink, FileText, ListChecks, NotebookPen, Pause, Play, RefreshCw, ShieldCheck } from 'lucide-react';
 import { auditApi, filesApi, playerModeApi, sessionPlansApi, type AuditEventItem } from '@/lib/api';
 import type { CampaignFile, ChecklistItem, SessionPlanning } from '@/types';
 import { countDone, pickInitialSession, toggleItem, type SessionChoice } from '@/lib/sessionRoom';
@@ -189,7 +189,7 @@ export function SessionCommandCenter({ campaignId, initialPlanId }: SessionComma
         <CombatEncounterPanel campaignId={campaignId} sessionId={selectedPlan?.id} />
       </div>
       <div className={styles.column}>
-        <Panel title="Tempo de mesa" action={<Badge tone={running ? 'success' : 'neutral'}>{running ? 'Ao vivo' : 'Pausado'}</Badge>}><div className={styles.timerCard}><Clock3 size={18} /><strong>{formatElapsed(elapsed)}</strong><div className={styles.timerActions}><Button variant="primary" size="sm" icon={running ? <Pause size={14} /> : <Play size={14} />} onClick={toggleTimer}>{running ? 'Pausar' : 'Iniciar'}</Button><Button variant="ghost" size="sm" onClick={resetTimer}>Zerar</Button></div></div><div className={styles.quickLinks}><Link href={`/campaigns/${campaignId}/investigacao`}><ListChecks size={14} /> Quadro de investigação</Link><Link href={`/campaigns/${campaignId}/mapa`}><ExternalLink size={14} /> Mapas</Link></div></Panel>
+        <Panel title="Tempo de mesa" action={<Badge tone={running ? 'success' : 'neutral'}>{running ? 'Ao vivo' : 'Pausado'}</Badge>}><div className={styles.timerCard}><strong>{formatElapsed(elapsed)}</strong><div className={styles.timerActions}><Button variant="primary" size="sm" icon={running ? <Pause size={14} /> : <Play size={14} />} onClick={toggleTimer}>{running ? 'Pausar' : 'Iniciar'}</Button><Button variant="ghost" size="sm" onClick={resetTimer}>Zerar</Button></div></div><div className={styles.quickLinks}><Link href={`/campaigns/${campaignId}/investigacao`}><ListChecks size={14} /> Quadro de investigação</Link><Link href={`/campaigns/${campaignId}/mapa`}><ExternalLink size={14} /> Mapas</Link></div></Panel>
         <Panel title="Atividade recente" action={activity.length > 5 && <Button variant="ghost" size="sm" onClick={() => setShowAllActivity((value) => !value)}>{showAllActivity ? 'Ver menos' : 'Ver mais'}</Button>}>{activity.length === 0 ? <p className={styles.muted}>Nada registrado ainda.</p> : <div className={styles.activity}>{activity.slice(0, showAllActivity ? undefined : 5).map((event) => <div className={styles.activityRow} key={event.id}><span className={styles.activityDot} /><div><strong>{describeAudit(event)}</strong><small>{event.actor?.name ?? 'Sistema'} · {new Date(event.createdAt).toLocaleString('pt-BR')}</small></div></div>)}</div>}</Panel>
       </div>
     </div>

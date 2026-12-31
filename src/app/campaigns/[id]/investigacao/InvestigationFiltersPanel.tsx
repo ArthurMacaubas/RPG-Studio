@@ -148,7 +148,7 @@ export default function InvestigationFiltersPanel({ filters, investigationFilter
   return (
     <aside className={styles.panel} aria-label="Filtros e camadas do quadro">
       <div className={styles.heading}>
-        <div><p className={styles.eyebrow}><SlidersHorizontal size={13} /> Navegação do quadro</p><h2>Filtros e camadas</h2></div>
+        <div><h2>Filtros e camadas</h2></div>
         <button type="button" className={styles.resetButton} onClick={onReset} aria-label="Limpar filtros" title="Limpar filtros"><RotateCcw size={14} /></button>
       </div>
       <p className={styles.summary} aria-live="polite">{activeFilterCount ? `${activeFilterCount} filtro${activeFilterCount === 1 ? '' : 's'} ativo${activeFilterCount === 1 ? '' : 's'}` : 'Nenhum filtro ativo'} · {nodeSummary} · {resultSummary}</p>

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { authApi, ReceivedInvite, invitesApi } from '@/lib/api';
+import { AppBar } from '@/components/AppBar';
 import styles from './invite.module.css';
 
 export const dynamic = 'force-dynamic';
@@ -39,13 +40,12 @@ export default function ReceivedInvitesPage() {
   }
 
   if (authenticated === false) {
-    return <main className={styles.page}><section className={styles.card}><p className={styles.eyebrow}>Convites</p><h1>Entre para ver seus convites</h1><p className={styles.description}>Faça login com o e-mail que recebeu o convite para participar de uma campanha.</p><div className={styles.actions}><Link href={'/login?next=/convites' as never} className={styles.primaryButton}>Entrar</Link><Link href={'/registro?next=/convites' as never} className={styles.secondaryButton}>Criar conta</Link></div></section></main>;
+    return <><AppBar /><main className={styles.page}><section className={styles.card}><h1>Entre para ver seus convites</h1><p className={styles.description}>Faça login com o e-mail que recebeu o convite para participar de uma campanha.</p><div className={styles.actions}><Link href={'/login?next=/convites' as never} className={styles.primaryButton}>Entrar</Link><Link href={'/registro?next=/convites' as never} className={styles.secondaryButton}>Criar conta</Link></div></section></main></>;
   }
 
   return (
-    <main className={styles.page}>
+    <><AppBar /><main className={styles.page}>
       <section className={styles.card}>
-        <p className={styles.eyebrow}>Área do jogador</p>
         <h1>Convites recebidos</h1>
         <p className={styles.description}>Campanhas em que você pode entrar como jogador.</p>
         {error && <p className={styles.error}>{error}</p>}
@@ -55,13 +55,13 @@ export default function ReceivedInvitesPage() {
               <div key={invite.id}>
                 <strong>{invite.campaign.name}</strong>
                 <p>{invite.inviter.name} enviou um convite para {invite.inviteeEmail}.</p>
-                <div className={styles.actions}><button className={styles.primaryButton} onClick={() => void accept(invite)} disabled={acceptingId === invite.id}>{acceptingId === invite.id ? 'Aceitando...' : 'Aceitar'}</button><span className={styles.secondaryButton}>Convite pendente</span></div>
+                <div className={styles.actions}><button className={styles.primaryButton} onClick={() => void accept(invite)} disabled={acceptingId === invite.id}>{acceptingId === invite.id ? 'Aceitando...' : 'Aceitar'}</button></div>
               </div>
             ))}
           </div>
         )}
         <div className={styles.actions}><Link href="/" className={styles.secondaryButton}>Voltar às campanhas</Link></div>
       </section>
-    </main>
+    </main></>
   );
 }

@@ -1,38 +1,38 @@
 .loading { color: var(--color-text-muted); margin: 0; }
-.nameField { display: grid; gap: .3rem; font-size: .78rem; color: var(--color-text-muted); }
+.nameField { display: grid; gap: .3rem; font-size: var(--font-size-small); color: var(--color-text-muted); }
 .nameField input, .addRow select, .conditions, .draftRow input, .hpControl input, .initiative { min-width: 0; border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); border-radius: .45rem; padding: .52rem .6rem; font: inherit; }
 .addRow { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: .7rem; }
 .addRow select { flex: 1 1 11rem; }
 .draftList, .history ul { list-style: none; padding: 0; margin: .75rem 0 0; display: grid; gap: .4rem; }
 .draftRow { border-radius: var(--radius-md); display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; border: 1px solid var(--color-border); padding: .45rem .55rem; background: var(--color-surface-elevated); }
-.draftRow label { display: flex; align-items: center; gap: .3rem; font-size: .74rem; color: var(--color-text-muted); }
+.draftRow label { display: flex; align-items: center; gap: .3rem; font-size: var(--font-size-small); color: var(--color-text-muted); }
 .draftRow input { width: 3.9rem; padding: .32rem; }
 .draftRow .draftName { flex: 1 1 9rem; width: auto; }
 .draftRow button, .iconButton { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border: 0; border-radius: .45rem; background: transparent; color: var(--color-text-muted); cursor: pointer; }
 .draftRow button:hover, .iconButton:hover { background: var(--color-surface-hover); color: var(--color-danger); }
 .createFooter, .combatToolbar, .participantLead, .participantControls, .participantTools, .history li { display: flex; align-items: center; gap: .55rem; }
 .createFooter { justify-content: space-between; margin-top: .8rem; }
-.createFooter small, .combatToolbar small, .participantLead small, .history small { color: var(--color-text-muted); display: block; font-size: .74rem; }
+.createFooter small, .combatToolbar small, .participantLead small, .history small { color: var(--color-text-muted); display: block; font-size: var(--font-size-small); }
 .combatToolbar { justify-content: space-between; flex-wrap: wrap; margin-bottom: .7rem; }
 .combatToolbar > div:last-child { display: flex; gap: .35rem; flex-wrap: wrap; }
 .participants { display: grid; gap: .45rem; margin-bottom: .6rem; }
 .participant { border-radius: var(--radius-md); border: 1px solid var(--color-border); background: var(--color-surface-elevated); padding: .6rem; display: grid; gap: .5rem; }
 .participantCurrent { border-color: var(--color-accent); box-shadow: inset 3px 0 0 var(--color-accent); }
 .participantDefeated .participantLead strong { color: var(--color-text-muted); text-decoration: line-through; }
-.initiative { width: 3rem; padding: .3rem; text-align: center; font-weight: 700; font-size: .85rem; }
+.initiative { width: 3rem; padding: .3rem; text-align: center; font-weight: 700; font-size: var(--font-size-body); }
 .participantLead { min-width: 0; }
 .participantLead > div { min-width: 0; flex: 1; }
-.participantLead strong { font-size: .88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.participantLead strong { font-size: var(--font-size-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
 .participantControls { justify-content: space-between; flex-wrap: wrap; }
 .hpControl { display: flex; align-items: center; gap: .38rem; color: var(--color-accent-secondary); }
-.hpControl strong { color: var(--color-text); min-width: 3.2rem; font-size: .85rem; }
+.hpControl strong { color: var(--color-text); min-width: 3.2rem; font-size: var(--font-size-body); }
 .hpControl input { width: 3.6rem; padding: .3rem; text-align: center; }
-.hpControl button, .textButton { border: 1px solid var(--color-border); border-radius: .45rem; background: transparent; color: var(--color-text); padding: .32rem .6rem; font: inherit; font-size: .78rem; cursor: pointer; }
+.hpControl button, .textButton { border: 1px solid var(--color-border); border-radius: .45rem; background: transparent; color: var(--color-text); padding: .32rem .6rem; font: inherit; font-size: var(--font-size-small); cursor: pointer; }
 .hpControl button:hover:not(:disabled), .textButton:hover { border-color: var(--color-accent); }
 .hpControl button:disabled { opacity: .5; cursor: default; }
-.visibilityToggle { display: inline-flex; gap: .3rem; align-items: center; color: var(--color-text-muted); font-size: .76rem; cursor: pointer; }
-.conditions { width: 100%; font-size: .8rem; padding: .42rem .5rem; }
+.visibilityToggle { display: inline-flex; gap: .3rem; align-items: center; color: var(--color-text-muted); font-size: var(--font-size-small); cursor: pointer; }
+.conditions { width: 100%; font-size: var(--font-size-small); padding: .42rem .5rem; }
 .joinBox { border: 1px dashed var(--color-border); border-radius: var(--radius-md); padding: .1rem .7rem .7rem; }
-.history { margin-top: .9rem; font-size: .82rem; }
+.history { margin-top: .9rem; font-size: var(--font-size-body); }
 .history summary { cursor: pointer; color: var(--color-text-muted); }
 .history li { justify-content: space-between; }

@@ -1,5 +1,5 @@
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { AppBar } from '@/components/AppBar';
 import { AccountForms } from '@/components/AccountForms';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { getCurrentUser } from '@/lib/auth';
@@ -11,10 +11,9 @@ export default async function AccountPage() {
   const user = await getCurrentUser();
   if (!user) redirect('/login?next=/conta');
   return (
-    <main className={styles.page}>
-      <Link href="/" className={styles.back}>Voltar às campanhas</Link>
+    <><AppBar userName={user.name} /><main className={styles.page}>
       <PageHeader title="Sua conta" description={user.email} />
       <AccountForms name={user.name} email={user.email} />
-    </main>
+    </main></>
   );
 }

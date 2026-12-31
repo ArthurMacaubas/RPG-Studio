@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { withNext } from '@/lib/safeNextPath';
 import { authApi, InvitePreview, invitesApi } from '@/lib/api';
+import { AppBar } from '@/components/AppBar';
 import styles from '../invite.module.css';
 
 export default function InvitePreviewPage() {
@@ -42,21 +43,20 @@ export default function InvitePreviewPage() {
   }
 
   if (error) {
-    return <main className={styles.page}><section className={styles.card}><p className={styles.eyebrow}>Convite de campanha</p><h1>Convite indisponível</h1><p className={styles.error}>{error}</p><Link href={'/' as never} className={styles.secondaryButton}>Voltar ao início</Link></section></main>;
+    return <><AppBar /><main className={styles.page}><section className={styles.card}><h1>Convite indisponível</h1><p className={styles.error}>{error}</p><Link href={'/' as never} className={styles.secondaryButton}>Voltar ao início</Link></section></main></>;
   }
 
   if (!preview) {
-    return <main className={styles.page}><section className={styles.card}><p>Carregando convite...</p></section></main>;
+    return <><AppBar /><main className={styles.page}><section className={styles.card}><p>Carregando convite...</p></section></main></>;
   }
 
   return (
-    <main className={styles.page}>
+    <><AppBar /><main className={styles.page}>
       <section className={styles.card}>
-        <p className={styles.eyebrow}>Convite para campanha</p>
         <h1>{preview.campaign.name}</h1>
         <p className={styles.description}>{preview.campaign.description || 'Uma nova aventura espera por você.'}</p>
         <dl className={styles.details}>
-          <div><dt>Mestre</dt><dd>{preview.inviter.name} · {preview.inviter.email}</dd></div>
+          <div><dt>Mestre</dt><dd>{preview.inviter.name} ({preview.inviter.email})</dd></div>
           <div><dt>Convite enviado para</dt><dd>{preview.inviteeEmail}</dd></div>
           <div><dt>Expira em</dt><dd>{new Date(preview.expiresAt).toLocaleDateString('pt-BR')}</dd></div>
         </dl>
@@ -70,6 +70,6 @@ export default function InvitePreviewPage() {
           <button className={styles.primaryButton} onClick={accept} disabled={submitting}>{submitting ? 'Aceitando...' : 'Aceitar convite'}</button>
         )}
       </section>
-    </main>
+    </main></>
   );
 }

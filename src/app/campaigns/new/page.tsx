@@ -4,6 +4,10 @@ import { useState } from 'react';
 import type { SystemType } from '@/types';
 import { SYSTEM_LABELS } from '@/types';
 import { campaignsApi } from '@/lib/api';
+import { AppBar } from '@/components/AppBar';
+import { DungeonPlan } from '@/components/DungeonPlan';
+import { Button } from '@/components/ui/Button';
+import { generatePlan } from '@/lib/dungeonPlan';
 import styles from './page.module.css';
 
 export const dynamic = 'force-dynamic';
@@ -36,12 +40,12 @@ export default function NewCampaignPage() {
   }
 
   return (
-    <main className={styles.page}>
-      <form className={styles.form} onSubmit={handleSubmit}>
+    <><AppBar /><main className={styles.page}>
+      <form onSubmit={handleSubmit}>
         <h1 className={styles.title}>Nova campanha</h1>
-        <p className={styles.subtitle}>Defina o essencial — você poderá ajustar tudo depois.</p>
+        <p className={styles.subtitle}>Defina o essencial. Tudo pode ser ajustado depois.</p>
 
-        {error && <div className={styles.error}>{error}</div>}
+        {error && <div className={styles.error} role="alert">{error}</div>}
 
         <div className={styles.field}>
           <label className={styles.label} htmlFor="name">Nome da campanha</label>
@@ -66,30 +70,27 @@ export default function NewCampaignPage() {
           />
         </div>
 
-        <div className={styles.field}>
-          <label className={styles.label}>Sistema</label>
+        <fieldset className={styles.field}>
+          <legend className={styles.label}>Sistema</legend>
           <div className={styles.systemGrid}>
-            {SYSTEMS.map((s) => (
-              <div
-                key={s}
-                className={`${styles.systemOption} ${system === s ? styles.systemOptionActive : ''}`}
-                onClick={() => setSystem(s)}
-              >
-                {SYSTEM_LABELS[s]}
-              </div>
+            {SYSTEMS.map((option) => (
+              <label key={option} className={styles.systemOption}>
+                <input type="radio" name="system" value={option} checked={system === option} onChange={() => setSystem(option)} />
+                {SYSTEM_LABELS[option]}
+              </label>
             ))}
           </div>
-        </div>
+        </fieldset>
 
         <div className={styles.actions}>
-          <button type="button" className={styles.cancelButton} onClick={() => window.location.assign('/')}>
-            Cancelar
-          </button>
-          <button type="submit" className={styles.submitButton} disabled={submitting || !name}>
-            {submitting ? 'Criando...' : 'Criar campanha'}
-          </button>
+          <Button type="submit" size="lg" loading={submitting} disabled={!name.trim()}>Criar campanha</Button>
+          <Button variant="ghost" size="lg" onClick={() => window.location.assign('/')}>Cancelar</Button>
         </div>
       </form>
-    </main>
+      <figure className={styles.preview}>
+        <DungeonPlan plan={generatePlan(name.trim() || 'Nova campanha', 3, 2)} id="previa" />
+        <figcaption><strong>{name.trim() || 'Sem nome ainda'}</strong>A planta da capa nasce do nome da campanha.</figcaption>
+      </figure>
+    </main></>
   );
 }

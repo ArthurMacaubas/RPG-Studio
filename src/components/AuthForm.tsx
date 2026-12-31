@@ -5,6 +5,9 @@ import { useRouter } from 'next/navigation';
 import { FormEvent, useState } from 'react';
 import { authApi } from '@/lib/api';
 import { withNext } from '@/lib/safeNextPath';
+import { BrandMark } from '@/components/BrandMark';
+import { DungeonPlan } from '@/components/DungeonPlan';
+import { generatePlan } from '@/lib/dungeonPlan';
 import styles from './AuthForm.module.css';
 
 export function AuthForm({ mode, next }: { mode: 'login' | 'register'; next: string }) {
@@ -37,8 +40,9 @@ export function AuthForm({ mode, next }: { mode: 'login' | 'register'; next: str
 
   return (
     <main className={styles.page}>
-      <section className={styles.card}>
-        <div className={styles.brand}>RPG Campaign Studio</div>
+      <div className={styles.scene}><DungeonPlan plan={generatePlan(isRegister ? 'registro' : 'entrada', 3, 3)} id="entrada" /></div>
+      <section className={styles.panel}><div className={styles.inner}>
+        <div className={styles.brand}><BrandMark />RPG Campaign Studio</div>
         <h1>{isRegister ? 'Criar sua conta' : 'Entrar na sua mesa'}</h1>
         <p className={styles.subtitle}>
           {isRegister ? 'Crie campanhas próprias e participe das campanhas dos seus amigos.' : 'Acesse suas campanhas e convites de jogador.'}
@@ -65,7 +69,7 @@ export function AuthForm({ mode, next }: { mode: 'login' | 'register'; next: str
           {isRegister ? 'Já possui uma conta?' : 'Ainda não possui uma conta?'}{' '}
           <Link href={withNext(isRegister ? '/login' : '/registro', next) as never}>{isRegister ? 'Entrar' : 'Cadastrar-se'}</Link>
         </p>
-      </section>
+      </div></section>
     </main>
   );
 }

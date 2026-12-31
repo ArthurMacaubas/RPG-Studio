@@ -15,8 +15,10 @@ import { PlayerCombatPanel } from '@/components/PlayerCombatPanel';
 import { PlayerRelationshipsPanel } from '@/components/PlayerRelationshipsPanel';
 import { PlayerBriefingTimeline } from '@/components/PlayerBriefingTimeline';
 import type { Attachment, CampaignFile, FileType, PublicCampaignData, SheetData } from '@/types';
-import { FILE_TYPE_LABELS, SYSTEM_LABELS } from '@/types';
+import { FILE_TYPE_LABELS } from '@/types';
 import { useDialog } from '@/hooks/useDialog';
+import { DungeonPlan } from '@/components/DungeonPlan';
+import { generatePlan } from '@/lib/dungeonPlan';
 import styles from './page.module.css';
 
 function isImageAttachment(attachment: Attachment) {
@@ -67,8 +69,8 @@ export default function AuthenticatedPlayerPage({ params, searchParams }: { para
 
   return <div className={styles.page}>
     <header className={styles.hero}>
-      {data.campaign.coverImage ? <img className={styles.cover} src={data.campaign.coverImage} alt="" /> : <div className={styles.mark}><BookOpen size={20} /></div>}
-      <div className={styles.heroCopy}><span className={styles.eyebrow}>{SYSTEM_LABELS[data.campaign.system]}</span><h1>{data.campaign.name}</h1><p>{data.campaign.description || 'Seu espaço de referência para a mesa. O conteúdo abaixo foi selecionado pelo Mestre.'}</p></div>
+      <div className={styles.heroCopy}><h1>{data.campaign.name}</h1><p>{data.campaign.description || 'Seu espaço de referência para a mesa. O conteúdo abaixo foi selecionado pelo Mestre.'}</p></div>
+      {data.campaign.coverImage ? <img className={styles.cover} src={data.campaign.coverImage} alt="" /> : <DungeonPlan plan={generatePlan(data.campaign.name, 4, 2)} id="capa" className={styles.cover} />}
     </header>
 
     <PlayerCombatPanel campaignId={params.id} />

@@ -3,8 +3,8 @@
 .linkButton { min-height: 32px; padding: 0 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); font-size: var(--font-size-caption); }
 .linkButton:hover, .openLink:hover, .quickLinks a:hover { color: var(--color-text); }
 .grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(280px, .75fr); gap: var(--space-4); align-items: start; }
-.timerCard { display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-5) var(--space-3); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); background: var(--color-surface-elevated); color: var(--color-accent); text-align: center; }
-.timerCard strong { color: var(--color-text); font-family: var(--font-mono); font-size: 1.9rem; font-variant-numeric: tabular-nums; }
+.timerCard { display: grid; justify-items: center; gap: var(--space-3); color: var(--color-accent); text-align: center; }
+.timerCard strong { color: var(--color-text); font-family: var(--font-display); font-size: clamp(3.25rem, 5vw, 4.5rem); font-weight: 600; line-height: .9; }
 .timerCard span { color: var(--color-text-faint); font-size: var(--font-size-caption); }
 .timerActions { display: flex; gap: 7px; margin-top: 5px; }
 .quickLinks { display: flex; gap: 11px; margin-top: var(--space-4); flex-wrap: wrap; font-size: var(--font-size-caption); }

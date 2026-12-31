@@ -97,6 +97,7 @@ export default function CampaignInvitesPage() {
   return (
     <div className={styles.page}>
       <PageHeader title="Convites e membros" description={`Convide jogadores e controle quem tem acesso.${pendingCount > 0 ? ` ${plural(pendingCount, 'convite aguarda', 'convites aguardam')} resposta.` : ''}`} />
+      <div className={styles.columns}>
       <section className={styles.panel}>
         <h2>Enviar convite</h2>
         <form onSubmit={createInvite} className={styles.form}>
@@ -107,6 +108,7 @@ export default function CampaignInvitesPage() {
         {lastLink && <div className={styles.generated}><strong>Envie este link ao jogador</strong><code>{lastLink}</code><button type="button" onClick={() => void copyLink()}>Copiar link</button></div>}
         {error && <p className={styles.error}>{error}</p>}
       </section>
+      <div>
       <section className={styles.panel}>
         <h2>Jogadores com acesso <span className={styles.sectionCount}>{members.length}</span></h2>
         {loading ? <p>Carregando...</p> : members.length === 0 ? <p>Nenhum jogador aceitou um convite ainda.</p> : <div className={styles.list}>{members.map((member) => <article key={member.id} className={styles.member}><div className={styles.memberInfo}><div className={styles.avatar}>{member.user.name.slice(0, 1).toUpperCase()}</div><div><strong>{member.user.name}</strong><span>{member.user.email} · entrou em {new Date(member.createdAt).toLocaleDateString('pt-BR')}</span></div></div><div className={styles.memberActions}><label className={styles.audienceLabel} title="Conexões marcadas como “Somente P1” aparecem só para quem está neste grupo.">Grupo de segredos<select value={member.audience ?? ''} onChange={(event) => void setAudience(member.userId, event.target.value ? event.target.value as CampaignMemberItem['audience'] : null)}><option value="">Nenhum</option><option value="P1">P1</option><option value="P2">P2</option><option value="P3">P3</option><option value="P4">P4</option></select></label><button type="button" className={styles.dangerButton} onClick={() => void removeMember(member.userId, member.user.name)}>Remover jogador</button></div></article>)}</div>}
@@ -115,6 +117,8 @@ export default function CampaignInvitesPage() {
         <h2>Convites enviados</h2>
         {loading ? <p>Carregando...</p> : invites.length === 0 ? <p>Nenhum convite enviado.</p> : <div className={styles.list}>{invites.map((invite) => <article key={invite.id} className={styles.invite}><div><strong>{invite.inviteeEmail}</strong><span>Enviado em {new Date(invite.createdAt).toLocaleDateString('pt-BR')} · expira em {new Date(invite.expiresAt).toLocaleDateString('pt-BR')}</span></div><div className={styles.row}><span className={`${styles.status} ${styles[invite.status.toLowerCase()]}`}>{STATUS_LABELS[invite.status]}</span>{invite.status === 'PENDING' && <button type="button" className={styles.dangerButton} onClick={() => void revoke(invite.id)}>Revogar</button>}</div></article>)}</div>}
       </section>
+      </div>
+      </div>
     </div>
   );
 }

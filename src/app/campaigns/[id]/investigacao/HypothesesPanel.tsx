@@ -247,7 +247,6 @@ export default function HypothesesPanel({ campaignId, boardFileIds, onFocusFile,
     <aside className={styles.panel} aria-label="Hipóteses e evidências">
       <div className={styles.panelHeader}>
         <div>
-          <p className={styles.eyebrow}><Lightbulb size={13} /> Raciocínio do Mestre</p>
           <h2>Hipóteses</h2>
         </div>
         <button className={styles.iconButton} type="button" onClick={() => setShowCreate((value) => !value)} aria-label="Criar hipótese" aria-expanded={showCreate}><Plus size={17} /></button>
@@ -295,7 +294,7 @@ export default function HypothesesPanel({ campaignId, boardFileIds, onFocusFile,
 
       {selected && (
         <section className={styles.detail} aria-labelledby="hypothesis-detail-title">
-          <div className={styles.detailHeading}><div><p className={styles.eyebrow}>Hipótese selecionada</p><h3 id="hypothesis-detail-title">{selected.title}</h3></div><span className={`${styles.statusBadge} ${styles[`status${selected.status}`]}`}>{STATUS_LABELS[selected.status]}</span></div>
+          <div className={styles.detailHeading}><div><h3 id="hypothesis-detail-title">{selected.title}</h3></div><span className={`${styles.statusBadge} ${styles[`status${selected.status}`]}`}>{STATUS_LABELS[selected.status]}</span></div>
           <div className={styles.detailFields}>
             <label>Título<input value={editTitle} onChange={(event) => setEditTitle(event.target.value)} maxLength={200} /></label>
             <label>Resumo<textarea value={editSummary} onChange={(event) => setEditSummary(event.target.value)} maxLength={4000} /></label>

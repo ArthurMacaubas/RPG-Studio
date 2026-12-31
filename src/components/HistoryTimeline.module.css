@@ -9,7 +9,7 @@
   gap: 10px;
   padding: 8px 0;
   border-bottom: 1px solid var(--color-border);
-  font-size: 12.5px;
+  font-size: var(--font-size-small);
 }
 
 .row:last-child {
@@ -35,14 +35,14 @@
 }
 
 .time {
-  font-family: var(--font-mono);
-  font-size: 11px;
+
+  font-size: var(--font-size-caption);
   color: var(--color-text-faint);
   margin-top: 2px;
 }
 
 .empty {
   color: var(--color-text-faint);
-  font-size: 12.5px;
+  font-size: var(--font-size-small);
   padding: 8px 0;
 }

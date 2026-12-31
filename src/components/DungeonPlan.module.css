@@ -1,0 +1,6 @@
+.plan { display: block; width: 100%; height: 100%; background: var(--map-rock); }
+.hatch { stroke: var(--map-hatch); stroke-width: .16; }
+.walls { fill: none; stroke: var(--map-wall); stroke-width: .34; stroke-linejoin: miter; }
+.floor { fill: var(--map-floor); }
+.grid { fill: none; stroke: var(--map-grid); stroke-width: .08; }
+.door { fill: var(--map-floor); stroke: var(--map-wall); stroke-width: .16; }

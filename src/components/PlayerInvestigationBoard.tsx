@@ -62,7 +62,7 @@ export function PlayerInvestigationBoard({ campaignId }: Props) {
   if (loading) return <div className={styles.page}><div className={styles.loading}>Carregando o quadro compartilhado...</div></div>;
 
   return <div className={styles.page}>
-    <header className={styles.header}><div><div className={styles.eyebrow}>Área do jogador · leitura compartilhada</div><h1>Quadro de Investigação</h1><p>Conexões liberadas pelo Mestre para orientar sua investigação. Arraste o espaço para navegar e clique em um cartão para abrir o conteúdo.</p></div><div className={styles.headerBadge}><BookOpen size={14} /> Somente leitura</div></header>
+    <header className={styles.header}><div><h1>Quadro de Investigação</h1><p>Conexões liberadas pelo Mestre para orientar sua investigação. Arraste o espaço para navegar e clique em um cartão para abrir o conteúdo.</p></div><div className={styles.headerBadge}><BookOpen size={14} /> Somente leitura</div></header>
     <div className={styles.toolbar}><span>{plural(nodes.length, 'cartão', 'cartões')} · {plural(edges.length, 'conexão', 'conexões')}</span><div className={styles.toolbarActions}><button type="button" onClick={() => zoomBy(-0.1)} aria-label="Diminuir zoom"><ZoomOut size={14} /></button><strong>{Math.round(zoom * 100)}%</strong><button type="button" onClick={() => zoomBy(0.1)} aria-label="Aumentar zoom"><ZoomIn size={14} /></button><button type="button" onClick={() => fit(nodes, { width: NODE_WIDTH, height: NODE_HEIGHT })} aria-label="Ver todos os cartões"><Maximize size={14} /></button></div></div>
     <div ref={attach} className={styles.canvas} onPointerDownCapture={onPointerDownCapture}>
       {nodes.length === 0 && <div className={styles.empty}>O Mestre ainda não publicou pistas no quadro.</div>}

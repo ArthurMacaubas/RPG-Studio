@@ -1,0 +1,11 @@
+.map { position: relative; overflow: hidden; aspect-ratio: 48 / 26; border-radius: var(--radius-lg); }
+.room { position: absolute; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px; color: var(--color-text); text-align: center; text-decoration: none; transition: background var(--transition-fast), box-shadow var(--transition-fast); }
+.label { font-size: clamp(.75rem, 1.25vw, 1rem); font-weight: var(--font-weight-semibold); line-height: 1.1; }
+.count { font-family: var(--font-display); font-size: clamp(1.35rem, 3vw, 2.5rem); font-weight: 600; line-height: .9; }
+.none { font-family: var(--font-body); font-size: clamp(.75rem, 1vw, .875rem); font-weight: 400; color: var(--color-text-muted); }
+/* A tocha: a sala sob o cursor ou o foco se acende. */
+.room:hover, .room:focus-visible { background: var(--color-torch); box-shadow: 0 0 44px 6px color-mix(in srgb, var(--color-torch) 48%, transparent); color: #10233f; outline: none; }
+.room:hover .none, .room:focus-visible .none { color: inherit; }
+.room:focus-visible { outline: 3px solid var(--color-text); outline-offset: 2px; z-index: 1; }
+.roomEmpty { background: color-mix(in srgb, var(--map-rock) 62%, transparent); }
+@media (max-width: 640px) { .map { aspect-ratio: 48 / 44; } }

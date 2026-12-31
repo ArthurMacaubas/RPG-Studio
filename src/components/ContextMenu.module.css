@@ -4,7 +4,7 @@
   background: var(--color-surface-raised);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-panel);
+
   padding: 5px;
   z-index: 200;
 }
@@ -20,7 +20,7 @@
   background: transparent;
   border: none;
   color: var(--color-text);
-  font-size: 12.5px;
+  font-size: var(--font-size-small);
   cursor: pointer;
 }
 
