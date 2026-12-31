@@ -1,5 +1,6 @@
 import { randomBytes, createHash } from 'node:crypto';
 import { prisma } from '@/lib/prisma';
+import { PublicApiError } from '@/lib/apiErrors';
 import { assertCampaignRole } from '@/lib/access';
 import { requireUser } from '@/lib/auth';
 import { recordAudit } from '@/services/auditService';
@@ -14,8 +15,11 @@ function normalizeEmail(email: string) {
   return email.trim().toLowerCase();
 }
 
-function inviteError(message: string, status: number) {
-  return Object.assign(new Error(message), { status });
+const INVITE_ERROR_CODES = { 403: 'ACCESS_DENIED', 404: 'RESOURCE_NOT_FOUND', 409: 'CONFLICT', 410: 'RESOURCE_NOT_FOUND', 422: 'INVALID_REFERENCE' } as const;
+
+/** As mensagens deste serviço são escritas para quem usa o convite e podem ser exibidas. */
+function inviteError(message: string, status: keyof typeof INVITE_ERROR_CODES) {
+  return new PublicApiError(status, INVITE_ERROR_CODES[status], message);
 }
 
 const inviteInclude = {

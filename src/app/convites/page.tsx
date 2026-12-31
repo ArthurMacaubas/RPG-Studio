@@ -39,7 +39,7 @@ export default function ReceivedInvitesPage() {
   }
 
   if (authenticated === false) {
-    return <main className={styles.page}><section className={styles.card}><p className={styles.eyebrow}>Convites</p><h1>Entre para ver seus convites</h1><p className={styles.description}>Faça login com o e-mail que recebeu o convite para participar de uma campanha.</p><div className={styles.actions}><Link href={'/login' as never} className={styles.primaryButton}>Entrar</Link><Link href={'/registro' as never} className={styles.secondaryButton}>Criar conta</Link></div></section></main>;
+    return <main className={styles.page}><section className={styles.card}><p className={styles.eyebrow}>Convites</p><h1>Entre para ver seus convites</h1><p className={styles.description}>Faça login com o e-mail que recebeu o convite para participar de uma campanha.</p><div className={styles.actions}><Link href={'/login?next=/convites' as never} className={styles.primaryButton}>Entrar</Link><Link href={'/registro?next=/convites' as never} className={styles.secondaryButton}>Criar conta</Link></div></section></main>;
   }
 
   return (
@@ -60,6 +60,7 @@ export default function ReceivedInvitesPage() {
             ))}
           </div>
         )}
+        <div className={styles.actions}><Link href="/" className={styles.secondaryButton}>Voltar às campanhas</Link></div>
       </section>
     </main>
   );

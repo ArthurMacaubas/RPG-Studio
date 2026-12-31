@@ -28,3 +28,5 @@
 
 @media (max-width: 760px) { .header { align-items: flex-start; flex-direction: column; } .actions { justify-content: flex-start; } }
 @media (max-width: 480px) { .page { padding-inline: 16px; } .grid { grid-template-columns: 1fr; } }
+.invitesLink { color: var(--color-text-muted); font-size: 12px; font-weight: 700; text-underline-offset: 3px; }
+.invitesLink:hover { color: var(--color-accent); }

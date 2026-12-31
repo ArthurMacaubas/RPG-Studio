@@ -48,10 +48,11 @@ export interface Campaign {
   ownerId: string;
   createdAt: string;
   updatedAt: string;
+  /** Ausente para jogadores: revelaria quanto conteúdo o Mestre ainda não publicou. */
   _count?: {
     files: number;
     sessions: number;
-  };
+  } | null;
 }
 
 export interface Tag {

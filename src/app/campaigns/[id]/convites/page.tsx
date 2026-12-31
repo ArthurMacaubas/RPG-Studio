@@ -1,10 +1,11 @@
 'use client';
 
-import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { CampaignInviteItem, CampaignMemberItem, invitesApi, membersApi } from '@/lib/api';
 import styles from './page.module.css';
+
+const STATUS_LABELS: Record<CampaignInviteItem['status'], string> = { PENDING: 'Pendente', ACCEPTED: 'Aceito', EXPIRED: 'Expirado', REVOKED: 'Revogado' };
 
 export default function CampaignInvitesPage() {
   const campaignId = useParams<{ id: string }>()?.id ?? '';
@@ -90,7 +91,6 @@ export default function CampaignInvitesPage() {
     <main className={styles.page}>
       <div className={styles.header}>
         <div><p className={styles.eyebrow}>Membros da campanha</p><h1>Convites</h1><p className={styles.subtitle}>Envie acesso de jogador e controle convites desta campanha. {pendingCount} pendente(s).</p></div>
-        <Link href={`/campaigns/${campaignId}`} className={styles.backLink}>Voltar à campanha</Link>
       </div>
       <section className={styles.panel}>
         <h2>Enviar convite</h2>
@@ -99,7 +99,7 @@ export default function CampaignInvitesPage() {
           <label>Validade<select value={expiresInDays} onChange={(event) => setExpiresInDays(event.target.value)}><option value="7">7 dias</option><option value="14">14 dias</option><option value="30">30 dias</option></select></label>
           <button type="submit" disabled={submitting}>{submitting ? 'Gerando...' : 'Gerar convite'}</button>
         </form>
-        {lastLink && <div className={styles.generated}><strong>Link pronto para compartilhar</strong><code>{lastLink}</code><button type="button" onClick={() => void copyLink()}>Copiar link</button></div>}
+        {lastLink && <div className={styles.generated}><strong>Envie este link ao jogador</strong><code>{lastLink}</code><button type="button" onClick={() => void copyLink()}>Copiar link</button></div>}
         {error && <p className={styles.error}>{error}</p>}
       </section>
       <section className={styles.panel}>
@@ -108,7 +108,7 @@ export default function CampaignInvitesPage() {
       </section>
       <section className={styles.panel}>
         <h2>Histórico</h2>
-        {loading ? <p>Carregando...</p> : invites.length === 0 ? <p>Nenhum convite enviado.</p> : <div className={styles.list}>{invites.map((invite) => <article key={invite.id} className={styles.invite}><div><strong>{invite.inviteeEmail}</strong><span>Enviado em {new Date(invite.createdAt).toLocaleDateString('pt-BR')} · expira em {new Date(invite.expiresAt).toLocaleDateString('pt-BR')}</span></div><div className={styles.row}><span className={`${styles.status} ${styles[invite.status.toLowerCase()]}`}>{invite.status}</span>{invite.status === 'PENDING' && <button type="button" className={styles.dangerButton} onClick={() => void revoke(invite.id)}>Revogar</button>}</div></article>)}</div>}
+        {loading ? <p>Carregando...</p> : invites.length === 0 ? <p>Nenhum convite enviado.</p> : <div className={styles.list}>{invites.map((invite) => <article key={invite.id} className={styles.invite}><div><strong>{invite.inviteeEmail}</strong><span>Enviado em {new Date(invite.createdAt).toLocaleDateString('pt-BR')} · expira em {new Date(invite.expiresAt).toLocaleDateString('pt-BR')}</span></div><div className={styles.row}><span className={`${styles.status} ${styles[invite.status.toLowerCase()]}`}>{STATUS_LABELS[invite.status]}</span>{invite.status === 'PENDING' && <button type="button" className={styles.dangerButton} onClick={() => void revoke(invite.id)}>Revogar</button>}</div></article>)}</div>}
       </section>
     </main>
   );

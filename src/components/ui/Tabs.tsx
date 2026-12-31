@@ -4,9 +4,9 @@ import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'rea
 import styles from './Tabs.module.css';
 
 /** Todas as abas continuam montadas: trocar de aba não descarta texto digitado. */
-export function Tabs({ label, tabs }: { label: string; tabs: { id: string; label: string; content: ReactNode }[] }) {
+export function Tabs({ label, tabs, initialId }: { label: string; initialId?: string; tabs: { id: string; label: string; content: ReactNode }[] }) {
   const baseId = useId();
-  const [activeId, setActiveId] = useState(tabs[0]?.id);
+  const [activeId, setActiveId] = useState(initialId ?? tabs[0]?.id);
   const listRef = useRef<HTMLDivElement>(null);
 
   function onKeyDown(event: KeyboardEvent) {

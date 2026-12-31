@@ -12,7 +12,7 @@ import { useDebounce } from '@/hooks/useDebounce';
 import { useSelection } from '@/hooks/useSelection';
 import type { CampaignFile, ExplorerScope, FileType, SortField, Tag, ViewMode } from '@/types';
 import { FILE_TYPE_LABELS } from '@/types';
-import { LIBRARY_TYPES, OTHER_LIBRARY_TYPES, parseLibraryType } from '@/lib/campaignNavigation';
+import { LIBRARY_TYPES, OTHER_LIBRARY_TYPES, libraryHref, parseLibraryType } from '@/lib/campaignNavigation';
 import styles from './FileExplorer.module.css';
 
 interface FileExplorerProps {
@@ -44,6 +44,15 @@ export function FileExplorer({ campaignId, scope, fixedType, title }: FileExplor
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
   const [loading, setLoading] = useState(true);
   const [showNewModal, setShowNewModal] = useState(false);
+  const wantsNew = searchParams?.get('novo') === '1';
+
+  useEffect(() => {
+    if (!wantsNew) return;
+    setShowNewModal(true);
+    // Sem o parâmetro, recarregar ou voltar não reabre a janela.
+    router.replace(libraryHref(campaignId, activeType) as never);
+  }, [wantsNew, router, campaignId, activeType]);
+
   const [menu, setMenu] = useState<{ x: number; y: number; file: CampaignFile } | null>(null);
 
   const { selected, toggle, selectOnly, clear, count } = useSelection();

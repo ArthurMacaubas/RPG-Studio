@@ -22,14 +22,15 @@ export default async function HomePage() {
     <main className={styles.page}>
       <div className={styles.header}>
         <div>
-          <span className={styles.eyebrow}>Mesa do Mestre</span>
+          <span className={styles.eyebrow}>RPG Campaign Studio</span>
           <h1 className={styles.title}>Suas campanhas</h1>
           <p className={styles.subtitle}>
-            Crie, organize e execute suas campanhas de RPG em um só lugar.
+            As mesas que você mestra e aquelas em que joga.
           </p>
         </div>
         <div className={styles.actions}>
           <SessionControls userName={user.name} />
+          <Link href="/convites" className={styles.invitesLink}>Convites recebidos</Link>
           <Link href="/campaigns/new" className={styles.newButton}>
           <Plus size={16} />
             Nova campanha
@@ -40,7 +41,7 @@ export default async function HomePage() {
       {campaigns.length === 0 ? (
         <div className={styles.emptyState}>
           <h3>Nenhuma campanha ainda</h3>
-          <p>Comece criando sua primeira campanha para desbloquear o Dashboard, Arquivos e o Compilador.</p>
+          <p>Crie uma campanha para mestrar ou abra seus convites para entrar na mesa de alguém.</p>
         </div>
       ) : (
         <div className={styles.grid}>
@@ -52,8 +53,8 @@ export default async function HomePage() {
                 <div className={styles.cardDescription}>{campaign.description}</div>
               )}
               <div className={styles.cardMeta}>
-                <span>{campaign._count.files} arquivos</span>
-                <span>{campaign._count.sessions} sessões</span>
+                <span>{campaign.role === 'OWNER' ? 'Mestre' : 'Jogador'}</span>
+                {campaign._count && <><span>{campaign._count.files} arquivos</span><span>{campaign._count.sessions} sessões</span></>}
               </div>
             </Link>
           ))}

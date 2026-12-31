@@ -5,5 +5,8 @@
 .crumbs a { overflow: hidden; color: var(--color-text); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
 .crumbs a:hover { color: var(--color-accent); }
 .crumbs span { overflow: hidden; color: var(--color-text-muted); text-overflow: ellipsis; white-space: nowrap; }
+.tools { display: flex; flex-shrink: 0; align-items: center; gap: var(--space-3); }
+.search { display: inline-flex; min-height: 34px; align-items: center; gap: 7px; padding: 0 11px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text-muted); font-size: var(--font-size-small); cursor: pointer; }
+.search:hover { border-color: var(--color-accent); color: var(--color-text); }
 
-@media (max-width: 720px) { .header { min-height: 64px; padding: var(--space-3) var(--space-4) var(--space-3) 64px; } .product { display: none; } .crumbs { margin-top: 0; font-size: .9375rem; } }
+@media (max-width: 720px) { .header { min-height: 64px; padding: var(--space-3) var(--space-4) var(--space-3) 64px; } .product { display: none; } .crumbs { margin-top: 0; font-size: .9375rem; } .search span { display: none; } }

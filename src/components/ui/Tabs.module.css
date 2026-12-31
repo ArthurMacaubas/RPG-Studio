@@ -3,4 +3,4 @@
 .tab:hover { color: var(--color-text); }
 .tab:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
 .tabActive { background: var(--color-accent-muted); color: var(--color-accent); }
-.content { display: grid; gap: var(--space-4); }
+.content { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
