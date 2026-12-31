@@ -28,6 +28,16 @@ Abra http://localhost:3000. Se `npx prisma generate` falhar por causa de
 em uma rede sem essa restrição — é só para baixar os engines do Prisma, o
 schema em si não muda.
 
+## Navegação do Mestre
+
+O menu tem seis destinos: Visão geral, Biblioteca, Investigação, Sessões,
+Jogadores e Configurações. O mapa fica em `src/lib/campaignNavigation.ts`; rotas
+novas de campanha precisam entrar nele (há um teste que cobra isso). As rotas
+antigas por tipo, como `/npcs`, redirecionam para `/arquivos?tipo=NPC`.
+
+Em Sessões, **Preparar** edita o planejamento e **Jogar** mostra os objetivos, o
+roteiro e o checklist dele. Os arquivos do tipo Sessão continuam na Biblioteca.
+
 ## V14 — Segurança de acesso e consistência de visibilidade
 
 A V14 reforça os fluxos de autenticação e convites sem substituir a
