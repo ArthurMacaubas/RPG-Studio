@@ -1,0 +1,42 @@
+import { existsSync, readdirSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { CAMPAIGN_SECTIONS, libraryHref, parseLibraryType, resolveSection } from './campaignNavigation';
+
+const at = (route: string) => resolveSection(`/campaigns/c1${route}`, 'c1');
+
+describe('navegação da campanha', () => {
+  it('oferece seis destinos ao Mestre', () => {
+    expect(CAMPAIGN_SECTIONS.map((section) => section.label)).toEqual(['Visão geral', 'Biblioteca', 'Investigação', 'Sessões', 'Jogadores', 'Configurações']);
+  });
+
+  it('coloca cada rota existente em uma seção', () => {
+    const root = path.resolve(__dirname, '../app/campaigns/[id]');
+    const routes = readdirSync(root).filter((name) => statSync(path.join(root, name)).isDirectory() && existsSync(path.join(root, name, 'page.tsx')));
+    expect(routes.length).toBeGreaterThan(15);
+    for (const route of routes) expect(at(`/${route}`).section?.id, route).toBeTruthy();
+  });
+
+  it('identifica seção e aba, sem confundir prefixos', () => {
+    expect(at('').section?.id).toBe('overview');
+    expect(at('/lixeira')).toMatchObject({ section: { id: 'library' }, tabHref: '/lixeira' });
+    expect(at('/sala')).toMatchObject({ section: { id: 'sessions' }, tabHref: '/sala' });
+    expect(at('/jogador/investigacao')).toMatchObject({ section: { id: 'players' }, tabHref: '/jogador' });
+    expect(at('/importar-exportar').section?.id).toBe('settings');
+    expect(at('/desconhecida').section).toBeNull();
+  });
+
+  it('mantém o menu em Biblioteca dentro de uma ficha, sem aba ativa', () => {
+    expect(at('/arquivos/f1')).toMatchObject({ section: { id: 'library' }, tabHref: null });
+  });
+
+  it('valida o tipo recebido pela URL', () => {
+    expect(parseLibraryType('NPC')).toBe('NPC');
+    expect(parseLibraryType('SESSION')).toBe('SESSION');
+    expect(parseLibraryType('npc')).toBeUndefined();
+    expect(parseLibraryType('toString')).toBeUndefined();
+    expect(parseLibraryType(null)).toBeUndefined();
+    expect(libraryHref('c1', 'CLUE')).toBe('/campaigns/c1/arquivos?tipo=CLUE');
+    expect(libraryHref('c1')).toBe('/campaigns/c1/arquivos');
+  });
+});

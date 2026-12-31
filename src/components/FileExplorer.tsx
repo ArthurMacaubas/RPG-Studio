@@ -1,18 +1,18 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Plus, Search, LayoutGrid, List, Archive, Trash2, Star, StarOff, Copy, RotateCcw, X } from 'lucide-react';
 import { FileCard } from './FileCard';
 import { FileListRow } from './FileListRow';
 import { NewFileModal } from './NewFileModal';
 import { ContextMenu, type ContextMenuAction } from './ContextMenu';
-import { Breadcrumb } from './Breadcrumb';
 import { filesApi, tagsApi } from '@/lib/api';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useSelection } from '@/hooks/useSelection';
 import type { CampaignFile, ExplorerScope, FileType, SortField, Tag, ViewMode } from '@/types';
 import { FILE_TYPE_LABELS } from '@/types';
+import { LIBRARY_TYPES, OTHER_LIBRARY_TYPES, parseLibraryType } from '@/lib/campaignNavigation';
 import styles from './FileExplorer.module.css';
 
 interface FileExplorerProps {
@@ -20,7 +20,6 @@ interface FileExplorerProps {
   scope: ExplorerScope;
   fixedType?: FileType;
   title: string;
-  breadcrumb: { label: string; href?: string }[];
 }
 
 const SORT_OPTIONS: { value: SortField; label: string }[] = [
@@ -30,8 +29,12 @@ const SORT_OPTIONS: { value: SortField; label: string }[] = [
   { value: 'type', label: 'Tipo' }
 ];
 
-export function FileExplorer({ campaignId, scope, fixedType, title, breadcrumb }: FileExplorerProps) {
+export function FileExplorer({ campaignId, scope, fixedType, title }: FileExplorerProps) {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const activeType = fixedType ?? parseLibraryType(searchParams?.get('tipo'));
+  const latestLoad = useRef(0);
   const [files, setFiles] = useState<CampaignFile[]>([]);
   const [tags, setTags] = useState<Tag[]>([]);
   const [activeTagIds, setActiveTagIds] = useState<string[]>([]);
@@ -46,28 +49,37 @@ export function FileExplorer({ campaignId, scope, fixedType, title, breadcrumb }
   const { selected, toggle, selectOnly, clear, count } = useSelection();
 
   const load = useCallback(async () => {
+    const current = ++latestLoad.current;
     setLoading(true);
     try {
       const [fileResults, tagResults] = await Promise.all([
         filesApi.list(campaignId, {
           scope,
-          type: fixedType,
+          type: activeType,
           search: debouncedSearch || undefined,
           tagIds: activeTagIds.length ? activeTagIds : undefined,
           sort
         }),
         tagsApi.list(campaignId)
       ]);
+      // Uma resposta antiga não pode substituir o filtro escolhido depois dela.
+      if (current !== latestLoad.current) return;
       setFiles(fileResults);
       setTags(tagResults);
     } finally {
-      setLoading(false);
+      if (current === latestLoad.current) setLoading(false);
     }
-  }, [campaignId, scope, fixedType, debouncedSearch, activeTagIds, sort]);
+  }, [campaignId, scope, activeType, debouncedSearch, activeTagIds, sort]);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  function selectType(type?: FileType) {
+    // Itens fora do filtro ficariam selecionados sem aparecer na tela.
+    clear();
+    window.history.replaceState(null, '', type ? `${pathname}?tipo=${type}` : pathname);
+  }
 
   function openFile(file: CampaignFile) {
     router.push(`/campaigns/${campaignId}/arquivos/${file.id}` as never);
@@ -128,18 +140,18 @@ export function FileExplorer({ campaignId, scope, fixedType, title, breadcrumb }
   }
 
   const emptyCopy = useMemo(() => {
+    if (activeType && scope !== 'active') return { title: 'Nenhum resultado', body: 'Escolha “Todos” para ver os outros tipos.' };
     if (scope === 'trash') return { title: 'Lixeira vazia', body: 'Itens excluídos aparecem aqui até serem removidos definitivamente.' };
     if (scope === 'archived') return { title: 'Nada arquivado', body: 'Arquive itens pelo menu de ações para tirá-los da visualização principal.' };
     if (debouncedSearch || activeTagIds.length) return { title: 'Nenhum resultado', body: 'Ajuste a busca ou os filtros de tag.' };
     return {
-      title: fixedType ? `Nenhum ${FILE_TYPE_LABELS[fixedType].toLowerCase()} ainda` : 'Nenhum arquivo ainda',
+      title: activeType ? `Nada em ${FILE_TYPE_LABELS[activeType]} ainda` : 'Nenhum arquivo ainda',
       body: 'Crie o primeiro pelo botão acima.'
     };
-  }, [scope, debouncedSearch, activeTagIds, fixedType]);
+  }, [scope, debouncedSearch, activeTagIds, activeType]);
 
   return (
     <div className={styles.page}>
-      <Breadcrumb items={breadcrumb} />
       <div className={styles.headerRow}>
         <h1 className={styles.title}>{title}</h1>
         {scope === 'active' && (
@@ -149,6 +161,24 @@ export function FileExplorer({ campaignId, scope, fixedType, title, breadcrumb }
           </button>
         )}
       </div>
+
+      {!fixedType && (
+        <div className={styles.typeRow} role="group" aria-label="Filtrar por tipo">
+          <button type="button" className={`${styles.typeChip} ${!activeType ? styles.typeChipActive : ''}`} aria-pressed={!activeType} onClick={() => selectType()}>Todos</button>
+          {LIBRARY_TYPES.map(({ type, label }) => (
+            <button type="button" key={type} className={`${styles.typeChip} ${activeType === type ? styles.typeChipActive : ''}`} aria-pressed={activeType === type} onClick={() => selectType(type)}>{label}</button>
+          ))}
+          <select
+            className={`${styles.typeChip} ${OTHER_LIBRARY_TYPES.some(({ type }) => type === activeType) ? styles.typeChipActive : ''}`}
+            aria-label="Outros tipos"
+            value={OTHER_LIBRARY_TYPES.some(({ type }) => type === activeType) ? activeType : ''}
+            onChange={(event) => selectType(parseLibraryType(event.target.value))}
+          >
+            <option value="">Outros tipos</option>
+            {OTHER_LIBRARY_TYPES.map(({ type, label }) => <option key={type} value={type}>{label}</option>)}
+          </select>
+        </div>
+      )}
 
       <div className={styles.toolbar}>
         <div className={styles.searchWrap}>
@@ -287,7 +317,7 @@ export function FileExplorer({ campaignId, scope, fixedType, title, breadcrumb }
       {showNewModal && (
         <NewFileModal
           campaignId={campaignId}
-          defaultType={fixedType}
+          defaultType={activeType}
           onClose={() => setShowNewModal(false)}
           onCreated={(file) => {
             setShowNewModal(false);

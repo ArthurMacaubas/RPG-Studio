@@ -14,7 +14,7 @@ const ROUTE_LABELS: Record<string, string> = {
 function resolveLocation(pathname: string, campaignId: string) {
   const relative = pathname.replace(`/campaigns/${campaignId}`, '').split('/').filter(Boolean);
   if (relative.length === 0) return 'Visão geral';
-  if (relative[0] === 'arquivos' && relative[1]) return 'Editor de entidade';
+  if (relative[0] === 'arquivos' && relative[1]) return 'Ficha';
   return ROUTE_LABELS[relative.at(-1) ?? ''] ?? 'Campanha';
 }
 

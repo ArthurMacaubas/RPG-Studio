@@ -1,13 +1,6 @@
-import { FileExplorer } from '@/components/FileExplorer';
+import { redirect } from 'next/navigation';
+import { libraryHref } from '@/lib/campaignNavigation';
 
 export default function DocumentosPage({ params }: { params: { id: string } }) {
-  return (
-    <FileExplorer
-      campaignId={params.id}
-      scope="active"
-      fixedType="DOCUMENT"
-      title="Documentos"
-      breadcrumb={[{ label: 'Campanha', href: `/campaigns/${params.id}` }, { label: 'Documentos' }]}
-    />
-  );
+  redirect(libraryHref(params.id, 'DOCUMENT'));
 }

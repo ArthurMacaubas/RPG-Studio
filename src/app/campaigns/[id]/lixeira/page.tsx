@@ -6,7 +6,6 @@ export default function LixeiraPage({ params }: { params: { id: string } }) {
       campaignId={params.id}
       scope="trash"
       title="Lixeira"
-      breadcrumb={[{ label: 'Campanha', href: `/campaigns/${params.id}` }, { label: 'Lixeira' }]}
     />
   );
 }
