@@ -31,6 +31,7 @@ vi.mock('@/services/auditService', () => ({ recordAudit: mocks.recordAudit }));
 vi.mock('./historyService', () => ({ logHistory: mocks.logHistory }));
 vi.mock('./favoriteFolderService', () => ({ favoriteFolderService: { create: vi.fn(), addFile: vi.fn() } }));
 vi.mock('@/lib/publicationPolicy', () => ({
+  contentMatchWhere: () => ({}),
   getViewerContext: mocks.getViewerContext,
   publishedFileWhere: mocks.publishedFileWhere,
   publicationSelect: { file: {} }
@@ -61,7 +62,7 @@ describe('fileService publication boundary', () => {
     const { where, select } = mocks.campaignFileFindMany.mock.calls[0]![0];
     expect(where.AND[0]).toEqual(policy);
     expect(where.OR).toBeUndefined();
-    expect(select.data).toBeUndefined();
+    expect(select.data).toBeFalsy();
   });
 
   it('nega leitura direta de arquivo que não pertence à projeção publicada do jogador', async () => {

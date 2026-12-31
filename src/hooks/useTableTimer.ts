@@ -19,9 +19,12 @@ export function parseTimer(raw: string | null): Stored {
   }
 }
 
-/** Tempo de mesa medido pelo relógio: continua certo ao trocar de página ou bloquear o celular. */
-export function useTableTimer(campaignId: string) {
-  const key = `rpg-studio:tempo-de-mesa:${campaignId}`;
+/**
+ * Tempo de mesa medido pelo relógio: continua certo ao trocar de página ou bloquear o celular.
+ * `spent` é o que as cenas concluídas já somam: aberta em outro aparelho, a contagem parte daí.
+ */
+export function useTableTimer(sessionId: string, spent = 0) {
+  const key = `rpg-studio:tempo-de-mesa:${sessionId}`;
   const [timer, setTimer] = useState<Stored>(EMPTY);
   const [now, setNow] = useState(0);
   const running = timer.startedAt !== null;
@@ -45,8 +48,8 @@ export function useTableTimer(campaignId: string) {
 
   return {
     running,
-    elapsed: elapsedSeconds(timer, now),
-    toggle: () => save(running ? { elapsed: elapsedSeconds(timer, Date.now()), startedAt: null } : { ...timer, startedAt: Date.now() }),
+    elapsed: Math.max(spent, elapsedSeconds(timer, now)),
+    toggle: () => save(running ? { elapsed: elapsedSeconds(timer, Date.now()), startedAt: null } : { elapsed: Math.max(spent, timer.elapsed), startedAt: Date.now() }),
     reset: () => save(EMPTY)
   };
 }

@@ -148,7 +148,7 @@ export const combatService = {
       },
       include: encounterInclude
     });
-    void recordAudit({ campaignId, actorId: access.user.id, action: 'COMBAT_ENCOUNTER_CREATED', entityType: 'CombatEncounter', entityId: encounter.id, metadata: { participants: encounter.participants.length, sessionId: encounter.sessionId } }).catch(() => undefined);
+    void recordAudit({ campaignId, actorId: access.user.id, action: 'COMBAT_ENCOUNTER_CREATED', entityType: 'CombatEncounter', entityId: encounter.id, metadata: { name: encounter.name, participants: encounter.participants.length, sessionId: encounter.sessionId } }).catch(() => undefined);
     return encounter;
   },
 
@@ -165,7 +165,7 @@ export const combatService = {
       if (turnIndex === null) throw new DomainError('Nenhum participante está de pé para começar o combate.');
       await tx.combatEncounter.update({ where: { id: encounterId }, data: { status: CombatEncounterStatus.IN_PROGRESS, round: 1, turnIndex, startedAt: new Date(), endedAt: null } });
     });
-    void recordAudit({ campaignId, actorId: access.user.id, action: 'COMBAT_STARTED', entityType: 'CombatEncounter', entityId: encounterId }).catch(() => undefined);
+    void recordAudit({ campaignId, actorId: access.user.id, action: 'COMBAT_STARTED', entityType: 'CombatEncounter', entityId: encounterId, metadata: { name: updated.name } }).catch(() => undefined);
     return updated;
   },
 
@@ -177,7 +177,7 @@ export const combatService = {
       if (!next.hasActiveParticipant) throw new DomainError('Não há participantes de pé para avançar o turno.');
       await tx.combatEncounter.update({ where: { id: encounterId }, data: { turnIndex: next.turnOrder, round: next.round } });
     });
-    void recordAudit({ campaignId, actorId: access.user.id, action: 'COMBAT_TURN_ADVANCED', entityType: 'CombatEncounter', entityId: encounterId, metadata: { round: updated.round, turnOrder: updated.turnIndex } }).catch(() => undefined);
+    void recordAudit({ campaignId, actorId: access.user.id, action: 'COMBAT_TURN_ADVANCED', entityType: 'CombatEncounter', entityId: encounterId, metadata: { round: updated.round, turnOrder: updated.turnIndex, name: updated.participants.find((participant) => participant.turnOrder === updated.turnIndex)?.name ?? null } }).catch(() => undefined);
     return updated;
   },
 
@@ -197,7 +197,7 @@ export const combatService = {
       assertOpen(encounter);
       await tx.combatEncounter.update({ where: { id: encounterId }, data: { status: CombatEncounterStatus.ENDED, endedAt: new Date() } });
     });
-    void recordAudit({ campaignId, actorId: access.user.id, action: 'COMBAT_ENDED', entityType: 'CombatEncounter', entityId: encounterId, metadata: { round: updated.round } }).catch(() => undefined);
+    void recordAudit({ campaignId, actorId: access.user.id, action: 'COMBAT_ENDED', entityType: 'CombatEncounter', entityId: encounterId, metadata: { round: updated.round, name: updated.name } }).catch(() => undefined);
     return updated;
   },
 
@@ -263,9 +263,9 @@ export const combatService = {
         await saveOrder(tx, encounter, participants, { turnOrder: encounter.turnIndex, round: encounter.round });
       }
     });
-    const isDefeated = updated.participants.find((participant) => participant.id === participantId)?.isDefeated ?? false;
+    const participant = updated.participants.find((item) => item.id === participantId);
     if (sourceFileId && input.hitPointDelta !== undefined) void logHistory(sourceFileId, 'combat_hp_changed', `HP alterado em ${input.hitPointDelta > 0 ? '+' : ''}${input.hitPointDelta}`, access.user.id).catch(() => undefined);
-    void recordAudit({ campaignId, actorId: access.user.id, action: input.hitPointDelta === undefined ? 'COMBAT_PARTICIPANT_UPDATED' : 'COMBAT_HP_CHANGED', entityType: 'CombatParticipant', entityId: participantId, metadata: { encounterId, hitPointDelta: input.hitPointDelta ?? null, isDefeated } }).catch(() => undefined);
+    void recordAudit({ campaignId, actorId: access.user.id, action: input.hitPointDelta === undefined ? 'COMBAT_PARTICIPANT_UPDATED' : 'COMBAT_HP_CHANGED', entityType: 'CombatParticipant', entityId: participantId, metadata: { encounterId, name: participant?.name ?? null, hitPointDelta: input.hitPointDelta ?? null, isDefeated: participant?.isDefeated ?? false } }).catch(() => undefined);
     return updated;
   },
 

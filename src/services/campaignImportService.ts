@@ -1,3 +1,4 @@
+import { isStorableCover } from '@/lib/cover';
 import { randomBytes } from 'crypto';
 import type { Prisma } from '@prisma/client';
 import type {
@@ -117,7 +118,7 @@ export async function importCampaign(ownerId: string, input: unknown, options: {
         name: document.campaign.name,
         description: document.campaign.description,
         system: document.campaign.system,
-        coverImage: document.campaign.coverImage,
+        coverImage: isStorableCover(document.campaign.coverImage ?? '') ? document.campaign.coverImage : null,
         ownerId
       }
     });

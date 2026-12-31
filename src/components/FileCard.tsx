@@ -2,17 +2,16 @@
 
 import Link from 'next/link';
 import { Star, MoreHorizontal } from 'lucide-react';
-import { FileTypeIcon } from './fileTypeIcon';
+import { TypeLabel } from './TypeLabel';
 import { TagChip } from './TagChip';
 import type { CampaignFile } from '@/types';
-import { FILE_TYPE_LABELS } from '@/types';
 import styles from './FileCard.module.css';
 
 interface FileCardProps {
   file: CampaignFile;
   selected: boolean;
   onOpen: () => void;
-  onSelectToggle: (e: React.MouseEvent) => void;
+  onSelectToggle: () => void;
   onToggleFavorite: () => void;
   onContextMenu: (e: React.MouseEvent) => void;
 }
@@ -30,7 +29,7 @@ export function FileCard({ file, selected, onOpen, onSelectToggle, onToggleFavor
       onDragStart={(e) => e.dataTransfer.setData('text/file-id', file.id)}
     >
       <div className={styles.topRow}>
-        <span className={styles.typeLabel}><FileTypeIcon type={file.type} size={18} />{FILE_TYPE_LABELS[file.type]}</span>
+        <TypeLabel type={file.type} />
         <div className={styles.actions}>
           <input
             type="checkbox"
@@ -38,7 +37,7 @@ export function FileCard({ file, selected, onOpen, onSelectToggle, onToggleFavor
             className={styles.checkbox}
             checked={selected}
             onClick={(e) => e.stopPropagation()}
-            onChange={(e) => onSelectToggle(e as unknown as React.MouseEvent)}
+            onChange={onSelectToggle}
           />
           <button
             className={`${styles.iconButton} ${file.isFavorite ? styles.iconButtonActive : ''}`}

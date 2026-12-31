@@ -2,15 +2,24 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Plus, Search, LayoutGrid, List, Archive, Trash2, Star, StarOff, Copy, RotateCcw, X } from 'lucide-react';
+import { Archive, ChevronDown, Copy, MoreHorizontal, RotateCcw, Search, Star, StarOff, Trash2, X } from 'lucide-react';
+import Link from 'next/link';
 import { FileCard } from './FileCard';
-import { FileListRow } from './FileListRow';
+import { FileInspector } from './FileInspector';
+import { usePlayers } from './PlayerAccess';
+import { ShortDate } from './ShortDate';
+import { StatusItems } from './StatusBar';
+import { TypeLabel } from './TypeLabel';
 import { NewFileModal } from './NewFileModal';
 import { ContextMenu, type ContextMenuAction } from './ContextMenu';
 import { filesApi, tagsApi } from '@/lib/api';
 import { useDebounce } from '@/hooks/useDebounce';
+import { useOutsideClick } from '@/hooks/useOutsideClick';
 import { useSelection } from '@/hooks/useSelection';
-import type { CampaignFile, ExplorerScope, FileType, SortField, Tag, ViewMode } from '@/types';
+import { useShortcuts } from '@/hooks/useShortcuts';
+import { audienceOf } from '@/lib/fileAccess';
+import { linkCount, sortFiles, type ColumnSort, type SortColumn } from '@/lib/fileSort';
+import type { CampaignFile, ExplorerScope, FileType, Tag, ViewMode } from '@/types';
 import { FILE_TYPE_LABELS } from '@/types';
 import { LIBRARY_TYPES, OTHER_LIBRARY_TYPES, libraryHref, parseLibraryType } from '@/lib/campaignNavigation';
 import { Button } from '@/components/ui/Button';
@@ -29,13 +38,12 @@ interface FileExplorerProps {
   title: string;
 }
 
-const SORT_OPTIONS: { value: SortField; label: string }[] = [
-  { value: 'updatedAt', label: 'Última alteração' },
-  { value: 'createdAt', label: 'Data de criação' },
-  { value: 'name', label: 'Nome' },
-  { value: 'type', label: 'Tipo' }
-];
+const SORT_LABELS: Record<SortColumn, string> = { name: 'Nome', type: 'Tipo', links: 'Ligações', sessions: 'Sessões', updatedAt: 'Alterado', createdAt: 'Criado' };
 
+type AccessFilter = '' | 'ALL' | 'SOME' | 'NONE';
+
+/** O mesmo limite do CSS que esconde o resumo lateral. */
+const WITHOUT_INSPECTOR = '(max-width: 1100px)';
 const VIEW_KEY = 'rpg-studio:biblioteca:visualizacao';
 
 const BULK_DONE = { archive: 'Arquivos arquivados', restore: 'Arquivos restaurados', trash: 'Movidos para a lixeira', restoreFromTrash: 'Arquivos restaurados', permanentDelete: 'Arquivos excluídos' } as const;
@@ -49,13 +57,20 @@ export function FileExplorer({ campaignId, scope, fixedType, title }: FileExplor
   const run = useAction();
   const confirm = useConfirm();
   const [loadError, setLoadError] = useState(false);
-  const [files, setFiles] = useState<CampaignFile[]>([]);
+  const [loadedFiles, setFiles] = useState<CampaignFile[]>([]);
   const [tags, setTags] = useState<Tag[]>([]);
   const [activeTagIds, setActiveTagIds] = useState<string[]>([]);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 250);
-  const [sort, setSort] = useState<SortField>('updatedAt');
-  const [viewMode, setViewMode] = useState<ViewMode>('grid');
+  const [sort, setSort] = useState<ColumnSort>({ column: 'updatedAt', descending: true });
+  const [viewMode, setViewMode] = useState<ViewMode>('list');
+  const [accessFilter, setAccessFilter] = useState<AccessFilter>(searchParams?.get('acesso') === 'mestre' ? 'NONE' : '');
+  const [onlyUnlinked, setOnlyUnlinked] = useState(searchParams?.get('ligacao') === 'nenhuma');
+  const [currentId, setCurrentId] = useState<string | null>(null);
+  const tagsRef = useRef<HTMLDetailsElement>(null);
+  useOutsideClick(tagsRef, () => tagsRef.current?.removeAttribute('open'));
+  const tableRef = useRef<HTMLTableElement>(null);
+  const hasPlayers = usePlayers().length > 0;
   const [loading, setLoading] = useState(true);
   const [showNewModal, setShowNewModal] = useState(false);
   const wantsNew = searchParams?.get('novo') === '1';
@@ -69,6 +84,15 @@ export function FileExplorer({ campaignId, scope, fixedType, title }: FileExplor
 
   const [menu, setMenu] = useState<{ x: number; y: number; file: CampaignFile } | null>(null);
 
+  const unlinkedCount = useMemo(() => loadedFiles.filter((file) => linkCount(file) === 0).length, [loadedFiles]);
+  const files = useMemo(() => sortFiles(loadedFiles.filter((file) => {
+    if (onlyUnlinked && linkCount(file) > 0) return false;
+    if (!accessFilter) return true;
+    const audience = audienceOf(file);
+    return accessFilter === (audience === 'ALL' ? 'ALL' : audience.length ? 'SOME' : 'NONE');
+  }), sort), [accessFilter, loadedFiles, onlyUnlinked, sort]);
+  const currentFile = files.find((file) => file.id === currentId) ?? files[0] ?? null;
+
   const { selected, toggle, selectAll, clear, count } = useSelection();
   const allSelected = files.length > 0 && files.every((file) => selected.has(file.id));
 
@@ -81,8 +105,7 @@ export function FileExplorer({ campaignId, scope, fixedType, title }: FileExplor
           scope,
           type: activeType,
           search: debouncedSearch || undefined,
-          tagIds: activeTagIds.length ? activeTagIds : undefined,
-          sort
+          tagIds: activeTagIds.length ? activeTagIds : undefined
         }),
         tagsApi.list(campaignId)
       ]);
@@ -96,17 +119,17 @@ export function FileExplorer({ campaignId, scope, fixedType, title }: FileExplor
     } finally {
       if (current === latestLoad.current) setLoading(false);
     }
-  }, [campaignId, scope, activeType, debouncedSearch, activeTagIds, sort]);
+  }, [campaignId, scope, activeType, debouncedSearch, activeTagIds]);
 
   useEffect(() => {
     load();
   }, [load]);
 
   // Um item que saiu do filtro não pode continuar selecionado sem aparecer: a ação em lote o levaria junto.
-  useEffect(() => { clear(); }, [clear, activeType, debouncedSearch, activeTagIds, scope]);
+  useEffect(() => { clear(); }, [clear, activeType, debouncedSearch, activeTagIds, accessFilter, onlyUnlinked, scope]);
 
   useEffect(() => {
-    try { if (localStorage.getItem(VIEW_KEY) === 'list') setViewMode('list'); } catch { /* Sem armazenamento, fica a grade. */ }
+    try { if (localStorage.getItem(VIEW_KEY) === 'grid') setViewMode('grid'); } catch { /* Sem armazenamento, fica a tabela. */ }
   }, []);
 
   function changeView(mode: ViewMode) {
@@ -190,142 +213,112 @@ export function FileExplorer({ campaignId, scope, fixedType, title }: FileExplor
     if (activeType && scope !== 'active') return { title: 'Nenhum resultado', body: 'Escolha “Todos” para ver os outros tipos.' };
     if (scope === 'trash') return { title: 'Lixeira vazia', body: 'Itens excluídos aparecem aqui até serem removidos definitivamente.' };
     if (scope === 'archived') return { title: 'Nada arquivado', body: 'Arquive itens pelo menu de ações para tirá-los da visualização principal.' };
-    if (debouncedSearch || activeTagIds.length) return { title: 'Nenhum resultado', body: 'Ajuste a busca ou os filtros de tag.' };
+    if (debouncedSearch || activeTagIds.length || accessFilter || onlyUnlinked) return { title: 'Nenhum resultado', body: 'Ajuste a busca ou os filtros.' };
     return {
       title: activeType ? `Nada em ${FILE_TYPE_LABELS[activeType]} ainda` : 'Nenhum arquivo ainda',
       body: 'Crie o primeiro pelo botão acima.'
     };
-  }, [scope, debouncedSearch, activeTagIds, activeType]);
+  }, [scope, debouncedSearch, activeTagIds, activeType, accessFilter, onlyUnlinked]);
+
+  function patchFile(id: string, patch: Partial<CampaignFile>) {
+    setFiles((current) => current.map((file) => file.id === id ? { ...file, ...patch } : file));
+  }
+
+  function sortBy(column: SortColumn) {
+    // Números e datas começam do maior; textos, de A a Z.
+    setSort((current) => ({ column, descending: current.column === column ? !current.descending : !['name', 'type'].includes(column) }));
+  }
+
+  function step(direction: 1 | -1) {
+    if (viewMode !== 'list' || !files.length) return;
+    const index = files.findIndex((file) => file.id === currentFile?.id);
+    const next = files[Math.min(files.length - 1, Math.max(0, index + direction))]!;
+    setCurrentId(next.id);
+    tableRef.current?.querySelector(`[data-id="${next.id}"]`)?.scrollIntoView({ block: 'nearest' });
+  }
+
+  /** Com o resumo ao lado, a linha só escolhe; sem espaço para ele, abre o arquivo. */
+  function chooseRow(file: CampaignFile) {
+    if (window.matchMedia(WITHOUT_INSPECTOR).matches) openFile(file);
+    else setCurrentId(file.id);
+  }
+
+  const openCurrent = () => { if (viewMode === 'list' && currentFile) openFile(currentFile); };
+  useShortcuts({ arrowdown: () => step(1), arrowup: () => step(-1), enter: openCurrent, e: openCurrent });
+
+  const headerCell = (column: SortColumn, className = '') => (
+    <th scope="col" className={className} aria-sort={sort.column === column ? (sort.descending ? 'descending' : 'ascending') : undefined}>
+      <button type="button" onClick={() => sortBy(column)}>{SORT_LABELS[column]}{sort.column === column && <ChevronDown size={13} aria-hidden="true" style={sort.descending ? undefined : { transform: 'rotate(180deg)' }} />}</button>
+    </th>
+  );
 
   return (
     <div className={styles.page}>
-      <PageHeader title={title} actions={scope === 'active' && <Button icon={<Plus size={15} />} onClick={() => setShowNewModal(true)}>{fixedType ? 'Novo mapa' : 'Novo arquivo'}</Button>} />
+      <PageHeader title={title} actions={scope === 'active' && <>
+        {!fixedType && <Button className={styles.wide} variant="secondary" onClick={() => router.push(`/campaigns/${campaignId}/importar-exportar` as never)}>Importar</Button>}
+        <Button onClick={() => setShowNewModal(true)}>{fixedType ? 'Novo mapa' : 'Novo'} <kbd>N</kbd></Button>
+      </>} />
 
-      <div className={fixedType ? undefined : styles.split}>
-      {!fixedType && (
-        <div className={styles.typeRow} role="group" aria-label="Filtrar por tipo">
-          <button type="button" className={`${styles.typeChip} ${!activeType ? styles.typeChipActive : ''}`} aria-pressed={!activeType} onClick={() => selectType()}>Todos</button>
-          {LIBRARY_TYPES.map(({ type, label }) => (
-            <button type="button" key={type} className={`${styles.typeChip} ${activeType === type ? styles.typeChipActive : ''}`} aria-pressed={activeType === type} onClick={() => selectType(type)}>{label}</button>
-          ))}
-          <select
-            className={`${styles.typeChip} ${OTHER_LIBRARY_TYPES.some(({ type }) => type === activeType) ? styles.typeChipActive : ''}`}
-            aria-label="Outros tipos"
-            value={OTHER_LIBRARY_TYPES.some(({ type }) => type === activeType) ? activeType : ''}
-            onChange={(event) => selectType(parseLibraryType(event.target.value))}
-          >
-            <option value="">Outros tipos</option>
-            {OTHER_LIBRARY_TYPES.map(({ type, label }) => <option key={type} value={type}>{label}</option>)}
+      <div className={styles.filters}>
+        <div className={styles.search}>
+          <Search size={15} aria-hidden="true" />
+          <input placeholder="Nome ou texto" value={search} aria-label="Buscar arquivos" onChange={(event) => setSearch(event.target.value)} />
+        </div>
+        {!fixedType && (
+          <select aria-label="Tipo" data-on={Boolean(activeType)} value={activeType ?? ''} onChange={(event) => selectType(parseLibraryType(event.target.value))}>
+            <option value="">Tipo: todos</option>
+            {[...LIBRARY_TYPES, ...OTHER_LIBRARY_TYPES].map(({ type, label }) => <option key={type} value={type}>{label}</option>)}
           </select>
-        </div>
-      )}
-
-      <div className={styles.results}>
-      <div className={styles.toolbar}>
-        <div className={styles.searchWrap}>
-          <Search size={14} className={styles.searchIcon} />
-          <input
-            className={styles.searchInput}
-            placeholder="Buscar por nome ou conteúdo..."
-            value={search}
-            aria-label="Buscar arquivos"
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
-        <select className={styles.select} aria-label="Ordenar por" value={sort} onChange={(e) => setSort(e.target.value as SortField)}>
-          {SORT_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
-        <div className={styles.viewToggle}>
-          <button
-            className={`${styles.viewButton} ${viewMode === 'grid' ? styles.viewButtonActive : ''}`}
-            aria-pressed={viewMode === 'grid'}
-            onClick={() => changeView('grid')}
-            aria-label="Visualização em grade"
-          >
-            <LayoutGrid size={15} />
-          </button>
-          <button
-            className={`${styles.viewButton} ${viewMode === 'list' ? styles.viewButtonActive : ''}`}
-            aria-pressed={viewMode === 'list'}
-            onClick={() => changeView('list')}
-            aria-label="Visualização em lista"
-          >
-            <List size={15} />
-          </button>
+        )}
+        {tags.length > 0 && (
+          <details className={styles.tags} ref={tagsRef}>
+            <summary data-on={activeTagIds.length > 0}>{activeTagIds.length === 0 ? 'Etiqueta: qualquer' : activeTagIds.length === 1 ? tags.find((tag) => tag.id === activeTagIds[0])?.name ?? '1 etiqueta' : `${activeTagIds.length} etiquetas`}<ChevronDown size={14} aria-hidden="true" /></summary>
+            <div>{tags.map((tag) => <label key={tag.id}><input type="checkbox" checked={activeTagIds.includes(tag.id)} onChange={() => setActiveTagIds((prev) => prev.includes(tag.id) ? prev.filter((id) => id !== tag.id) : [...prev, tag.id])} />{tag.name}</label>)}</div>
+          </details>
+        )}
+        {scope === 'active' && (
+          <select aria-label="Acesso" data-on={Boolean(accessFilter)} value={accessFilter} onChange={(event) => setAccessFilter(event.target.value as AccessFilter)}>
+            <option value="">Acesso: qualquer</option>
+            <option value="ALL">Todos veem</option>
+            {(hasPlayers || accessFilter === 'SOME') && <option value="SOME">Só alguns jogadores</option>}
+            <option value="NONE">Só o mestre</option>
+          </select>
+        )}
+        {scope === 'active' && <button type="button" className={styles.toggle} data-on={onlyUnlinked} aria-pressed={onlyUnlinked} onClick={() => setOnlyUnlinked((current) => !current)}>Sem ligação <b>{unlinkedCount}</b></button>}
+        <span className={styles.total} role="status">{loading && !loadedFiles.length ? '' : plural(files.length, 'arquivo', 'arquivos')}</span>
+        {viewMode === 'grid' && (
+          <select aria-label="Ordenar por" value={sort.column} onChange={(event) => { const column = event.target.value as SortColumn; setSort({ column, descending: !['name', 'type'].includes(column) }); }}>
+            {(Object.keys(SORT_LABELS) as SortColumn[]).map((column) => <option key={column} value={column}>{SORT_LABELS[column]}</option>)}
+          </select>
+        )}
+        <div className={styles.view} role="group" aria-label="Visualização">
+          <button type="button" aria-pressed={viewMode === 'list'} onClick={() => changeView('list')}>Tabela</button>
+          <button type="button" aria-pressed={viewMode === 'grid'} onClick={() => changeView('grid')}>Cartões</button>
         </div>
       </div>
-
-      {tags.length > 0 && (
-        <div className={styles.tagFilterRow}>
-          {tags.map((tag) => {
-            const active = activeTagIds.includes(tag.id);
-            return (
-              <button
-                key={tag.id}
-                aria-pressed={active}
-                className={`${styles.tagFilterChip} ${active ? styles.tagFilterChipActive : ''}`}
-                onClick={() =>
-                  setActiveTagIds((prev) => (active ? prev.filter((id) => id !== tag.id) : [...prev, tag.id]))
-                }
-              >
-                {tag.name}
-              </button>
-            );
-          })}
-        </div>
-      )}
 
       {count > 0 && (
         <div className={styles.selectionBar}>
           <span>{plural(count, 'selecionado', 'selecionados')}</span>
-          {!allSelected && <button className={styles.selectionButton} onClick={() => selectAll(files.map((file) => file.id))}>Selecionar todos ({files.length})</button>}
-          <div className={styles.selectionSpacer} />
-          {scope === 'active' && (
-            <>
-              <button className={styles.selectionButton} onClick={() => runBulk('archive')}>
-                Arquivar
-              </button>
-              <button className={`${styles.selectionButton} ${styles.selectionButtonDanger}`} onClick={() => runBulk('trash')}>
-                Mover para lixeira
-              </button>
-            </>
-          )}
-          {scope === 'archived' && (
-            <>
-              <button className={styles.selectionButton} onClick={() => runBulk('restore')}>
-                Restaurar
-              </button>
-              <button className={`${styles.selectionButton} ${styles.selectionButtonDanger}`} onClick={() => runBulk('trash')}>
-                Mover para lixeira
-              </button>
-            </>
-          )}
-          {scope === 'trash' && (
-            <>
-              <button className={styles.selectionButton} onClick={() => runBulk('restoreFromTrash')}>
-                Restaurar
-              </button>
-              <button className={`${styles.selectionButton} ${styles.selectionButtonDanger}`} onClick={() => runBulk('permanentDelete')}>
-                Excluir permanentemente
-              </button>
-            </>
-          )}
-          <button className={styles.selectionButton} onClick={clear} aria-label="Limpar seleção">
-            <X size={13} />
-          </button>
+          {!allSelected && <Button size="sm" variant="ghost" onClick={() => selectAll(files.map((file) => file.id))}>Selecionar todos ({files.length})</Button>}
+          <div className={styles.bulk}>
+            {scope === 'active' && <Button size="sm" variant="secondary" onClick={() => runBulk('archive')}>Arquivar</Button>}
+            {scope === 'archived' && <Button size="sm" variant="secondary" onClick={() => runBulk('restore')}>Restaurar</Button>}
+            {scope === 'trash' && <Button size="sm" variant="secondary" onClick={() => runBulk('restoreFromTrash')}>Restaurar</Button>}
+            {scope === 'trash'
+              ? <Button size="sm" variant="danger" onClick={() => runBulk('permanentDelete')}>Excluir permanentemente</Button>
+              : <Button size="sm" variant="danger" onClick={() => runBulk('trash')}>Mover para lixeira</Button>}
+            <Button size="sm" variant="ghost" iconOnly icon={<X size={15} />} onClick={clear} aria-label="Limpar seleção" />
+          </div>
         </div>
       )}
 
       {loadError ? (
-        <EmptyState title="Não foi possível carregar os arquivos" description="Verifique sua conexão." action={<Button variant="secondary" onClick={() => void load()}>Tentar de novo</Button>} />
-      ) : loading && files.length === 0 ? (
-        <div className={styles.grid} role="status" aria-label="Carregando">{Array.from({ length: 6 }, (_, index) => <Skeleton key={index} height={178} radius="lg" />)}</div>
+        <div className={styles.padded}><EmptyState title="Não foi possível carregar os arquivos" description="Verifique sua conexão." action={<Button variant="secondary" onClick={() => void load()}>Tentar de novo</Button>} /></div>
+      ) : loading && loadedFiles.length === 0 ? (
+        <div className={styles.loading} role="status" aria-label="Carregando">{Array.from({ length: 12 }, (_, index) => <Skeleton key={index} height={22} width={`${88 - (index * 17) % 40}%`} radius="sm" />)}</div>
       ) : files.length === 0 ? (
-        <EmptyState title={emptyCopy.title} description={emptyCopy.body} />
+        <div className={styles.padded}><EmptyState title={emptyCopy.title} description={emptyCopy.body} /></div>
       ) : viewMode === 'grid' ? (
         <div className={styles.grid}>
           {files.map((file) => (
@@ -334,33 +327,65 @@ export function FileExplorer({ campaignId, scope, fixedType, title }: FileExplor
               file={file}
               selected={selected.has(file.id)}
               onOpen={() => openFile(file)}
-              onSelectToggle={(e) => {
-                e.stopPropagation();
-                toggle(file.id);
-              }}
+              onSelectToggle={() => toggle(file.id)}
               onToggleFavorite={() => toggleFavorite(file)}
-              onContextMenu={(e) => setMenu({ x: e.clientX, y: e.clientY, file })}
+              onContextMenu={(event) => setMenu({ x: event.clientX, y: event.clientY, file })}
             />
           ))}
         </div>
       ) : (
-        <div className={styles.list}>
-          {files.map((file) => (
-            <FileListRow
-              key={file.id}
-              file={file}
-              selected={selected.has(file.id)}
-              onOpen={() => openFile(file)}
-              onSelectToggle={() => toggle(file.id)}
-              onToggleFavorite={() => toggleFavorite(file)}
-              onContextMenu={(e) => setMenu({ x: e.clientX, y: e.clientY, file })}
-            />
-          ))}
+        <div className={styles.split}>
+          <table className={styles.table} ref={tableRef}>
+            <thead>
+              <tr>
+                <th scope="col" className={styles.checkCell}><input type="checkbox" aria-label="Selecionar todos" checked={allSelected} onChange={() => allSelected ? clear() : selectAll(files.map((file) => file.id))} /></th>
+                {headerCell('name', styles.nameCell)}
+                {headerCell('type', styles.typeCell)}
+                <th scope="col" className={`${styles.tagCell} ${styles.optional}`}>Etiquetas</th>
+                {headerCell('links', `${styles.number} ${styles.optional}`)}
+                {headerCell('sessions', `${styles.number} ${styles.optional}`)}
+                {headerCell('updatedAt', `${styles.dateCell} ${styles.optional}`)}
+                <th scope="col" className={styles.menuCell}><span className="visually-hidden">Ações</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {files.map((file) => {
+                const links = linkCount(file);
+                const fileTags = file.tags ?? [];
+                return (
+                  <tr
+                    key={file.id}
+                    data-id={file.id}
+                    className={file.id === currentFile?.id ? styles.current : undefined}
+                    data-selected={selected.has(file.id)}
+                    onClick={() => chooseRow(file)}
+                    onDoubleClick={() => openFile(file)}
+                    onContextMenu={(event) => { event.preventDefault(); setCurrentId(file.id); setMenu({ x: event.clientX, y: event.clientY, file }); }}
+                    draggable
+                    onDragStart={(event) => event.dataTransfer.setData('text/file-id', file.id)}
+                  >
+                    <td className={styles.checkCell} onClick={(event) => event.stopPropagation()}><input type="checkbox" aria-label={`Selecionar ${file.name}`} checked={selected.has(file.id)} onChange={() => toggle(file.id)} /></td>
+                    <td className={styles.nameCell}><Link href={`/campaigns/${campaignId}/arquivos/${file.id}` as never} draggable={false} onClick={(event) => event.stopPropagation()} onFocus={() => setCurrentId(file.id)}>{file.name}</Link>{file.isFavorite && <Star size={12} fill="currentColor" role="img" aria-label="Favorito" />}</td>
+                    <td className={styles.typeCell}><TypeLabel type={file.type} /></td>
+                    <td className={`${styles.tagCell} ${styles.optional}`}>{fileTags.slice(0, 2).map(({ tag }) => <span key={tag.id}>{tag.name}</span>)}{fileTags.length > 2 && <small>+{fileTags.length - 2}</small>}</td>
+                    <td className={`${styles.number} ${styles.optional} ${links ? '' : styles.warn}`}>{links}</td>
+                    <td className={`${styles.number} ${styles.optional}`}>{file._count?.sessionLinks ?? 0}</td>
+                    <td className={`${styles.dateCell} ${styles.optional}`}><ShortDate iso={file.updatedAt} /></td>
+                    <td className={styles.menuCell}><button type="button" aria-label={`Mais ações para ${file.name}`} aria-haspopup="menu" onClick={(event) => { event.stopPropagation(); setMenu({ x: event.clientX, y: event.clientY, file }); }}><MoreHorizontal size={16} /></button></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {currentFile && <div className={styles.inspector}><FileInspector file={currentFile} onChanged={(patch) => patchFile(currentFile.id, patch)} onToggleFavorite={() => void toggleFavorite(currentFile)} /></div>}
         </div>
       )}
 
-      </div>
-      </div>
+      <StatusItems>
+        {count > 0 && <span>{plural(count, 'selecionado', 'selecionados')}</span>}
+        <span>{plural(loadedFiles.length, 'arquivo', 'arquivos')}{unlinkedCount > 0 && `, ${unlinkedCount} sem ligação`}</span>
+        {viewMode === 'list' && <><span><kbd>↑</kbd> <kbd>↓</kbd> navegar</span><span><kbd>Enter</kbd> abrir</span></>}
+      </StatusItems>
 
       {menu && <ContextMenu x={menu.x} y={menu.y} actions={contextActionsFor(menu.file)} onClose={() => setMenu(null)} />}
 

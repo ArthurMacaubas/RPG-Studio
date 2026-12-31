@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { assertCampaignAccess, getCampaignAccess } from '@/lib/access';
 import { fileSummarySelect } from '@/lib/fileSelects';
+import { publicText } from '@/lib/textSections';
 import { getViewerContext, publishedFileWhere, publicationSelect, type ViewerContext } from '@/lib/publicationPolicy';
 import { withAttachments } from '@/services/attachmentService';
 import { DomainError } from '@/lib/apiErrors';
@@ -38,8 +39,8 @@ async function listPublishedNodes(viewer: ViewerContext) {
     select: { id: true, campaignId: true, fileId: true, x: true, y: true, file: { select: publicationSelect.file } },
     orderBy: { id: 'asc' }
   });
-  const files = new Map((await withAttachments(nodes.map((node) => node.file))).map((file) => [file.id, file]));
-  return nodes.map((node) => ({ ...node, file: files.get(node.fileId) ?? node.file }));
+  const files = new Map((await withAttachments(nodes.map((node) => ({ ...node.file, content: publicText(node.file.content) })))).map((file) => [file.id, file]));
+  return nodes.map((node) => ({ ...node, file: files.get(node.fileId)! }));
 }
 
 export const boardService = {

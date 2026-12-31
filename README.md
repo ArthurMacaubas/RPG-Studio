@@ -1,4 +1,4 @@
-# RPG Campaign Studio
+# RPG Studio
 
 Criação, organização e condução de campanhas de RPG: biblioteca de fichas,
 quadro de investigação, preparação e mesa de jogo, área do jogador e

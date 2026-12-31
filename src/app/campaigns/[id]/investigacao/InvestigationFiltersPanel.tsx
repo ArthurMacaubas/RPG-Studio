@@ -111,8 +111,8 @@ function hasInvestigationFilter(filters: BoardInvestigationFilters) {
 }
 
 function presenceLabel(value: BoardPresenceFilter) {
-  if (value === 'ON_BOARD') return 'No canvas';
-  if (value === 'OFF_BOARD') return 'Fora do canvas';
+  if (value === 'ON_BOARD') return 'No quadro';
+  if (value === 'OFF_BOARD') return 'Fora do quadro';
   return 'Todas as fichas';
 }
 
@@ -142,8 +142,8 @@ export default function InvestigationFiltersPanel({ filters, investigationFilter
     investigationFilters.importantRelationship ? 'important-relationship' : ''
   ].filter(Boolean).length;
   const showResults = activeFilterCount > 0;
-  const nodeSummary = visibleNodeCount === 1 ? '1 nó visível' : `${visibleNodeCount} nós visíveis`;
-  const resultSummary = visibleFiles.length === 1 ? '1 resultado local' : `${visibleFiles.length} resultados locais`;
+  const nodeSummary = visibleNodeCount === 1 ? '1 cartão visível' : `${visibleNodeCount} cartões visíveis`;
+  const resultSummary = visibleFiles.length === 1 ? '1 resultado' : `${visibleFiles.length} resultados`;
 
   return (
     <aside className={styles.panel} aria-label="Filtros e camadas do quadro">
@@ -151,9 +151,9 @@ export default function InvestigationFiltersPanel({ filters, investigationFilter
         <div><h2>Filtros e camadas</h2></div>
         <button type="button" className={styles.resetButton} onClick={onReset} aria-label="Limpar filtros" title="Limpar filtros"><RotateCcw size={14} /></button>
       </div>
-      <p className={styles.summary} aria-live="polite">{activeFilterCount ? `${activeFilterCount} filtro${activeFilterCount === 1 ? '' : 's'} ativo${activeFilterCount === 1 ? '' : 's'}` : 'Nenhum filtro ativo'} · {nodeSummary} · {resultSummary}</p>
+      <p className={styles.summary} aria-live="polite">{activeFilterCount ? `${activeFilterCount} filtro${activeFilterCount === 1 ? '' : 's'} ativo${activeFilterCount === 1 ? '' : 's'}` : 'Nenhum filtro ativo'}. {nodeSummary}, {resultSummary}.</p>
 
-      <label className={styles.searchField}><Search size={14} /><span className={styles.srOnly}>Buscar no quadro</span><input value={filters.search} onChange={(event) => onChange(updateFilter(filters, 'search', event.target.value))} placeholder="Nome, tipo, tags ou hipótese..." /></label>
+      <label className={styles.searchField}><Search size={14} /><span className={styles.srOnly}>Buscar no quadro</span><input value={filters.search} onChange={(event) => onChange(updateFilter(filters, 'search', event.target.value))} placeholder="Nome, tipo, etiqueta ou hipótese" /></label>
 
       <div className={styles.fieldsGrid}>
         <label>Tipo<select value={filters.fileType} onChange={(event) => onChange(updateFilter(filters, 'fileType', event.target.value as FileType | 'ALL'))}><option value="ALL">Todos os tipos</option>{FILE_TYPES.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
@@ -161,10 +161,10 @@ export default function InvestigationFiltersPanel({ filters, investigationFilter
       </div>
       <label className={styles.checkbox}><input type="checkbox" checked={filters.favoritesOnly} onChange={(event) => onChange(updateFilter(filters, 'favoritesOnly', event.target.checked))} /> Somente favoritas</label>
 
-      <fieldset className={styles.fieldset}><legend>Tags</legend>{tags.length === 0 ? <p className={styles.muted}>Nenhuma tag no escopo carregado.</p> : <div className={styles.chips}>{tags.map((tag) => <label key={tag.id} className={`${styles.chip} ${filters.tagIds.includes(tag.id) ? styles.chipActive : ''}`}><input type="checkbox" checked={filters.tagIds.includes(tag.id)} onChange={() => toggleTag(tag.id)} /><span style={{ borderColor: tag.color }}>{tag.name}</span></label>)}</div>}</fieldset>
+      <fieldset className={styles.fieldset}><legend>Etiquetas</legend>{tags.length === 0 ? <p className={styles.muted}>Nenhuma etiqueta nesses arquivos.</p> : <div className={styles.chips}>{tags.map((tag) => <label key={tag.id} className={`${styles.chip} ${filters.tagIds.includes(tag.id) ? styles.chipActive : ''}`}><input type="checkbox" checked={filters.tagIds.includes(tag.id)} onChange={() => toggleTag(tag.id)} /><span style={{ borderColor: tag.color }}>{tag.name}</span></label>)}</div>}</fieldset>
 
       <fieldset className={styles.fieldset}><legend>Investigação</legend><div className={styles.fieldsGrid}>
-        <label>Presença<select aria-label="Filtrar por presença no canvas" value={investigationFilters.presence} onChange={(event) => onInvestigationChange(updateInvestigationFilter(investigationFilters, 'presence', event.target.value as BoardPresenceFilter))}><option value="ALL">Todas as fichas</option><option value="ON_BOARD">No canvas</option><option value="OFF_BOARD">Fora do canvas</option></select></label>
+        <label>Presença<select aria-label="Filtrar por presença no quadro" value={investigationFilters.presence} onChange={(event) => onInvestigationChange(updateInvestigationFilter(investigationFilters, 'presence', event.target.value as BoardPresenceFilter))}><option value="ALL">Todas as fichas</option><option value="ON_BOARD">No quadro</option><option value="OFF_BOARD">Fora do quadro</option></select></label>
       </div>
         <label className={styles.checkbox}><input type="checkbox" checked={investigationFilters.usedAsEvidence} onChange={(event) => onInvestigationChange(updateInvestigationFilter(investigationFilters, 'usedAsEvidence', event.target.checked))} /> Usada como evidência</label>
         <label className={styles.checkbox}><input type="checkbox" checked={investigationFilters.inOpenHypothesis} onChange={(event) => onInvestigationChange(updateInvestigationFilter(investigationFilters, 'inOpenHypothesis', event.target.checked))} /> Ligada a hipótese aberta</label>
@@ -185,7 +185,7 @@ export default function InvestigationFiltersPanel({ filters, investigationFilter
         <summary>Hipóteses e evidências</summary>
         <div className={styles.fieldsGrid}>
           <label>Estado<select value={filters.hypothesisStatus} onChange={(event) => onChange(updateFilter(filters, 'hypothesisStatus', event.target.value as HypothesisStatus | 'ALL'))}><option value="ALL">Todos</option><option value="OPEN">Aberta</option><option value="SUPPORTED">Sustentada</option><option value="REFUTED">Refutada</option><option value="RESOLVED">Resolvida</option></select></label>
-          <label>Stance<select value={filters.evidenceStance} onChange={(event) => onChange(updateFilter(filters, 'evidenceStance', event.target.value as EvidenceStance | 'ALL'))}><option value="ALL">Todas</option><option value="SUPPORTS">Sustenta</option><option value="CONTRADICTS">Contradiz</option><option value="CONTEXT">Contextualiza</option></select></label>
+          <label>Posição<select value={filters.evidenceStance} onChange={(event) => onChange(updateFilter(filters, 'evidenceStance', event.target.value as EvidenceStance | 'ALL'))}><option value="ALL">Todas</option><option value="SUPPORTS">Sustenta</option><option value="CONTRADICTS">Contradiz</option><option value="CONTEXT">Contextualiza</option></select></label>
         </div>
       </details>
 
@@ -193,16 +193,16 @@ export default function InvestigationFiltersPanel({ filters, investigationFilter
 
       {showResults && (
         <section className={styles.results} aria-labelledby="board-search-results-title">
-          <div className={styles.resultsHeading}><div><h3 id="board-search-results-title">Resultados locais</h3><span>{visibleFiles.length} ficha{visibleFiles.length === 1 ? '' : 's'} no escopo carregado</span></div><span className={styles.resultsScope}>{presenceLabel(investigationFilters.presence)}</span></div>
-          {visibleFiles.length === 0 ? <div className={styles.emptyState}><strong>Nenhuma ficha corresponde.</strong><span>Os filtros atuais são locais e reversíveis.</span><button type="button" className={styles.emptyAction} onClick={onReset}>Remover filtros</button></div> : <ul className={styles.resultList}>{visibleFiles.slice(0, 18).map((file) => {
+          <div className={styles.resultsHeading}><div><h3 id="board-search-results-title">Resultados</h3><span>{visibleFiles.length} ficha{visibleFiles.length === 1 ? '' : 's'}</span></div><span className={styles.resultsScope}>{presenceLabel(investigationFilters.presence)}</span></div>
+          {visibleFiles.length === 0 ? <div className={styles.emptyState}><strong>Nenhuma ficha corresponde.</strong><span>Tire um dos filtros para ver mais.</span><button type="button" className={styles.emptyAction} onClick={onReset}>Remover filtros</button></div> : <ul className={styles.resultList}>{visibleFiles.slice(0, 18).map((file) => {
             const onBoard = boardFileIds.has(file.id);
-            return <li key={file.id} className={styles.resultItem}><div><strong>{file.name}</strong><small>{FILE_TYPES.find((item) => item.value === file.type)?.label ?? file.type} · {onBoard ? 'No canvas' : 'Fora do canvas'}</small></div><div className={styles.resultActions}>{onBoard ? <button type="button" onClick={() => onFocusFile(file.id)}>Focar</button> : <><button type="button" onClick={() => onOpenFile(file.id)}>Abrir ficha</button><button type="button" onClick={() => void onAddToBoard(file.id)}>Adicionar</button></>}</div></li>;
+            return <li key={file.id} className={styles.resultItem}><div><strong>{file.name}</strong><small>{FILE_TYPES.find((item) => item.value === file.type)?.label ?? file.type}, {onBoard ? 'no quadro' : 'fora do quadro'}</small></div><div className={styles.resultActions}>{onBoard ? <button type="button" onClick={() => onFocusFile(file.id)}>Focar</button> : <><button type="button" onClick={() => onOpenFile(file.id)}>Abrir ficha</button><button type="button" onClick={() => void onAddToBoard(file.id)}>Adicionar</button></>}</div></li>;
           })}</ul>}
           {visibleFiles.length > 18 && <p className={styles.layerCount}>Mostrando as primeiras 18 fichas. Refine a busca para reduzir a lista.</p>}
         </section>
       )}
 
-      {files.length > 0 && visibleNodeCount === 0 && <p className={styles.emptyState}>Há {files.length} ficha{files.length === 1 ? '' : 's'} no escopo selecionado, mas nenhuma está representada no canvas atual.</p>}
+      {files.length > 0 && visibleNodeCount === 0 && <p className={styles.emptyState}>Há {files.length} ficha{files.length === 1 ? '' : 's'} nesta seleção, mas nenhuma está no quadro.</p>}
       <p className={styles.caption}>Filtros só mudam o que você vê. Nada é salvo.</p>
     </aside>
   );

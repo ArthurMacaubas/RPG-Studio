@@ -7,10 +7,11 @@ const edge = (fromNodeId: string, toNodeId: string, curve = 0) => ({ id: 'fio', 
 const nodes = [node('a', 0, 0), node('b', 400, 0)];
 
 describe('geometria do quadro', () => {
-  it('liga o centro das fichas e põe o rótulo no meio', () => {
+  it('liga as bordas das fichas e põe o rótulo no meio', () => {
     const line = boardGeometry(nodes, []).edge(edge('a', 'b'));
-    expect(line.path).toBe(`M ${NODE_WIDTH / 2} ${NODE_HEIGHT / 2} Q 275 27 475 27`);
-    expect(line).toMatchObject({ labelX: 275, labelY: 27 });
+    const middle = NODE_HEIGHT / 2;
+    expect(line.path).toBe(`M ${NODE_WIDTH + 7} ${middle} Q ${200 + NODE_WIDTH / 2} ${middle} 393 ${middle}`);
+    expect(line).toMatchObject({ labelX: 200 + NODE_WIDTH / 2, labelY: middle });
   });
 
   it('afasta a relação do fio que liga as mesmas fichas, em qualquer sentido', () => {

@@ -1,7 +1,7 @@
 import type { BoardEdgeItem, BoardNodeItem } from '@/types';
 
-export const NODE_WIDTH = 150;
-export const NODE_HEIGHT = 54;
+export const NODE_WIDTH = 178;
+export const NODE_HEIGHT = 52;
 
 type Point = { x: number; y: number };
 
@@ -9,17 +9,31 @@ export function nodeCenter(node?: Pick<BoardNodeItem, 'x' | 'y'>): Point {
   return node ? { x: node.x + NODE_WIDTH / 2, y: node.y + NODE_HEIGHT / 2 } : { x: 0, y: 0 };
 }
 
-/** Curva entre dois pontos; `curve` afasta o meio da linha reta. O rótulo fica no ponto médio da curva. */
+/** Espaço entre a borda do cartão e a ponta da linha. */
+const GAP = 7;
+
+/** Onde a linha que sai do centro cruza a borda do cartão. Cartões sobrepostos ficam com o centro. */
+function edgeOfNode(center: Point, toward: Point): Point {
+  const dx = toward.x - center.x;
+  const dy = toward.y - center.y;
+  const reach = Math.min((NODE_WIDTH / 2 + GAP) / Math.abs(dx || 1e-6), (NODE_HEIGHT / 2 + GAP) / Math.abs(dy || 1e-6));
+  return reach >= 1 ? center : { x: center.x + dx * reach, y: center.y + dy * reach };
+}
+
+/** Curva entre dois cartões, de borda a borda; `curve` afasta o meio da linha reta. O rótulo fica no meio da curva. */
 export function curveBetween(from: Point, to: Point, curve: number) {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   const length = Math.max(1, Math.sqrt(dx * dx + dy * dy));
   const controlX = (from.x + to.x) / 2 - (dy / length) * curve;
   const controlY = (from.y + to.y) / 2 + (dx / length) * curve;
+  const control = { x: controlX, y: controlY };
+  const start = edgeOfNode(from, control);
+  const end = edgeOfNode(to, control);
   return {
-    labelX: (from.x + 2 * controlX + to.x) / 4,
-    labelY: (from.y + 2 * controlY + to.y) / 4,
-    path: `M ${from.x} ${from.y} Q ${controlX} ${controlY} ${to.x} ${to.y}`
+    labelX: (start.x + 2 * controlX + end.x) / 4,
+    labelY: (start.y + 2 * controlY + end.y) / 4,
+    path: `M ${start.x} ${start.y} Q ${controlX} ${controlY} ${end.x} ${end.y}`
   };
 }
 

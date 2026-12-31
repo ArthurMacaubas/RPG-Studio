@@ -1,18 +1,17 @@
-.page { width: min(100%, 760px); margin: 0 auto; padding: clamp(28px, 6vw, 72px) 16px 80px; }
-.card h1 { overflow-wrap: anywhere; font-size: clamp(2.5rem, 6vw, 3.75rem); }
-.description { max-width: 62ch; margin: var(--space-3) 0 var(--space-8); color: var(--color-text-muted); font-size: 1.0625rem; }
-.details { display: grid; margin: 0 0 var(--space-8); border-top: 1px solid var(--color-border); }
-.details > div { padding: var(--space-4) 0; border-bottom: 1px solid var(--color-border); }
-.details strong { font-family: var(--font-display); font-size: 1.75rem; font-weight: 600; line-height: 1.1; }
-.details p { margin: 4px 0 0; color: var(--color-text-muted); }
-.details dt { color: var(--color-text-faint); font-size: var(--font-size-small); }
-.details dd { margin: 2px 0 0; overflow-wrap: anywhere; font-weight: var(--font-weight-semibold); }
-.notice { padding: var(--space-5); border-radius: var(--radius-lg); background: var(--color-surface); }
-.actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-4); }
-.primaryButton, .secondaryButton { display: inline-flex; min-height: 46px; align-items: center; justify-content: center; padding: 0 18px; border: 1px solid transparent; border-radius: var(--radius-md); font-weight: var(--font-weight-bold); text-decoration: none; cursor: pointer; }
+.page { width: min(100%, 720px); margin: 0 auto; padding: clamp(28px, 6vw, 72px) 16px 60px; }
+.card h1 { font: 600 clamp(2.5rem, 7vw, 4.5rem)/1 var(--font-display); text-wrap: balance; overflow-wrap: anywhere; }
+.description { max-width: 62ch; margin: 12px 0 22px; color: var(--color-text-muted); font-size: 1rem; }
+.details { margin: 0 0 18px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
+.details > div { padding: 11px 14px; }
+.details > div + div { border-top: 1px solid var(--color-border); }
+.details strong { font-size: 1rem; }
+.details p, .details dt { color: var(--color-text-muted); }
+.details dd { font-weight: 600; overflow-wrap: anywhere; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.primaryButton, .secondaryButton { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; padding: 0 18px; border: 1px solid transparent; border-radius: var(--radius-md); font-weight: 600; text-decoration: none; cursor: pointer; }
 .primaryButton { background: var(--color-accent); color: var(--color-on-accent); }
 .primaryButton:hover { background: var(--color-accent-hover); }
 .primaryButton:disabled { background: var(--color-surface-active); color: var(--color-text-muted); cursor: not-allowed; }
 .secondaryButton { border-color: var(--color-border-strong); background: transparent; color: var(--color-text); }
 .secondaryButton:hover { background: var(--color-surface-hover); }
-.error { padding: 14px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-danger) 14%, transparent); color: var(--color-danger); }
+.error { margin-bottom: 14px; color: var(--color-danger); }

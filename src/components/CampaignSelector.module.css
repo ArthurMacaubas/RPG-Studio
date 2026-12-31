@@ -1,0 +1,71 @@
+.page { height: 100dvh; min-height: 560px; }
+.backdrop, .backdrop i, .beam { position: absolute; inset: 0; }
+.backdrop i { background-position: var(--focus, 50%) 50%; background-size: cover; }
+.backdrop::after { position: absolute; inset: 0; background: linear-gradient(90deg, var(--deep) 0, color-mix(in oklch, var(--deep) 74%, transparent) 34%, color-mix(in oklch, var(--deep) 38%, transparent) 54%, transparent 74%), linear-gradient(0deg, var(--deep) 4%, color-mix(in oklch, var(--deep) 60%, transparent) 24%, transparent 46%), linear-gradient(180deg, color-mix(in oklch, var(--deep) 78%, transparent), transparent 16%); content: ''; }
+.wipe { -webkit-mask: linear-gradient(100deg, #000 42%, transparent 58%) 0 0 / 300% 100% no-repeat; mask: linear-gradient(100deg, #000 42%, transparent 58%) 0 0 / 300% 100% no-repeat; animation: wipe .62s ease-in-out backwards; }
+.wipeBack { -webkit-mask: linear-gradient(-100deg, #000 42%, transparent 58%) 100% 0 / 300% 100% no-repeat; mask: linear-gradient(-100deg, #000 42%, transparent 58%) 100% 0 / 300% 100% no-repeat; animation: wipe-back .62s ease-in-out backwards; }
+.beam { z-index: 1; background: linear-gradient(100deg, transparent 38%, color-mix(in oklch, var(--glow) 75%, transparent) 50%, transparent 62%); transform: translateX(-110%); pointer-events: none; animation: beam .62s ease-in-out; }
+.beamBack { animation-direction: reverse; }
+
+.top { position: absolute; z-index: 5; top: 0; right: 0; left: 0; display: flex; align-items: center; gap: 26px; padding: 20px var(--edge); font-weight: 600; }
+.top > :first-child { margin-right: auto; color: var(--ink); }
+.top > :first-child svg { color: var(--glow); }
+.wide { display: inline-flex; min-height: 44px; align-items: center; padding: 0; border: 0; background: none; color: var(--ink); font-size: 1.0625rem; font-weight: 600; text-decoration: none; cursor: pointer; }
+.wide:hover { text-decoration: underline; text-underline-offset: 4px; }
+.menu { position: relative; }
+.menu summary { display: grid; width: 44px; height: 44px; place-items: center; border-radius: 50%; background: var(--glow); color: var(--on-glow); list-style: none; cursor: pointer; }
+.menu summary::-webkit-details-marker { display: none; }
+.menu summary:hover { background: var(--glow-hover); }
+.menu > div { position: absolute; top: 54px; right: 0; display: grid; width: 264px; max-height: calc(100dvh - 110px); padding: 8px; overflow-y: auto; border-radius: 7px; background: var(--lift); box-shadow: 0 20px 50px #0009; }
+.menu > div > * { min-height: 44px; padding: 10px 12px; border: 0; border-radius: 5px; background: none; color: var(--ink); font-size: 1rem; font-weight: 500; text-align: left; text-decoration: none; overflow-wrap: anywhere; }
+.menu > div > b { font-weight: 600; }
+.menu > div > span { color: var(--soft); }
+.menu > div > a:hover, .menu > div > button:hover { background: var(--lift-hover); cursor: pointer; }
+
+.main { position: absolute; z-index: 3; right: var(--edge); bottom: calc(clamp(96px, 15vh, 132px) + 74px); left: var(--edge); }
+.current h1 { max-width: min(100%, 8.2em); font-size: clamp(54px, min(var(--size, 11vw), 24vh), 196px); text-shadow: 0 2px 34px color-mix(in oklch, var(--deep) 75%, transparent); text-wrap: balance; overflow-wrap: anywhere; animation: ignite .48s ease-in-out backwards; }
+.current p { display: -webkit-box; max-width: 48ch; margin: 18px 0 20px; overflow: hidden; color: var(--soft); font-size: clamp(16px, 1.35vw, 19px); -webkit-box-orient: vertical; -webkit-line-clamp: 3; animation: appear .3s .18s backwards; }
+.current h1 + dl { margin-top: 20px; }
+.current dl { display: flex; flex-wrap: wrap; gap: 14px 38px; margin: 0 0 24px; animation: appear .3s .25s backwards; }
+.current dt { color: var(--soft); font-size: .9375rem; }
+.current dd { margin: 0; font-size: 1.125rem; font-weight: 600; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; animation: appear .3s .32s backwards; }
+
+.rail { position: absolute; z-index: 3; right: 0; bottom: 14px; left: 0; }
+.rail > div { position: relative; display: flex; align-items: end; gap: 12px; padding: 8px var(--edge); overflow-x: auto; scrollbar-width: none; }
+.rail > div::-webkit-scrollbar { display: none; }
+.rail button, .create { position: relative; height: clamp(76px, 11.5vh, 104px); flex: 0 0 clamp(112px, 10.5vw, 158px); overflow: hidden; border: 0; border-radius: 7px; color: var(--ink); cursor: pointer; }
+.rail button { background-position: var(--focus, 50%) 50%; background-size: cover; filter: brightness(.72); transition: flex-basis .32s var(--ease-out), height .32s var(--ease-out), filter .2s; }
+.rail button:hover, .rail button:focus-visible { filter: none; }
+.rail [aria-current='true'] { height: clamp(96px, 15vh, 132px); flex-basis: clamp(170px, 17vw, 252px); box-shadow: 0 0 0 3px var(--deep), 0 0 0 6px var(--glow); filter: none; }
+.rail span { position: absolute; inset: auto 0 0; padding: 26px 12px 9px; background: linear-gradient(0deg, #08060df0, transparent); font-size: .90625rem; font-weight: 600; line-height: 1.15; text-align: left; overflow-wrap: anywhere; }
+.create { display: grid; place-content: center; background: var(--lift); font-size: .9375rem; font-weight: 600; text-align: center; text-decoration: none; }
+.create:hover { background: var(--lift-hover); }
+.create b { color: var(--glow); font: 800 34px/1 var(--font-display); }
+
+/* Ao abrir, a capa avança e o resto sai de cena enquanto a campanha carrega. */
+.backdrop, .main, .rail, .top { transition: transform .5s var(--ease-out), opacity .24s; }
+.leaving .backdrop { transform: scale(1.06); }
+.leaving .main, .leaving .rail, .leaving .top { opacity: 0; }
+
+@keyframes wipe { from { -webkit-mask-position: 100% 0; mask-position: 100% 0; } }
+@keyframes wipe-back { from { -webkit-mask-position: 0 0; mask-position: 0 0; } }
+@keyframes beam { from { transform: translateX(-110%); } to { transform: translateX(110%); } }
+@keyframes appear { from { opacity: 0; } }
+@keyframes ignite {
+  from { color: var(--glow); -webkit-mask: linear-gradient(90deg, #000 40%, transparent 60%) 100% 0 / 300% 100% no-repeat; mask: linear-gradient(90deg, #000 40%, transparent 60%) 100% 0 / 300% 100% no-repeat; }
+  to { -webkit-mask: linear-gradient(90deg, #000 40%, transparent 60%) 0 0 / 300% 100% no-repeat; mask: linear-gradient(90deg, #000 40%, transparent 60%) 0 0 / 300% 100% no-repeat; }
+}
+
+@media (max-width: 760px) {
+  .wide { display: none; }
+  .top { gap: 16px; padding: 16px var(--edge); }
+  .backdrop::after { background: linear-gradient(0deg, var(--deep) 24%, color-mix(in oklch, var(--deep) 74%, transparent) 48%, transparent 76%), linear-gradient(180deg, color-mix(in oklch, var(--deep) 78%, transparent), transparent 16%); }
+  .backdrop i { background-color: var(--deep); background-position: var(--focus, 50%) 0; background-repeat: no-repeat; background-size: auto 78%; }
+  .current h1 { font-size: clamp(44px, 15vw, 84px); }
+  .current p { margin: 12px 0 16px; }
+  .current dl { gap: 10px 26px; margin-bottom: 18px; }
+  .actions a { flex: 1 1 auto; padding: 0 18px; }
+}
+@media (max-height: 640px) { .current p { display: none; } .current dl { margin: 14px 0; } }
+@media (prefers-reduced-motion: reduce) { .wipe, .wipeBack, .current * { animation: appear .12s backwards; } .beam { display: none; } .leaving .backdrop { transform: none; } }

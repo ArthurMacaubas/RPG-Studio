@@ -5,11 +5,18 @@ import { ToastProvider } from '@/components/ui/ToastProvider';
 import { ConfirmProvider } from '@/components/ui/ConfirmProvider';
 import { CommandPalette } from '@/components/ui/CommandPalette';
 
-const grenze = localFont({ src: '../fonts/grenze-gotisch-latin-wght-normal.woff2', weight: '100 900', variable: '--font-grenze', display: 'swap' });
-const atkinson = localFont({ src: '../fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2', weight: '200 800', variable: '--font-atkinson', display: 'swap' });
+const shoulders = localFont({ src: '../fonts/big-shoulders-display-latin-800-normal.woff2', weight: '800', variable: '--font-shoulders', display: 'swap' });
+const figtree = localFont({
+  src: [
+    { path: '../fonts/figtree-latin-500-normal.woff2', weight: '500' },
+    { path: '../fonts/figtree-latin-600-normal.woff2', weight: '600' }
+  ],
+  variable: '--font-figtree',
+  display: 'swap'
+});
 
 export const metadata: Metadata = {
-  title: 'RPG Campaign Studio',
+  title: 'RPG Studio',
   description: 'Criação, organização e execução de campanhas de RPG.',
   icons: { icon: '/icon.svg' }
 };
@@ -19,7 +26,7 @@ const APPLY_SAVED_THEME = "try{if(localStorage.getItem('rpg-studio-theme')==='li
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR" className={`${grenze.variable} ${atkinson.variable}`} data-theme="dark" suppressHydrationWarning>
+    <html lang="pt-BR" className={`${shoulders.variable} ${figtree.variable}`} data-theme="dark" suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: APPLY_SAVED_THEME }} /></head>
       <body><ToastProvider><ConfirmProvider>{children}<CommandPalette /></ConfirmProvider></ToastProvider></body>
     </html>

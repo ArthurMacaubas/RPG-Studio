@@ -285,7 +285,7 @@ export default function HypothesesPanel({ campaignId, boardFileIds, onFocusFile,
           {filteredHypotheses.map((hypothesis) => (
             <button key={hypothesis.id} type="button" className={`${styles.hypothesisRow} ${selectedId === hypothesis.id ? styles.hypothesisRowSelected : ''}`} onClick={() => chooseHypothesis(hypothesis.id)}>
               <span className={`${styles.statusDot} ${styles[`status${hypothesis.status}`]}`} aria-hidden="true" />
-              <span className={styles.rowContent}><strong>{hypothesis.title}</strong><small>{STATUS_LABELS[hypothesis.status]} · {formatDate(hypothesis.updatedAt)}</small></span>
+              <span className={styles.rowContent}><strong>{hypothesis.title}</strong><small>{STATUS_LABELS[hypothesis.status]}, {formatDate(hypothesis.updatedAt)}</small></span>
               <span className={styles.counts} aria-label={`${countByStance(hypothesis, 'SUPPORTS')} favoráveis e ${countByStance(hypothesis, 'CONTRADICTS')} contrárias`}><span className={styles.supportCount}>+{countByStance(hypothesis, 'SUPPORTS')}</span><span className={styles.contradictCount}>−{countByStance(hypothesis, 'CONTRADICTS')}</span></span>
             </button>
           ))}
@@ -311,7 +311,7 @@ export default function HypothesesPanel({ campaignId, boardFileIds, onFocusFile,
           <form className={styles.evidenceForm} onSubmit={addEvidence}>
             <h4>Adicionar evidência</h4>
             <label>Buscar ficha<input value={fileSearch} onChange={(event) => setFileSearch(event.target.value)} placeholder="Buscar por nome ou tipo..." /></label>
-            <label>Ficha<select value={evidenceFileId} onChange={(event) => setEvidenceFileId(event.target.value)}><option value="">Selecione uma ficha</option>{availableFiles.map((file) => <option key={file.id} value={file.id}>{file.name} · {FILE_TYPE_LABELS[file.type]}</option>)}</select></label>
+            <label>Ficha<select value={evidenceFileId} onChange={(event) => setEvidenceFileId(event.target.value)}><option value="">Selecione uma ficha</option>{availableFiles.map((file) => <option key={file.id} value={file.id}>{file.name}, {FILE_TYPE_LABELS[file.type]}</option>)}</select></label>
             <label>Posição<select value={evidenceStance} onChange={(event) => setEvidenceStance(event.target.value as EvidenceStance)}>{STANCE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
             <label>Nota curta<textarea value={evidenceNote} onChange={(event) => setEvidenceNote(event.target.value)} maxLength={1000} placeholder="Por que esta ficha importa?" /></label>
             <button className={styles.secondaryButton} type="submit" disabled={busy || !evidenceFileId}><Plus size={14} /> Vincular evidência</button>
@@ -352,7 +352,7 @@ function EvidenceRow({ evidence, index, total, isOnBoard, busy, onFocus, onAddTo
   }
   return (
     <article className={styles.evidenceCard}>
-      <button type="button" className={styles.evidenceTitle} onClick={onFocus}><span className={styles.stanceMark}>{evidence.stance === 'SUPPORTS' ? '+' : evidence.stance === 'CONTRADICTS' ? '−' : '•'}</span><span><strong>{evidence.file.name}</strong><small>{FILE_TYPE_LABELS[evidence.file.type]} · {isOnBoard ? 'No quadro' : 'Fora do quadro'}</small></span><ExternalLink size={13} /></button>
+      <button type="button" className={styles.evidenceTitle} onClick={onFocus}><span className={styles.stanceMark}>{evidence.stance === 'SUPPORTS' ? '+' : evidence.stance === 'CONTRADICTS' ? '−' : '•'}</span><span><strong>{evidence.file.name}</strong><small>{FILE_TYPE_LABELS[evidence.file.type]}, {isOnBoard ? 'No quadro' : 'Fora do quadro'}</small></span><ExternalLink size={13} /></button>
       <label>Posição<select value={stance} onChange={(event) => setStance(event.target.value as EvidenceStance)}><option value="SUPPORTS">Sustenta</option><option value="CONTRADICTS">Contradiz</option><option value="CONTEXT">Contextualiza</option></select></label>
       <label>Nota<textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={1000} /></label>
       <div className={styles.evidenceActions}>

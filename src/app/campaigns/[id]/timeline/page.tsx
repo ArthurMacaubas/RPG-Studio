@@ -3,18 +3,19 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { Plus, Pencil, Trash2, ExternalLink, Eye, EyeOff } from 'lucide-react';
+import { Pencil, Trash2 } from 'lucide-react';
 import { TimelineEventModal } from '@/components/TimelineEventModal';
 import { timelineApi } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
 import { useConfirm } from '@/components/ui/ConfirmProvider';
-import { EmptyState } from '@/components/ui/EmptyState';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useAction } from '@/hooks/useAction';
 import { useToast } from '@/components/ui/ToastProvider';
 import type { TimelineEventItem } from '@/types';
 import { formatCalendarDate } from '@/lib/calendarDate';
+import { Panel } from '@/components/ui/Panel';
+import rows from '@/components/ui/Rows.module.css';
 import styles from './page.module.css';
 
 export default function TimelinePage() {
@@ -51,43 +52,23 @@ export default function TimelinePage() {
   }
 
   return (
-    <div className={styles.page}>
-      <PageHeader title="Linha do tempo" description="Os acontecimentos da história, em ordem. Os jogadores só veem os que você publicar." actions={<Button icon={<Plus size={15} />} onClick={() => setModalEvent('new')}>Novo evento</Button>} />
-
-      {!events ? <Skeleton height={120} radius="lg" /> : events.length === 0 ? (
-        <EmptyState title="Nenhum evento ainda" description="Registre os marcos da história para montar a linha do tempo." />
-      ) : (
-        <div className={styles.track}>
-          {events.map((event) => (
-            <div key={event.id} className={styles.eventRow}>
-              <div className={styles.eventDate}>{formatCalendarDate(event.happenedAt)}</div>
-              <div className={styles.eventCard}>
-                <div className={styles.eventTitleRow}>
-                  <span className={styles.eventTitle}>{event.title}</span>
-                  <div className={styles.eventActions}>
-                    <button type="button" className={`${styles.publishButton} ${event.isPublished ? styles.publishButtonActive : ''}`} onClick={() => void togglePublished(event)} aria-pressed={event.isPublished} aria-label={event.isPublished ? 'Retirar evento da publicação' : 'Publicar evento'} title={event.isPublished ? 'Retirar da publicação' : 'Publicar evento'}>
-                      {event.isPublished ? <Eye size={13} /> : <EyeOff size={13} />}
-                      <span>{event.isPublished ? 'Publicado' : 'Rascunho'}</span>
-                    </button>
-                    <button type="button" className={styles.iconButton} onClick={() => setModalEvent(event)} aria-label="Editar evento">
-                      <Pencil size={13} />
-                    </button>
-                    <button type="button" className={styles.iconButton} onClick={() => void removeEvent(event)} aria-label="Excluir evento">
-                      <Trash2 size={13} />
-                    </button>
-                  </div>
-                </div>
-                {event.file && (
-                  <Link className={styles.eventFileLink} href={`/campaigns/${campaignId}/arquivos/${event.file.id}` as never}>
-                    <ExternalLink size={11} />
-                    {event.file.name}
-                  </Link>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+    <div>
+      <PageHeader title="Linha do tempo" actions={<Button onClick={() => setModalEvent('new')}>Novo evento</Button>} />
+      <Panel title="Acontecimentos da história" action={events && events.length > 0 ? <span>{events.filter((event) => event.isPublished).length} de {events.length} visíveis para os jogadores</span> : undefined}>
+        {!events ? <Skeleton height={120} radius="lg" /> : events.length === 0 ? <p className={styles.muted}>Nenhum evento ainda. Registre os marcos da história e publique só os que os jogadores já conhecem.</p> : (
+          <ol className={rows.rows}>
+            {events.map((event) => (
+              <li key={event.id} className={`${rows.row} ${styles.event}`}>
+                <time dateTime={event.happenedAt}>{formatCalendarDate(event.happenedAt)}</time>
+                <span className={styles.what}><b>{event.title}</b>{event.file && <Link href={`/campaigns/${campaignId}/arquivos/${event.file.id}` as never}>{event.file.name}</Link>}</span>
+                <button type="button" className={`${styles.publish} ${event.isPublished ? styles.on : ''}`} onClick={() => void togglePublished(event)} aria-pressed={event.isPublished} aria-label={event.isPublished ? 'Retirar evento da publicação' : 'Publicar evento'}>{event.isPublished ? 'todos veem' : 'só você'}</button>
+                <button type="button" className={rows.icon} onClick={() => setModalEvent(event)} aria-label="Editar evento"><Pencil size={14} /></button>
+                <button type="button" className={rows.icon} onClick={() => void removeEvent(event)} aria-label="Excluir evento"><Trash2 size={14} /></button>
+              </li>
+            ))}
+          </ol>
+        )}
+      </Panel>
 
       {modalEvent && (
         <TimelineEventModal

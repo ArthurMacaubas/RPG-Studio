@@ -1,7 +1,7 @@
-.badge { display: inline-flex; min-height: 22px; align-items: center; gap: 4px; padding: 0 8px; border: 1px solid transparent; border-radius: var(--radius-pill); font-size: var(--font-size-caption); font-weight: var(--font-weight-semibold); line-height: 1; white-space: nowrap; }
-.neutral { border-color: var(--color-border); background: var(--color-surface-elevated); color: var(--color-text-muted); }
-.accent { border-color: color-mix(in srgb, var(--color-accent) 28%, transparent); background: var(--color-accent-muted); color: var(--color-accent); }
-.success { border-color: color-mix(in srgb, var(--color-success) 28%, transparent); background: color-mix(in srgb, var(--color-success) 12%, transparent); color: var(--color-success); }
-.warning { border-color: color-mix(in srgb, var(--color-warning) 28%, transparent); background: color-mix(in srgb, var(--color-warning) 12%, transparent); color: var(--color-warning); }
-.danger { border-color: color-mix(in srgb, var(--color-danger) 28%, transparent); background: color-mix(in srgb, var(--color-danger) 12%, transparent); color: var(--color-danger); }
-.info { border-color: color-mix(in srgb, var(--color-accent-secondary) 28%, transparent); background: var(--color-accent-secondary-muted); color: var(--color-accent-secondary); }
+.badge { display: inline-flex; min-height: 21px; align-items: center; gap: 4px; padding: 0 7px; border-radius: var(--radius-sm); background: var(--color-surface-hover); font-size: var(--font-size-caption); font-weight: 600; line-height: 1; white-space: nowrap; }
+.neutral { color: var(--color-text-muted); }
+.accent { color: var(--color-accent); }
+.success { color: var(--color-success); }
+.warning { color: var(--color-warning); }
+.danger { color: var(--color-danger); }
+.info { color: var(--color-text); }

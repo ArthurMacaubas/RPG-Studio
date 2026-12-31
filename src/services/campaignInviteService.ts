@@ -23,7 +23,7 @@ function inviteError(message: string, status: keyof typeof INVITE_ERROR_CODES) {
 }
 
 const inviteInclude = {
-  campaign: { select: { id: true, name: true, description: true, coverImage: true, ownerId: true } },
+  campaign: { select: { id: true, name: true, description: true, ownerId: true } },
   inviter: { select: { id: true, name: true, email: true } }
 } as const;
 
@@ -77,7 +77,7 @@ export const campaignInviteService = {
         status: true,
         expiresAt: true,
         createdAt: true,
-        campaign: { select: { id: true, name: true, description: true, coverImage: true } },
+        campaign: { select: { id: true, name: true, description: true } },
         inviter: { select: { name: true, email: true } }
       }
     });

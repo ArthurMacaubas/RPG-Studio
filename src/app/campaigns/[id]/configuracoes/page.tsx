@@ -2,14 +2,18 @@
 
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { tagsApi, campaignsApi } from '@/lib/api';
-import { CampaignDetailsForm, CampaignLifecycle } from '@/components/CampaignSettings';
+import { CampaignCoverPanel, CampaignDetailsForm, CampaignLifecycle } from '@/components/CampaignSettings';
 import { CustomSystemBuilder } from '@/components/CustomSystemBuilder';
 import { useConfirm } from '@/components/ui/ConfirmProvider';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { useAction } from '@/hooks/useAction';
-import type { CampaignDetail, Tag } from '@/types';
+import type { Campaign, CampaignDetail, Tag } from '@/types';
+import { PageSkeleton } from '@/components/PageSkeleton';
+import { Button } from '@/components/ui/Button';
+import { Panel } from '@/components/ui/Panel';
+import rows from '@/components/ui/Rows.module.css';
 import styles from './page.module.css';
 
 const DEFAULT_COLOR = '#7B5CFF';
@@ -41,7 +45,7 @@ export default function ConfiguracoesPage() {
   async function createTag() {
     if (!newName.trim()) return;
     setSubmitting(true);
-    if (await run(() => tagsApi.create({ campaignId, name: newName.trim(), color: newColor }), 'Não foi possível criar a tag', 'Tag criada')) {
+    if (await run(() => tagsApi.create({ campaignId, name: newName.trim(), color: newColor }), 'Não foi possível criar a etiqueta', 'Etiqueta criada')) {
       setNewName('');
       setNewColor(DEFAULT_COLOR);
       await refresh();
@@ -53,88 +57,47 @@ export default function ConfiguracoesPage() {
     setTags((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
     // O nome vazio não é gravado; recarregar devolve o anterior.
     if (patch.name !== undefined && !patch.name.trim()) return refresh();
-    if (!(await run(() => tagsApi.update(id, patch), 'Não foi possível salvar a tag'))) await refresh();
+    if (!(await run(() => tagsApi.update(id, patch), 'Não foi possível salvar a etiqueta'))) await refresh();
   }
 
   async function removeTag(tag: Tag) {
-    if (!(await confirm({ title: 'Excluir tag?', message: `“${tag.name}” sai de todos os arquivos que a usam. Os arquivos continuam.`, confirmLabel: 'Excluir tag' }))) return;
-    if (await run(() => tagsApi.remove(tag.id), 'Não foi possível excluir a tag', 'Tag excluída')) await refresh();
+    if (!(await confirm({ title: 'Excluir etiqueta?', message: `“${tag.name}” sai de todos os arquivos que a usam. Os arquivos continuam.`, confirmLabel: 'Excluir etiqueta' }))) return;
+    if (await run(() => tagsApi.remove(tag.id), 'Não foi possível excluir a etiqueta', 'Etiqueta excluída')) await refresh();
   }
 
+  const saved = (next: Campaign) => setCampaign((current) => current && { ...current, ...next });
+  if (!campaign) return <PageSkeleton />;
   return (
-    <div className={styles.page}>
-      <PageHeader title="Configurações" description="Nome, tags e regras desta campanha." />
-
-      {campaign && <CampaignDetailsForm campaign={campaign} onSaved={(saved) => setCampaign({ ...campaign, ...saved })} />}
-
-      <div className={styles.panel}>
-        <div className={styles.panelTitle}>Tags</div>
-        <div className={styles.panelHint}>
-          Crie, edite a cor e a descrição, ou exclua as tags usadas nos arquivos desta campanha.
+    <div>
+      <PageHeader title="Configurações" />
+      <div className={styles.columns}>
+        <div className={styles.column}>
+          <CampaignDetailsForm campaign={campaign} onSaved={saved} />
+          <CampaignCoverPanel campaign={campaign} onSaved={saved} />
         </div>
-
-        <div className={styles.accessNote}><ShieldCheck size={16} /><span>Os jogadores só veem uma tag quando ela está em um arquivo liberado para eles.</span></div>
-
-        <div className={styles.tagList}>
-          {tags.length === 0 && <div className={styles.emptyRow}>Nenhuma tag criada ainda.</div>}
-          {tags.map((tag) => (
-            <div key={tag.id} className={styles.tagRow}>
-              <input
-                type="color"
-                className={styles.colorDot}
-                value={tag.color}
-                onChange={(e) => updateTag(tag.id, { color: e.target.value })}
-                aria-label={`Cor da tag ${tag.name}`}
-              />
-              <input
-                className={styles.tagNameInput}
-                aria-label="Nome da tag"
-                value={tag.name}
-                onChange={(e) => setTags((prev) => prev.map((t) => (t.id === tag.id ? { ...t, name: e.target.value } : t)))}
-                onBlur={(e) => updateTag(tag.id, { name: e.target.value })}
-              />
-              <input
-                className={styles.tagDescInput}
-                aria-label={`Descrição da tag ${tag.name}`}
-                placeholder="Descrição opcional"
-                value={tag.description ?? ''}
-                onChange={(e) =>
-                  setTags((prev) => prev.map((t) => (t.id === tag.id ? { ...t, description: e.target.value } : t)))
-                }
-                onBlur={(e) => updateTag(tag.id, { description: e.target.value })}
-              />
-              <button className={styles.tagDelete} onClick={() => removeTag(tag)} aria-label={`Excluir tag ${tag.name}`}>
-                <Trash2 size={14} />
-              </button>
-            </div>
-          ))}
-        </div>
-
-        <div className={styles.newTagRow}>
-          <input
-            type="color"
-            className={styles.colorInput}
-            value={newColor}
-            onChange={(e) => setNewColor(e.target.value)}
-            aria-label="Cor da nova tag"
-          />
-          <input
-            className={styles.nameInput}
-            placeholder="Nome da nova tag"
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && createTag()}
-          />
-          <button className={styles.addButton} onClick={createTag} disabled={submitting || !newName.trim()}>
-            <Plus size={13} style={{ verticalAlign: -2, marginRight: 4 }} />
-            Criar tag
-          </button>
+        <div className={styles.column}>
+          <Panel title="Etiquetas" action={<span>{tags.length}</span>}>
+            {tags.length === 0 && <p className={styles.muted}>Nenhuma ainda. O jogador só vê uma etiqueta quando ela está em um arquivo liberado para ele.</p>}
+            <ul className={rows.rows}>
+              {tags.map((tag) => (
+                <li key={tag.id} className={rows.row}>
+                  <input type="color" className={rows.color} value={tag.color} onChange={(event) => updateTag(tag.id, { color: event.target.value })} aria-label={`Cor da etiqueta ${tag.name}`} />
+                  <input className={rows.quiet} aria-label="Nome da etiqueta" value={tag.name} onChange={(event) => setTags((prev) => prev.map((item) => (item.id === tag.id ? { ...item, name: event.target.value } : item)))} onBlur={(event) => updateTag(tag.id, { name: event.target.value })} />
+                  <input className={rows.quiet} aria-label={`Descrição da etiqueta ${tag.name}`} placeholder="Descrição" value={tag.description ?? ''} onChange={(event) => setTags((prev) => prev.map((item) => (item.id === tag.id ? { ...item, description: event.target.value } : item)))} onBlur={(event) => updateTag(tag.id, { description: event.target.value })} />
+                  <button type="button" className={rows.icon} onClick={() => removeTag(tag)} aria-label={`Excluir etiqueta ${tag.name}`}><Trash2 size={14} /></button>
+                </li>
+              ))}
+            </ul>
+            <form className={rows.foot} onSubmit={(event) => { event.preventDefault(); void createTag(); }}>
+              <input type="color" className={rows.color} value={newColor} onChange={(event) => setNewColor(event.target.value)} aria-label="Cor da nova etiqueta" />
+              <input className={rows.input} placeholder="Nova etiqueta" aria-label="Nome da nova etiqueta" value={newName} onChange={(event) => setNewName(event.target.value)} />
+              <Button type="submit" variant="secondary" size="sm" disabled={submitting || !newName.trim()}>Criar etiqueta</Button>
+            </form>
+          </Panel>
+          {campaign.system === 'CUSTOM' && <CustomSystemBuilder campaignId={campaignId} />}
+          <CampaignLifecycle campaign={campaign} onChanged={saved} />
         </div>
       </div>
-
-      {campaign?.system === 'CUSTOM' && <CustomSystemBuilder campaignId={campaignId} />}
-
-      {campaign && <CampaignLifecycle campaign={campaign} onChanged={(saved) => setCampaign({ ...campaign, ...saved })} />}
     </div>
   );
 }

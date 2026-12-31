@@ -21,7 +21,8 @@ vi.mock('@/lib/prisma', () => ({
   prisma: {
     campaignMember: { findUnique: mocks.campaignMemberFindUnique },
     playerModeConfig: { findUnique: mocks.playerModeConfigFindUnique },
-    campaignFile: { findMany: mocks.campaignFileFindMany }
+    campaignFile: { findMany: mocks.campaignFileFindMany },
+    $queryRaw: vi.fn(async () => [])
   }
 }));
 vi.mock('@/services/attachmentService', () => ({ withAttachments: async (files: unknown[]) => files }));

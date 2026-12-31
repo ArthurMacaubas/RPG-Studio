@@ -6,6 +6,8 @@ import { randomBytes } from 'crypto';
 import { getPublicViewerContext, getViewerContext, publicationSelect, publicationStateOf, publishedFileWhere, type ViewerContext } from '@/lib/publicationPolicy';
 import { withAttachments } from '@/services/attachmentService';
 import { campaignBriefingService } from '@/services/campaignBriefingService';
+import { campaignCoverService } from '@/services/campaignCoverService';
+import { publicText } from '@/lib/textSections';
 import { DomainError } from '@/lib/apiErrors';
 
 function playerRelationshipPayload(relationships: Array<{ id: string; fromId: string; toId: string; label: string | null; description: string | null; importance: 'CRITICAL' | 'IMPORTANT' | 'NORMAL' | 'OPTIONAL'; from: { name: string }; to: { name: string }; type: { key: string; name: string } }>) {
@@ -17,11 +19,12 @@ export function playerVisibleWhere(campaignId: string, userId: string) {
 }
 
 async function visibleFilesFor(viewer: ViewerContext) {
-  return withAttachments(await prisma.campaignFile.findMany({
+  const files = await prisma.campaignFile.findMany({
     where: publishedFileWhere(viewer),
     select: publicationSelect.file,
     orderBy: { updatedAt: 'desc' }
-  }));
+  });
+  return withAttachments(files.map((file) => ({ ...file, content: publicText(file.content) })));
 }
 
 // Backs the GM-side "Modo Jogador" toggle screen and the read-only public
@@ -90,13 +93,14 @@ export const playerModeService = {
     // A real player keeps the grants and audience-specific PLAYER projection.
     const previewViewer = viewer.kind === 'OWNER' ? await getPublicViewerContext(campaignId) : viewer;
     const files = await visibleFilesFor(previewViewer);
-    const [relationships, publicContent] = await Promise.all([
+    const [relationships, publicContent, covers] = await Promise.all([
       previewViewer.kind === 'PUBLIC'
         ? relationshipService.listForPublic(campaignId, files.map((file) => file.id))
         : relationshipService.listForPlayer(campaignId, files.map((file) => file.id)),
-      campaignBriefingService.getPublicSnapshot(previewViewer)
+      campaignBriefingService.getPublicSnapshot(previewViewer),
+      campaignCoverService.addresses([campaignId])
     ]);
-    return { campaign: config?.campaign ?? null, files, relationships: playerRelationshipPayload(relationships), ...publicContent };
+    return { campaign: config ? { ...config.campaign, id: campaignId, coverImage: covers.get(campaignId) ?? null } : null, files, relationships: playerRelationshipPayload(relationships), ...publicContent };
   },
 
   async previewForMember(campaignId: string, userId: string) {
@@ -152,10 +156,11 @@ export const playerModeService = {
     const viewer = await getPublicViewerContext(config.campaignId);
     const files = await visibleFilesFor(viewer);
 
-    const [relationships, publicContent] = await Promise.all([
+    const [relationships, publicContent, covers] = await Promise.all([
       relationshipService.listForPublic(config.campaignId, files.map((file) => file.id)),
-      campaignBriefingService.getPublicSnapshot(viewer)
+      campaignBriefingService.getPublicSnapshot(viewer),
+      campaignCoverService.addresses([config.campaignId])
     ]);
-    return { campaign: config.campaign, files, relationships: playerRelationshipPayload(relationships), ...publicContent };
+    return { campaign: { ...config.campaign, id: config.campaignId, coverImage: covers.get(config.campaignId) ?? null }, files, relationships: playerRelationshipPayload(relationships), ...publicContent };
   }
 };

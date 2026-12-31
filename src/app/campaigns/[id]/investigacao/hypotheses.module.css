@@ -1,4 +1,4 @@
-.panel { position: absolute; z-index: 5; top: var(--space-4); right: var(--space-4); bottom: var(--space-4); display: flex; flex-direction: column; width: min(390px, calc(100% - 32px)); overflow: hidden auto; border: 1px solid color-mix(in srgb, var(--color-accent) 35%, transparent); border-radius: var(--radius-lg); background: var(--color-surface-elevated); box-shadow: var(--shadow-float); backdrop-filter: blur(14px); }
+.panel { display: flex; flex-direction: column; }
 .panelHeader { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); padding: var(--space-4); border-bottom: 1px solid var(--color-border-subtle); }
 .panelHeader h2, .detailHeading h3 { margin: 0; color: var(--color-text); }
 .panelHeader h2 { font-size: var(--font-size-h3); }
@@ -10,7 +10,7 @@
 .createForm label, .detailFields label, .evidenceForm label, .evidenceCard label { display: grid; gap: 5px; margin-bottom: 10px; color: var(--color-text-muted); font-size: var(--font-size-caption); font-weight: var(--font-weight-semibold); }
 .createForm input, .createForm textarea, .detailFields input, .detailFields textarea, .detailFields select, .evidenceForm input, .evidenceForm select, .evidenceForm textarea, .evidenceCard select, .evidenceCard textarea, .filters input, .filters select { width: 100%; box-sizing: border-box; min-height: 34px; padding: 7px 9px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text); font: inherit; outline: none; }
 .createForm textarea, .detailFields textarea, .evidenceForm textarea, .evidenceCard textarea { min-height: 62px; resize: vertical; }
-.createForm input:focus, .createForm textarea:focus, .detailFields input:focus, .detailFields textarea:focus, .detailFields select:focus, .evidenceForm input:focus, .evidenceForm select:focus, .evidenceForm textarea:focus, .evidenceCard select:focus, .evidenceCard textarea:focus, .filters input:focus, .filters select:focus { border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-accent-muted); }
+.createForm input:focus, .createForm textarea:focus, .detailFields input:focus, .detailFields textarea:focus, .detailFields select:focus, .evidenceForm input:focus, .evidenceForm select:focus, .evidenceForm textarea:focus, .evidenceCard select:focus, .evidenceCard textarea:focus, .filters input:focus, .filters select:focus { border-color: var(--color-accent);  }
 .filters { display: grid; grid-template-columns: 1fr 145px; gap: 8px; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-border-subtle); }
 .searchField { position: relative; display: flex; align-items: center; }
 .searchField svg { position: absolute; left: 9px; color: var(--color-text-faint); pointer-events: none; }
@@ -33,7 +33,7 @@
 .detail { border-top: 1px solid var(--color-border-strong); }
 .detailHeading, .evidenceHeader, .detailFooter { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
 .detailHeading h3 { max-width: 240px; font-size: var(--font-size-body); line-height: 1.35; }
-.statusBadge { flex: 0 0 auto; padding: 4px 7px; border-radius: 999px; background: color-mix(in srgb, currentColor 14%, transparent); font-size: var(--font-size-caption); font-weight: var(--font-weight-semibold); }
+.statusBadge { flex: 0 0 auto; padding: 4px 7px; border-radius: var(--radius-sm); background: color-mix(in srgb, currentColor 14%, transparent); font-size: var(--font-size-caption); font-weight: var(--font-weight-semibold); }
 .detailFields { display: grid; gap: 10px; margin: var(--space-4) 0; }
 .detailFields label, .detailFields label:last-of-type { margin-bottom: 0; }
 .primaryButton, .secondaryButton { min-height: 34px; padding: 0 12px; border: 1px solid var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); }
@@ -68,6 +68,4 @@
 .formError { margin: 0 0 8px; color: var(--color-danger); font-size: var(--font-size-caption); }
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
 .panel button:disabled { cursor: not-allowed; opacity: .55; }
-@media (max-width: 920px) { .panel { top: var(--space-3); right: var(--space-3); bottom: var(--space-3); } }
-@media (max-width: 720px) { .panel { top: 88px; right: var(--space-3); bottom: var(--space-3); width: calc(100% - 24px); } .filters { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .iconButton, .primaryButton, .secondaryButton, .dangerButton, .smallButton, .smallDangerButton { transition: none; } }

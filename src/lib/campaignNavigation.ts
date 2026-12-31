@@ -12,7 +12,7 @@ export interface CampaignSection {
 }
 
 export const CAMPAIGN_SECTIONS: CampaignSection[] = [
-  { id: 'overview', label: 'Visão geral', href: '', tabs: [] },
+  { id: 'overview', label: 'Painel', href: '', tabs: [] },
   {
     id: 'library',
     label: 'Biblioteca',
@@ -64,6 +64,38 @@ export const CAMPAIGN_SECTIONS: CampaignSection[] = [
     ]
   }
 ];
+
+export type MenuItem = {
+  id: 'overview' | 'library' | 'investigation' | 'sessions' | 'map' | 'timeline' | 'players' | 'transfer' | 'settings' | 'trash';
+  label: string;
+  href: string;
+  /** Tecla do atalho “G e depois a tecla”. */
+  key?: string;
+  /** Subpáginas mostradas quando o item está aberto. */
+  pages?: { href: string; label: string }[];
+};
+
+/** Menu lateral do Mestre: um item por ferramenta. As abas da seção aparecem dentro do item aberto. */
+export const CAMPAIGN_MENU: MenuItem[] = [
+  { id: 'overview', label: 'Painel', href: '', key: 'p' },
+  { id: 'library', label: 'Biblioteca', href: '/arquivos', key: 'b', pages: [{ href: '/arquivados', label: 'Arquivados' }] },
+  { id: 'investigation', label: 'Investigação', href: '/investigacao', key: 'i' },
+  { id: 'sessions', label: 'Sessões', href: '/sessoes', key: 's', pages: [{ href: '/sessoes', label: 'Preparar' }, { href: '/sala', label: 'Jogar' }] },
+  { id: 'map', label: 'Mapa', href: '/mapa', key: 'm' },
+  { id: 'timeline', label: 'Linha do tempo', href: '/timeline', key: 'l' },
+  { id: 'players', label: 'Jogadores', href: '/modo-jogador', key: 'j', pages: [{ href: '/modo-jogador', label: 'Publicação' }, { href: '/convites', label: 'Convites e membros' }, { href: '/jogador', label: 'Ver como jogador' }] },
+  { id: 'transfer', label: 'Importar e exportar', href: '/importar-exportar', pages: [{ href: '/importar-exportar', label: 'Arquivos' }, { href: '/documentacao-json', label: 'Formato do arquivo' }] },
+  { id: 'settings', label: 'Configurações', href: '/configuracoes', key: 'c' },
+  { id: 'trash', label: 'Lixeira', href: '/lixeira' }
+];
+
+/** Item do menu e subpágina que correspondem ao endereço. */
+export function resolveMenu(pathname: string, campaignId: string): { item: MenuItem | null; pageHref: string | null } {
+  const { section, tabHref } = resolveSection(pathname, campaignId);
+  const owns = (item: MenuItem) => item.href === tabHref || Boolean(item.pages?.some((page) => page.href === tabHref));
+  const item = (tabHref !== null && CAMPAIGN_MENU.find(owns)) || CAMPAIGN_MENU.find((entry) => entry.id === section?.id) || null;
+  return { item, pageHref: item?.pages?.find((page) => page.href === tabHref)?.href ?? null };
+}
 
 export function resolveSection(pathname: string, campaignId: string): { section: CampaignSection | null; tabHref: string | null } {
   const [first, second] = pathname.replace(`/campaigns/${campaignId}`, '').split('/').filter(Boolean);

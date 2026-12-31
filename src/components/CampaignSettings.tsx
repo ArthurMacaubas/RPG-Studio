@@ -6,6 +6,7 @@ import { useState, type FormEvent } from 'react';
 import { Modal } from '@/components/Modal';
 import { Button } from '@/components/ui/Button';
 import { useConfirm } from '@/components/ui/ConfirmProvider';
+import { CoverPicker } from '@/components/CoverPicker';
 import { Panel } from '@/components/ui/Panel';
 import { useAction } from '@/hooks/useAction';
 import { campaignsApi } from '@/lib/api';
@@ -46,6 +47,24 @@ export function CampaignDetailsForm({ campaign, onSaved }: { campaign: Campaign;
       </form>
     </Panel>
   );
+}
+
+/** Capa e cor valem para a tela inicial, o menu e o que os jogadores veem. Cada escolha é gravada na hora. */
+export function CampaignCoverPanel({ campaign, onSaved }: { campaign: Campaign; onSaved: (campaign: Campaign) => void }) {
+  const router = useRouter();
+  const run = useAction();
+  const [draft, setDraft] = useState<string | null>(null);
+
+  async function save(coverImage: string) {
+    setDraft(coverImage);
+    await run(async () => {
+      onSaved(await campaignsApi.update(campaign.id, { coverImage }));
+      router.refresh();
+    }, 'Não foi possível trocar a capa');
+    setDraft(null);
+  }
+
+  return <Panel title="Capa e cor"><CoverPicker value={draft ?? campaign.coverImage} seed={campaign.id} disabled={campaign.isArchived || draft !== null} onChange={(value) => void save(value)} /></Panel>;
 }
 
 export function CampaignLifecycle({ campaign, onChanged }: { campaign: Campaign; onChanged: (campaign: Campaign) => void }) {

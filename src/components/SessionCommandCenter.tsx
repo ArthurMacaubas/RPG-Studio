@@ -2,29 +2,28 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Circle, ExternalLink, FileText, ListChecks, NotebookPen, Pause, Play, RefreshCw, ShieldCheck } from 'lucide-react';
-import { auditApi, filesApi, playerModeApi, sessionPlansApi, type AuditEventItem } from '@/lib/api';
+import { auditApi, filesApi, SAVED, sessionPlansApi, type AuditEventItem } from '@/lib/api';
 import type { CampaignFile, ChecklistItem, SessionPlanning } from '@/types';
-import { countDone, pickInitialSession, toggleItem, type SessionChoice } from '@/lib/sessionRoom';
-import { libraryHref } from '@/lib/campaignNavigation';
-import { Badge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { Panel } from '@/components/ui/Panel';
-import { useTableTimer } from '@/hooks/useTableTimer';
-import { useToast } from '@/components/ui/ToastProvider';
-import { CombatEncounterPanel } from '@/components/CombatEncounterPanel';
+import { countDone, pickInitialSession, sceneClock, spentSeconds, toggleItem, toggleScene, type SessionChoice } from '@/lib/sessionRoom';
+import { describeAudit } from '@/lib/auditText';
+import { audienceOf, type FileAudience } from '@/lib/fileAccess';
+import { formatMinutes } from '@/lib/minutes';
+import { PageSkeleton } from '@/components/PageSkeleton';
+import { PlayerChips, useFileAudience, usePlayers } from '@/components/PlayerAccess';
+import { StatusItems } from '@/components/StatusBar';
+import { TypeLabel } from '@/components/TypeLabel';
+import { Button, ButtonLink } from '@/components/ui/Button';
+import { useConfirm } from '@/components/ui/ConfirmProvider';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { useToast } from '@/components/ui/ToastProvider';
+import { useAutosave } from '@/hooks/useAutosave';
+import { useShortcuts } from '@/hooks/useShortcuts';
+import { useTableTimer } from '@/hooks/useTableTimer';
+import { CombatEncounterPanel } from '@/components/CombatEncounterPanel';
 import styles from './SessionCommandCenter.module.css';
 
-type SessionCommandCenterProps = { campaignId: string; initialPlanId?: string };
 type PlanListKey = 'objectives' | 'agenda' | 'checklist';
-
-const PLAN_LISTS: { key: PlanListKey; title: string }[] = [
-  { key: 'objectives', title: 'Objetivos' },
-  { key: 'agenda', title: 'Roteiro' },
-  { key: 'checklist', title: 'Checklist' }
-];
+const LOG_LIMIT = 24;
 
 function checklistOf(file: CampaignFile | null): ChecklistItem[] {
   if (!file || typeof file.data !== 'object' || file.data === null) return [];
@@ -34,94 +33,68 @@ function checklistOf(file: CampaignFile | null): ChecklistItem[] {
 }
 
 function formatElapsed(seconds: number) {
-  const hours = Math.floor(seconds / 3600).toString().padStart(2, '0');
-  const minutes = Math.floor((seconds % 3600) / 60).toString().padStart(2, '0');
-  const rest = (seconds % 60).toString().padStart(2, '0');
-  return `${hours}:${minutes}:${rest}`;
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${pad(Math.floor(seconds / 3600))}:${pad(Math.floor((seconds % 3600) / 60))}:${pad(seconds % 60)}`;
 }
 
-const AUDIT_LABELS: Record<string, string> = {
-  BRIEFING_SAVED: 'Mensagem aos jogadores atualizada',
-  COMBAT_ENCOUNTER_CREATED: 'Combate preparado',
-  COMBAT_STARTED: 'Combate iniciado',
-  COMBAT_TURN_ADVANCED: 'Turno avançado',
-  COMBAT_ENDED: 'Combate encerrado',
-  COMBAT_REMOVED: 'Combate apagado',
-  FILE_ATTACHMENT_UPLOADED: 'Anexo adicionado',
-  FILE_COMMENT_CREATED: 'Comentário adicionado',
-  FILE_GRANT_GRANTED: 'Arquivo liberado para um jogador',
-  FILE_GRANT_DISABLED: 'Liberação de arquivo desativada',
-  FILE_GRANT_REVOKED: 'Acesso a um arquivo retirado',
-  FILE_PERMANENTLY_DELETED: 'Arquivo excluído para sempre',
-  FILE_PUBLISHED: 'Arquivo publicado',
-  FILE_UNPUBLISHED: 'Arquivo ocultado',
-  FILES_PUBLISHED: 'Vários arquivos publicados',
-  FILES_UNPUBLISHED: 'Vários arquivos ocultados',
-  INVITE_ACCEPTED: 'Convite aceito',
-  INVITE_CREATED: 'Convite enviado',
-  INVITE_REVOKED: 'Convite cancelado',
-  LOGIN: 'Entrada na conta',
-  MEMBER_AUDIENCE_UPDATED: 'Grupo de segredos alterado',
-  MEMBER_LEFT: 'Jogador saiu da campanha',
-  MEMBER_REMOVED: 'Jogador removido',
-  PLAYER_CHARACTER_CREATED: 'Personagem criado por jogador',
-  PLAYER_CHARACTER_UPDATED: 'Ficha alterada por jogador',
-  PLAYER_MODE_ENABLED: 'Área do jogador ativada',
-  PLAYER_MODE_DISABLED: 'Área do jogador pausada',
-  PLAYER_VIEW_PREVIEWED: 'Acesso de jogador conferido'
-};
+const inMinutes = (seconds: number) => Math.floor(seconds / 60);
 
-function describeAudit(event: AuditEventItem) {
-  return AUDIT_LABELS[event.action] ?? 'Alteração na campanha';
-}
-
-export function SessionCommandCenter({ campaignId, initialPlanId }: SessionCommandCenterProps) {
+export function SessionCommandCenter({ campaignId, initialPlanId }: { campaignId: string; initialPlanId?: string }) {
   const [sessions, setSessions] = useState<CampaignFile[]>([]);
   const [plans, setPlans] = useState<SessionPlanning[]>([]);
   const [choice, setChoice] = useState<SessionChoice | null>(null);
-  const [publishedCount, setPublishedCount] = useState(0);
-  const [publishedTotal, setPublishedTotal] = useState(0);
+  const [files, setFiles] = useState<CampaignFile[]>([]);
   const [activity, setActivity] = useState<AuditEventItem[]>([]);
-  const [showAllActivity, setShowAllActivity] = useState(false);
-  const { elapsed, running, toggle: toggleTimer, reset: resetTimer } = useTableTimer(campaignId);
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
+  const confirm = useConfirm();
   // Marcações rápidas partem sempre do estado mais recente e são gravadas em ordem.
   const latest = useRef<{ plans: SessionPlanning[]; sessions: CampaignFile[] }>({ plans: [], sessions: [] });
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
 
+  const loadActivity = useCallback(() => auditApi.list(campaignId, LOG_LIMIT * 2).then((events) => setActivity(events.filter((event) => event.action !== 'COMBAT_PARTICIPANT_UPDATED').slice(0, LOG_LIMIT))), [campaignId]);
+
   const load = useCallback(async () => {
-    setLoading(true);
     try {
-      const [sessionPlans, sessionFiles, playerMode, audit] = await Promise.all([sessionPlansApi.list(campaignId), filesApi.list(campaignId, { scope: 'active', type: 'SESSION', sort: 'updatedAt', direction: 'desc', withData: true }), playerModeApi.get(campaignId), auditApi.list(campaignId, 24)]);
+      const [sessionPlans, sessionFiles, allFiles] = await Promise.all([
+        sessionPlansApi.list(campaignId),
+        filesApi.list(campaignId, { scope: 'active', type: 'SESSION', sort: 'updatedAt', direction: 'desc', withData: true }),
+        filesApi.list(campaignId, { scope: 'active', sort: 'name', direction: 'asc' }),
+        loadActivity()
+      ]);
       latest.current = { plans: sessionPlans, sessions: sessionFiles };
       setPlans(sessionPlans);
       setSessions(sessionFiles);
+      setFiles(allFiles);
       setChoice((current) => {
         const stillThere = current && (current.kind === 'plan' ? sessionPlans : sessionFiles).some((item) => item.id === current.id);
         return stillThere ? current : pickInitialSession(sessionPlans, sessionFiles, initialPlanId);
       });
-      setPublishedCount(playerMode.files.filter((file) => file.isVisible).length);
-      setPublishedTotal(playerMode.files.length);
-      setActivity(audit);
     } catch (error) {
       toast({ tone: 'error', title: 'Não foi possível carregar a sessão', message: error instanceof Error ? error.message : 'Tente recarregar.' });
     } finally {
       setLoading(false);
     }
-  }, [campaignId, initialPlanId, toast]);
+  }, [campaignId, initialPlanId, loadActivity, toast]);
 
   useEffect(() => { void load(); }, [load]);
 
-  const selectedPlan = useMemo(() => choice?.kind === 'plan' ? plans.find((plan) => plan.id === choice.id) ?? null : null, [choice, plans]);
-  const selectedFile = useMemo(() => choice?.kind === 'file' ? sessions.find((file) => file.id === choice.id) ?? null : null, [choice, sessions]);
-  const selectedName = selectedPlan?.name ?? selectedFile?.name ?? null;
-  const lists = selectedPlan
-    ? PLAN_LISTS.map(({ key, title }) => ({ key, title, items: selectedPlan[key], onToggle: (index: number) => togglePlanItem(selectedPlan.id, key, index) }))
-    : selectedFile
-      ? [{ key: 'checklist', title: 'Checklist', items: checklistOf(selectedFile), onToggle: (index: number) => toggleFileItem(selectedFile.id, index) }]
-      : [];
-  const allItems = lists.flatMap((list) => list.items);
+  // O registro acompanha o que acontece na mesa. O servidor anota depois de responder, daí a espera.
+  useEffect(() => {
+    let timer = 0;
+    const onSaved = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => { loadActivity().catch(() => undefined); }, 900);
+    };
+    window.addEventListener(SAVED, onSaved);
+    return () => { window.clearTimeout(timer); window.removeEventListener(SAVED, onSaved); };
+  }, [loadActivity]);
+
+  const plan = useMemo(() => choice?.kind === 'plan' ? plans.find((item) => item.id === choice.id) ?? null : null, [choice, plans]);
+  const file = useMemo(() => choice?.kind === 'file' ? sessions.find((item) => item.id === choice.id) ?? null : null, [choice, sessions]);
+  // Um relógio por sessão: a próxima mesa não começa com o tempo da anterior.
+  const { elapsed, running, toggle: toggleTimer, reset: resetTimer } = useTableTimer(choice?.id ?? campaignId, spentSeconds(plan?.agenda ?? []));
+  const clock = sceneClock(plan?.agenda ?? [], elapsed);
 
   function enqueueSave(save: () => Promise<unknown>) {
     saveQueue.current = saveQueue.current.then(save).then(() => undefined).catch(async (error: unknown) => {
@@ -130,68 +103,170 @@ export function SessionCommandCenter({ campaignId, initialPlanId }: SessionComma
     });
   }
 
-  function togglePlanItem(planId: string, key: PlanListKey, index: number) {
-    const plan = latest.current.plans.find((item) => item.id === planId);
-    if (!plan) return;
-    const items = toggleItem(plan[key], index);
-    latest.current.plans = latest.current.plans.map((item) => item.id === planId ? { ...item, [key]: items } : item);
+  function patchPlan(planId: string, patch: Partial<Pick<SessionPlanning, PlanListKey | 'status' | 'postSummary'>>, save = true) {
+    latest.current.plans = latest.current.plans.map((item) => item.id === planId ? { ...item, ...patch } : item);
     setPlans(latest.current.plans);
-    enqueueSave(() => sessionPlansApi.update(planId, { [key]: items }));
+    if (save) enqueueSave(() => sessionPlansApi.update(planId, patch));
+  }
+
+  function togglePlanItem(planId: string, key: PlanListKey, index: number) {
+    const current = latest.current.plans.find((item) => item.id === planId);
+    if (!current) return;
+    patchPlan(planId, { [key]: key === 'agenda' ? toggleScene(current.agenda, index, elapsed) : toggleItem(current[key], index) });
   }
 
   function toggleFileItem(fileId: string, index: number) {
-    const file = latest.current.sessions.find((item) => item.id === fileId);
-    if (!file) return;
-    const data = { ...(file.data ?? {}), checklist: toggleItem(checklistOf(file), index) };
+    const current = latest.current.sessions.find((item) => item.id === fileId);
+    if (!current) return;
+    const data = { ...(current.data ?? {}), checklist: toggleItem(checklistOf(current), index) };
     latest.current.sessions = latest.current.sessions.map((item) => item.id === fileId ? { ...item, data } : item);
     setSessions(latest.current.sessions);
     enqueueSave(() => filesApi.update(fileId, { data }));
   }
 
-  if (loading) return <div className={styles.loading}><div className={styles.loadingBar} /><div className={styles.loadingGrid}><div /><div /></div></div>;
+  const nextScene = () => { if (plan && clock.current >= 0) togglePlanItem(plan.id, 'agenda', clock.current); };
 
-  return <div className={styles.page}>
-    <PageHeader title={selectedName ?? 'Sala de sessão'} description="O que você preparou, o combate e o tempo da mesa em um só lugar." actions={<>
-      <Link href={`/campaigns/${campaignId}/modo-jogador`} className={styles.linkButton}><ShieldCheck size={14} /> Publicados: {publishedCount} de {publishedTotal}</Link>
-      <Button variant="secondary" size="sm" icon={<RefreshCw size={14} />} onClick={() => void load()}>Atualizar</Button>
-    </>} />
+  async function restart() {
+    if (elapsed > 0 && !(await confirm({ title: 'Zerar o relógio?', message: 'O tempo desta mesa e o de cada cena voltam para zero.', confirmLabel: 'Zerar relógio' }))) return;
+    resetTimer();
+    const current = latest.current.plans.find((item) => item.id === plan?.id);
+    if (current?.agenda.some((scene) => scene.seconds)) patchPlan(current.id, { agenda: current.agenda.map(({ seconds: _spent, ...scene }) => scene) });
+  }
 
-    <section className={styles.sessionPicker} aria-label="Escolher sessão">
-      {plans.length + sessions.length > 0 && <label>
-        <span>Sessão</span>
-        <select value={choice ? `${choice.kind}:${choice.id}` : ''} onChange={(event) => {
-          const [kind, id] = event.target.value.split(':');
-          if (id) setChoice({ kind: kind === 'plan' ? 'plan' : 'file', id });
-        }}>
-          {plans.length > 0 && <optgroup label="Planejamentos">{plans.map((plan) => <option key={plan.id} value={`plan:${plan.id}`}>{plan.name}{plan.status === 'COMPLETED' ? ' (concluída)' : ''}</option>)}</optgroup>}
-          {sessions.length > 0 && <optgroup label="Arquivos de sessão">{sessions.map((file) => <option key={file.id} value={`file:${file.id}`}>{file.name}</option>)}</optgroup>}
-        </select>
-      </label>}
-      {selectedPlan && <Link href={`/campaigns/${campaignId}/sessoes?plano=${selectedPlan.id}`} className={styles.openLink}><NotebookPen size={13} /> Editar preparação</Link>}
-      {selectedFile && <Link href={`/campaigns/${campaignId}/arquivos/${selectedFile.id}`} className={styles.openLink}><ExternalLink size={13} /> Abrir arquivo</Link>}
-      <Link href={libraryHref(campaignId, 'SESSION') as never} className={styles.openLink}><FileText size={13} /> Arquivos de sessão</Link>
-    </section>
+  async function finish() {
+    if (!plan || !(await confirm({ title: 'Encerrar a sessão?', message: 'O relógio para e a sessão fica como concluída. Você ainda pode editar tudo depois.', confirmLabel: 'Encerrar sessão', danger: false }))) return;
+    if (running) toggleTimer();
+    patchPlan(plan.id, { status: 'COMPLETED' });
+    toast({ tone: 'success', title: 'Sessão encerrada' });
+  }
 
-    <div className={styles.grid}>
-      <div className={styles.column}>
-        <Panel title="Preparação" action={allItems.length > 0 ? <Badge tone={countDone(allItems) === allItems.length ? 'success' : 'warning'}>{countDone(allItems)}/{allItems.length} feitos</Badge> : undefined}>
-          {!selectedName
-            ? <EmptyState icon={<FileText size={18} />} title="Nenhuma sessão ainda" description="Prepare a primeira sessão na aba Preparar. Ela aparece aqui na hora de jogar." />
-            : allItems.length === 0
-              ? <EmptyState icon={<ListChecks size={18} />} title="Nada preparado ainda" description={selectedPlan ? 'Adicione objetivos, roteiro ou checklist na aba Preparar.' : 'Abra o arquivo de sessão e adicione itens ao checklist.'} />
-              : <div className={styles.planLists}>{lists.filter((list) => list.items.length > 0).map((list) => <section key={list.key}>
-                  <h3>{list.title}</h3>
-                  <div className={styles.checklist}>{list.items.map((item, index) => <button type="button" role="checkbox" aria-checked={item.done} className={`${styles.checkItem} ${item.done ? styles.checkItemDone : ''}`} key={item.id ?? index} onClick={() => list.onToggle(index)}><span>{item.done ? <Check size={14} /> : <Circle size={14} />}</span><span>{item.label}</span></button>)}</div>
-                </section>)}</div>}
-          {selectedPlan?.summary && <p className={styles.planSummary}>{selectedPlan.summary}</p>}
-          {selectedPlan && selectedPlan.files.length > 0 && <div className={styles.quickLinks} aria-label="Fichas desta sessão">{selectedPlan.files.filter((file) => !file.isTrashed).map((file) => <Link key={file.id} href={`/campaigns/${campaignId}/arquivos/${file.id}`}><FileText size={13} /> {file.name}</Link>)}</div>}
-        </Panel>
-        <CombatEncounterPanel campaignId={campaignId} sessionId={selectedPlan?.id} />
+  useShortcuts({ ' ': nextScene, p: toggleTimer });
+
+  if (loading) return <PageSkeleton />;
+
+  const name = plan?.name ?? file?.name;
+  const checklist = plan ? plan.checklist : checklistOf(file);
+  const linkedIds = new Set(plan?.files.map((item) => item.id));
+
+  return (
+    <div>
+      <PageHeader title={name ?? 'Mesa'} parent={{ label: 'Sessões', href: `/campaigns/${campaignId}/sessoes${plan ? `?plano=${plan.id}` : ''}` }} actions={<>
+        {plans.length + sessions.length > 1 && (
+          <select className={styles.picker} aria-label="Sessão na mesa" value={choice ? `${choice.kind}:${choice.id}` : ''} onChange={(event) => {
+            const [kind, id] = event.target.value.split(':');
+            if (id) setChoice({ kind: kind === 'plan' ? 'plan' : 'file', id });
+          }}>
+            {plans.length > 0 && <optgroup label="Planejamentos">{plans.map((item) => <option key={item.id} value={`plan:${item.id}`}>{item.name}{item.status === 'COMPLETED' ? ' (concluída)' : ''}</option>)}</optgroup>}
+            {sessions.length > 0 && <optgroup label="Arquivos de sessão">{sessions.map((item) => <option key={item.id} value={`file:${item.id}`}>{item.name}</option>)}</optgroup>}
+          </select>
+        )}
+        {plan && plan.status !== 'COMPLETED' && <Button className={styles.wide} variant="secondary" onClick={() => void finish()}>Encerrar</Button>}
+        <Button variant={running ? 'secondary' : 'primary'} onClick={toggleTimer}>{running ? 'Pausar' : elapsed ? 'Continuar' : 'Iniciar'} <kbd>P</kbd></Button>
+      </>} />
+
+      <div className={styles.grid}>
+        <div className={styles.column}>
+          <section className={`${styles.box} ${styles.clock}`} aria-label="Tempo de mesa">
+            <h2>Tempo de mesa <button type="button" onClick={() => void restart()} disabled={elapsed === 0}>Zerar</button></h2>
+            <p role="timer">{formatElapsed(elapsed)}</p>
+            <small className={clock.lateMinutes && clock.lateMinutes > 0 ? styles.warn : ''}>{clock.lateMinutes === null ? running ? 'Em andamento' : 'Parado' : clock.lateMinutes > 0 ? `${formatMinutes(clock.lateMinutes)} além do previsto` : `${formatMinutes(-clock.lateMinutes)} até o fim previsto da cena`}</small>
+          </section>
+
+          {plan && (
+            <section className={styles.box} aria-labelledby="agenda-title">
+              <h2 id="agenda-title">Pauta <span>{plan.agenda.length > 0 && `${countDone(plan.agenda)} de ${plan.agenda.length}`}</span></h2>
+              {plan.agenda.length === 0 && <p className={styles.empty}>Sem cenas. <Link href={`/campaigns/${campaignId}/sessoes?plano=${plan.id}` as never}>Montar a pauta</Link></p>}
+              {plan.agenda.map((scene, index) => {
+                const seconds = index === clock.current ? clock.seconds : scene.seconds;
+                const late = Boolean(scene.minutes && seconds && seconds > scene.minutes * 60);
+                const time = [seconds ? inMinutes(seconds) : null, scene.minutes].filter((value) => value !== null && value !== undefined).join(' / ');
+                return (
+                  <button key={scene.id} type="button" role="checkbox" aria-checked={scene.done} className={`${styles.scene} ${index === clock.current ? styles.now : ''}`} aria-current={index === clock.current ? 'step' : undefined} onClick={() => togglePlanItem(plan.id, 'agenda', index)}>
+                    <span>{index + 1}</span><b>{scene.label}</b><em className={late ? styles.warn : ''}>{time && `${time} min`}</em>
+                  </button>
+                );
+              })}
+              {clock.current >= 0 && <div className={styles.boxFoot}><Button onClick={nextScene}>{clock.current === plan.agenda.length - 1 ? 'Encerrar a última cena' : 'Próxima cena'} <kbd>Espaço</kbd></Button></div>}
+            </section>
+          )}
+
+          {plan && plan.objectives.length > 0 && <Checks title="Objetivos" items={plan.objectives} onToggle={(index) => togglePlanItem(plan.id, 'objectives', index)} />}
+          {checklist.length > 0 && <Checks title="Preparo" items={checklist} onToggle={(index) => plan ? togglePlanItem(plan.id, 'checklist', index) : file && toggleFileItem(file.id, index)} />}
+          {!name && <section className={styles.box}><p className={styles.empty}>Nenhuma sessão preparada. <Link href={`/campaigns/${campaignId}/sessoes?nova=1` as never}>Planejar a primeira</Link></p></section>}
+        </div>
+
+        <div className={styles.column}>
+          <CombatEncounterPanel campaignId={campaignId} sessionId={plan?.id} />
+          {plan && <Notes key={plan.id} plan={plan} onSaved={(postSummary) => patchPlan(plan.id, { postSummary }, false)} />}
+          {file && <ButtonLink href={`/campaigns/${campaignId}/arquivos/${file.id}`}>Abrir o arquivo da sessão</ButtonLink>}
+        </div>
+
+        <div className={styles.column}>
+          <Reveal campaignId={campaignId} files={files} linkedIds={linkedIds} onChanged={(id, patch) => setFiles((current) => current.map((item) => item.id === id ? { ...item, ...patch } : item))} />
+          <section className={styles.box} aria-labelledby="log-title">
+            <h2 id="log-title">Registro</h2>
+            {activity.length === 0 && <p className={styles.empty}>O que acontecer na mesa aparece aqui.</p>}
+            <ol className={styles.log} tabIndex={0} aria-labelledby="log-title">{activity.map((event) => <li key={event.id}><time dateTime={event.createdAt} title={new Date(event.createdAt).toLocaleString('pt-BR')}>{new Date(event.createdAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</time><span>{describeAudit(event, files.find((item) => item.id === event.entityId)?.name)}</span></li>)}</ol>
+          </section>
+        </div>
       </div>
-      <div className={styles.column}>
-        <Panel title="Tempo de mesa" action={<Badge tone={running ? 'success' : 'neutral'}>{running ? 'Ao vivo' : 'Pausado'}</Badge>}><div className={styles.timerCard}><strong>{formatElapsed(elapsed)}</strong><div className={styles.timerActions}><Button variant="primary" size="sm" icon={running ? <Pause size={14} /> : <Play size={14} />} onClick={toggleTimer}>{running ? 'Pausar' : 'Iniciar'}</Button><Button variant="ghost" size="sm" onClick={resetTimer}>Zerar</Button></div></div><div className={styles.quickLinks}><Link href={`/campaigns/${campaignId}/investigacao`}><ListChecks size={14} /> Quadro de investigação</Link><Link href={`/campaigns/${campaignId}/mapa`}><ExternalLink size={14} /> Mapas</Link></div></Panel>
-        <Panel title="Atividade recente" action={activity.length > 5 && <Button variant="ghost" size="sm" onClick={() => setShowAllActivity((value) => !value)}>{showAllActivity ? 'Ver menos' : 'Ver mais'}</Button>}>{activity.length === 0 ? <p className={styles.muted}>Nada registrado ainda.</p> : <div className={styles.activity}>{activity.slice(0, showAllActivity ? undefined : 5).map((event) => <div className={styles.activityRow} key={event.id}><span className={styles.activityDot} /><div><strong>{describeAudit(event)}</strong><small>{event.actor?.name ?? 'Sistema'} · {new Date(event.createdAt).toLocaleString('pt-BR')}</small></div></div>)}</div>}</Panel>
+
+      <StatusItems>
+        <span>{running ? 'Mesa em andamento' : 'Relógio parado'}</span>
+        <span><kbd>Espaço</kbd> próxima cena</span><span><kbd>T</kbd> próximo turno</span><span><kbd>P</kbd> pausar</span>
+      </StatusItems>
+    </div>
+  );
+}
+
+function Checks({ title, items, onToggle }: { title: string; items: { id?: string; label: string; done: boolean }[]; onToggle: (index: number) => void }) {
+  return (
+    <section className={styles.box} aria-label={title}>
+      <h2>{title} <span>{countDone(items)} de {items.length}</span></h2>
+      {items.map((item, index) => <label key={item.id ?? index} className={`${styles.check} ${item.done ? styles.done : ''}`}><input type="checkbox" checked={item.done} onChange={() => onToggle(index)} />{item.label}</label>)}
+    </section>
+  );
+}
+
+/** Anotações da mesa: o mesmo texto do “Resumo pós-sessão” da preparação. */
+function Notes({ plan, onSaved }: { plan: SessionPlanning; onSaved: (text: string) => void }) {
+  const [text, setText] = useState(plan.postSummary ?? '');
+  const { saver, status } = useAutosave<{ postSummary: string }>((patch) => sessionPlansApi.update(plan.id, patch).then(() => onSaved(patch.postSummary)));
+  return (
+    <section className={styles.box} aria-labelledby="notes-title">
+      <h2 id="notes-title">Anotações <span role="status">{status === 'saving' ? 'Salvando' : status === 'saved' ? 'Salvo' : status === 'error' ? 'Não salvo' : ''}</span></h2>
+      <textarea className={styles.notes} aria-labelledby="notes-title" maxLength={20000} rows={5} value={text} placeholder="O que aconteceu, nomes inventados na hora, promessas feitas" onChange={(event) => { setText(event.target.value); saver.queue({ postSummary: event.target.value }); }} />
+    </section>
+  );
+}
+
+function Reveal({ campaignId, files, linkedIds, onChanged }: { campaignId: string; files: CampaignFile[]; linkedIds: Set<string>; onChanged: (id: string, patch: Partial<CampaignFile>) => void }) {
+  const [query, setQuery] = useState('');
+  const term = query.trim().toLocaleLowerCase('pt-BR');
+  const shown = term ? files.filter((file) => file.name.toLocaleLowerCase('pt-BR').includes(term)).slice(0, 8) : files.filter((file) => linkedIds.has(file.id));
+  return (
+    <section className={styles.box} aria-labelledby="reveal-title">
+      <h2 id="reveal-title">Revelar <Link href={`/campaigns/${campaignId}/modo-jogador` as never}>Ver tudo</Link></h2>
+      <input className={styles.revealSearch} type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar outro arquivo" aria-label="Buscar arquivo para revelar" />
+      {shown.length === 0 && <p className={styles.empty}>{term ? 'Nada com esse nome.' : 'Ligue arquivos à sessão para tê-los à mão aqui.'}</p>}
+      {shown.map((file) => <RevealRow key={file.id} campaignId={campaignId} file={file} onChanged={(patch) => onChanged(file.id, patch)} />)}
+    </section>
+  );
+}
+
+function RevealRow({ campaignId, file, onChanged }: { campaignId: string; file: CampaignFile; onChanged: (patch: Partial<CampaignFile>) => void }) {
+  const players = usePlayers();
+  const { audience, saving, change } = useFileAudience(file.id, audienceOf(file), (next: FileAudience) => onChanged(next === 'ALL'
+    ? { playerVisibility: { isVisible: true }, restrictToGrants: false }
+    : { playerVisibility: { isVisible: next.length > 0 }, restrictToGrants: true, grants: next.map((userId) => ({ userId, canView: true })) }));
+  const hidden = audience !== 'ALL' && audience.length === 0;
+  return (
+    <div className={styles.reveal}>
+      <Link href={`/campaigns/${campaignId}/arquivos/${file.id}` as never}><TypeLabel type={file.type}>{file.name}</TypeLabel></Link>
+      <div>
+        {players.length > 0 && <PlayerChips audience={audience} disabled={saving} onChange={(next) => void change(next)} />}
+        <button type="button" disabled={saving} onClick={() => void change(hidden ? 'ALL' : [])} aria-label={`${hidden ? 'Revelar para todos' : 'Ocultar'}: ${file.name}`}>{hidden ? 'Todos' : 'Ocultar'}</button>
       </div>
     </div>
-  </div>;
+  );
 }

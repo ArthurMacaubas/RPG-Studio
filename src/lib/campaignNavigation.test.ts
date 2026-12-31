@@ -1,13 +1,33 @@
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CAMPAIGN_SECTIONS, libraryHref, parseLibraryType, playerRedirect, resolveSection } from './campaignNavigation';
+import { CAMPAIGN_MENU, CAMPAIGN_SECTIONS, libraryHref, parseLibraryType, playerRedirect, resolveMenu, resolveSection } from './campaignNavigation';
 
 const at = (route: string) => resolveSection(`/campaigns/c1${route}`, 'c1');
 
 describe('navegação da campanha', () => {
   it('oferece seis destinos ao Mestre', () => {
-    expect(CAMPAIGN_SECTIONS.map((section) => section.label)).toEqual(['Visão geral', 'Biblioteca', 'Investigação', 'Sessões', 'Jogadores', 'Configurações']);
+    expect(CAMPAIGN_SECTIONS.map((section) => section.label)).toEqual(['Painel', 'Biblioteca', 'Investigação', 'Sessões', 'Jogadores', 'Configurações']);
+  });
+
+  it('leva todas as páginas ao menu lateral, com um só atalho por tecla', () => {
+    const reachable = CAMPAIGN_MENU.flatMap((item) => [item.href, ...(item.pages ?? []).map((page) => page.href)]);
+    for (const tab of CAMPAIGN_SECTIONS.flatMap((section) => section.tabs)) expect(reachable, tab.href).toContain(tab.href);
+    const keys = CAMPAIGN_MENU.flatMap((item) => item.key ?? []);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it('marca o item certo do menu lateral', () => {
+    const menu = (route: string) => { const { item, pageHref } = resolveMenu(`/campaigns/c1${route}`, 'c1'); return [item?.id, pageHref]; };
+    expect(menu('')).toEqual(['overview', null]);
+    expect(menu('/arquivos/f1')).toEqual(['library', null]);
+    expect(menu('/npcs')).toEqual(['library', null]);
+    expect(menu('/arquivados')).toEqual(['library', '/arquivados']);
+    expect(menu('/lixeira')).toEqual(['trash', null]);
+    expect(menu('/mapa')).toEqual(['map', null]);
+    expect(menu('/sala')).toEqual(['sessions', '/sala']);
+    expect(menu('/jogador/investigacao')).toEqual(['players', '/jogador']);
+    expect(menu('/documentacao-json')).toEqual(['transfer', '/documentacao-json']);
   });
 
   it('coloca cada rota existente em uma seção', () => {

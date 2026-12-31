@@ -62,7 +62,7 @@ export default function InvitePreviewPage() {
         </dl>
         {acceptError && <p className={styles.error} role="alert">{acceptError}</p>}
         {authenticated === false ? (
-          <div className={styles.notice}>
+          <div className={styles.description}>
             Entre ou crie uma conta com o e-mail convidado para aceitar este convite.
             <div className={styles.actions}><Link href={withNext('/login', `/convites/${token}`) as never} className={styles.primaryButton}>Entrar</Link><Link href={withNext('/registro', `/convites/${token}`) as never} className={styles.secondaryButton}>Criar conta</Link></div>
           </div>

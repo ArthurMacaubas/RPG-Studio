@@ -1,85 +1,14 @@
-.page { max-width: 1040px; }
-.track { margin-top: var(--space-4); }
-.eventRow { display: grid; grid-template-columns: 190px minmax(0, 1fr); }
-.eventDate { padding: 2px var(--space-6) 0 0; color: var(--color-text-muted); text-align: right; }
-.eventCard { position: relative; padding: 0 0 var(--space-8) var(--space-8); border-left: 3px solid var(--color-border-strong); }
-.eventCard::before { position: absolute; top: 5px; left: -10px; width: 11px; height: 11px; border: 3px solid var(--color-background); background: var(--color-accent); content: ''; }
-.eventRow:last-child .eventCard { border-image: linear-gradient(var(--color-border-strong), transparent) 1; }
-@media (max-width: 640px) { .eventRow { grid-template-columns: 1fr; } .eventDate { padding: 0 0 4px var(--space-5); border-left: 3px solid var(--color-border-strong); text-align: left; } .eventCard { padding-left: var(--space-5); } .eventTitleRow { flex-wrap: wrap; } }
-
-.eventTitleRow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.eventTitle {
-  min-width: 200px;
-  font-size: 1.1875rem;
-  font-weight: 700;
-  flex: 1;
-}
-
-.eventFileLink {
-  font-size: var(--font-size-caption);
-  color: var(--color-accent);
-  text-decoration: none;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.eventActions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-wrap: wrap;
-}
-
-.publishButton {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  padding: 4px 7px;
-  background: transparent;
-  color: var(--color-text-faint);
-  cursor: pointer;
-  font-size: var(--font-size-caption);
-  font-weight: 600;
-}
-
-.publishButton:hover,
-.publishButton:focus-visible {
-  color: var(--color-text);
-  border-color: var(--color-accent);
-  background: var(--color-surface-hover);
-}
-
-.publishButtonActive {
-  color: var(--color-success);
-  border-color: color-mix(in srgb, var(--color-success) 45%, var(--color-border));
-}
-
-.publishButton:focus-visible,
-.iconButton:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-}
-
-.iconButton {
-  border: none;
-  background: transparent;
-  color: var(--color-text-faint);
-  cursor: pointer;
-  padding: 4px;
-  display: flex;
-  border-radius: var(--radius-sm);
-}
-
-.iconButton:hover {
-  color: var(--color-text);
-  background: var(--color-surface-hover);
-}
-
+.muted { color: var(--color-text-muted); }
+.event time { flex: 0 0 170px; color: var(--color-text-muted); }
+/* Um traço contínuo com um marco por linha. */
+.what { position: relative; display: flex; min-width: 0; min-height: 30px; flex: 1; flex-wrap: wrap; align-items: center; gap: 2px 14px; padding-left: 20px; }
+.what::before { position: absolute; top: -6px; bottom: -6px; left: 3px; width: 2px; background: var(--color-border-strong); content: ''; }
+.what::after { position: absolute; top: 50%; left: 0; width: 8px; height: 8px; background: var(--color-accent); transform: translateY(-50%) rotate(45deg); content: ''; }
+.event:first-child .what::before { top: 50%; }
+.event:last-child .what::before { bottom: 50%; }
+.what b { font-weight: 600; overflow-wrap: anywhere; }
+.what a { color: var(--color-text-muted); }
+.publish { min-height: 28px; padding: 0 8px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--color-text-muted); font-weight: 600; cursor: pointer; }
+.publish:hover { background: var(--color-surface-hover); }
+.on { color: var(--color-success); }
+@media (max-width: 640px) { .event { flex-wrap: wrap; gap: 2px 6px; } .event time { flex: 1 0 100%; padding-left: 20px; } .what::before { top: -26px; } .event:first-child .what::before { top: 50%; } .publish { min-height: 40px; } }

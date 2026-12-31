@@ -1,6 +1,7 @@
 'use client';
 
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import Link from 'next/link';
 import styles from './Button.module.css';
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -27,4 +28,9 @@ export function Button({ variant = 'primary', size = 'md', loading = false, icon
       {children}
     </button>
   );
+}
+
+/** Link com cara de botão, para ações que levam a outra tela. */
+export function ButtonLink({ href, variant = 'secondary', size = 'md', className = '', children }: { href: string; variant?: ButtonVariant; size?: ButtonSize; className?: string; children: ReactNode }) {
+  return <Link href={href as never} className={`${styles.button} ${styles[variant]} ${styles[size]} ${className}`}>{children}</Link>;
 }

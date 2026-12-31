@@ -1,28 +1,20 @@
-.panel { margin-bottom: 18px; padding: 17px; border-radius: var(--radius-lg); background: var(--color-surface); }
-.panelHeader { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 13px; }
-.panelTitle { color: var(--color-text); font-size: var(--font-size-small); font-weight: 700; }
-.panelHint { margin-top: 4px; color: var(--color-text-faint); font-size: var(--font-size-caption); line-height: 1.45; }
-.headerIcon { color: var(--color-accent); }
-.list { display: grid; gap: 7px; margin-bottom: 13px; }
-.row { display: flex; align-items: center; gap: 9px; min-height: 52px; padding: 7px 9px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-canvas); }
-.previewLink { display: block; width: 42px; height: 42px; flex-shrink: 0; overflow: hidden; border-radius: var(--radius-md); background: var(--color-surface-raised); }
+.list { display: grid; margin-bottom: 11px; }
+.row { display: flex; min-height: 50px; align-items: center; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--color-border); }
+.previewLink { display: block; width: 44px; height: 38px; flex: none; overflow: hidden; border-radius: var(--radius-sm); }
 .thumbnail { display: block; width: 100%; height: 100%; object-fit: cover; }
-.fileIcon { flex-shrink: 0; color: var(--color-accent-secondary); }
-.attachmentMeta { display: grid; min-width: 0; flex: 1; gap: 3px; }
-.link { overflow: hidden; color: var(--color-accent); font-size: var(--font-size-caption); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
-.link:hover { text-decoration: underline; }
-.attachmentMeta small { overflow: hidden; color: var(--color-text-faint); font-size: var(--font-size-caption); text-overflow: ellipsis; white-space: nowrap; }
-.removeButton { display: grid; width: 28px; height: 28px; flex-shrink: 0; place-items: center; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-text-faint); cursor: pointer; }
-.removeButton:hover { background: color-mix(in srgb, var(--color-danger) 12%, transparent); color: var(--color-danger); }
-.form { display: grid; gap: 7px; }
-.input { width: 100%; min-height: 38px; padding: 0 10px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-canvas); color: var(--color-text); font-size: var(--font-size-caption); outline: none; }
-.input:focus { border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-accent-muted); }
-.formActions { display: flex; gap: 7px; flex-wrap: wrap; }
-.addButton, .uploadButton { display: inline-flex; min-height: 35px; align-items: center; justify-content: center; gap: 6px; padding: 0 11px; border-radius: var(--radius-md); font-size: var(--font-size-caption); font-weight: 700; cursor: pointer; }
-.addButton { border: 1px solid var(--color-border); background: var(--color-surface-raised); color: var(--color-text-muted); }
-.addButton:hover:not(:disabled) { border-color: var(--color-accent); color: var(--color-accent); }
+.fileIcon { flex: none; color: var(--color-text-muted); }
+.attachmentMeta { min-width: 0; flex: 1; }
+.link { display: block; overflow: hidden; color: var(--color-text); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.attachmentMeta small { color: var(--color-text-muted); font-size: var(--font-size-caption); }
+.removeButton { display: grid; width: 28px; height: 28px; flex: none; place-items: center; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-text-muted); cursor: pointer; }
+.removeButton:hover { background: var(--color-surface-hover); color: var(--color-danger); }
+.form { display: grid; gap: 8px; }
+.input { width: 100%; min-height: 34px; padding: 0 10px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: transparent; }
+.formActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.addButton, .uploadButton { display: inline-flex; min-height: 32px; align-items: center; padding: 0 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-hover); color: var(--color-text); font-weight: 600; cursor: pointer; }
+.addButton:hover:not(:disabled), .uploadButton:hover { border-color: var(--color-border-strong); }
 .addButton:disabled { background: var(--color-surface-active); color: var(--color-text-muted); cursor: not-allowed; }
-.uploadButton { border: 1px solid color-mix(in srgb, var(--color-accent) 40%, transparent); background: var(--color-accent-muted); color: var(--color-accent); }
-.uploadButton:hover { background: var(--color-accent-muted); }
+.uploadButton:focus-within { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 .fileInput { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
-.empty { margin-bottom: 13px; padding: 20px; border: 1px dashed var(--color-border); border-radius: var(--radius-md); color: var(--color-text-faint); font-size: var(--font-size-caption); line-height: 1.5; text-align: center; }
+.empty { margin-bottom: 11px; color: var(--color-text-muted); }
+@media (max-width: 760px) { .input, .addButton, .uploadButton { min-height: 44px; } .removeButton { width: 42px; height: 42px; } }

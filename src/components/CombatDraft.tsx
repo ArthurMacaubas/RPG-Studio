@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Dices, Plus, X } from 'lucide-react';
-import { Badge } from '@/components/ui/Badge';
+import { X } from 'lucide-react';
+import { TypeLabel } from '@/components/TypeLabel';
 import { Button } from '@/components/ui/Button';
 import type { CampaignFile, CombatParticipantInput } from '@/types';
 import styles from './CombatEncounterPanel.module.css';
@@ -64,15 +64,15 @@ export function CombatDraft({ sources, rows, onChange }: { sources: CampaignFile
         {threats.length > 0 && <optgroup label="Ameaças">{threats.map((file) => <option key={file.id} value={file.id}>{file.name}</option>)}</optgroup>}
         <option value="">Criatura sem ficha</option>
       </select>
-      <Button variant="secondary" size="sm" icon={<Plus size={14} />} onClick={add}>Adicionar</Button>
-      {rows.length > 0 && <Button variant="ghost" size="sm" icon={<Dices size={14} />} onClick={rollAll}>Rolar d20 + bônus</Button>}
+      <Button variant="secondary" onClick={add}>Adicionar</Button>
+      {rows.length > 0 && <Button variant="ghost" onClick={rollAll}>Rolar d20 + bônus</Button>}
     </div>
     {rows.length > 0 && <ul className={styles.draftList}>{rows.map((row) => <li className={styles.draftRow} key={row.key}>
       <input className={styles.draftName} value={row.name} onChange={(event) => edit(row.key, { name: event.target.value })} maxLength={120} placeholder="Nome da criatura" aria-label="Nome do participante" />
-      <Badge tone={row.kind === 'THREAT' ? 'warning' : 'accent'}>{row.kind === 'THREAT' ? 'Ameaça' : 'Personagem'}</Badge>
+      <TypeLabel type={sources.find((file) => file.id === row.sourceFileId)?.type ?? row.kind} />
       <label>Iniciativa <input type="number" value={row.initiative} onChange={(event) => edit(row.key, { initiative: Math.trunc(Number(event.target.value)) })} /></label>
       <label>Bônus <input type="number" value={row.initiativeBonus} onChange={(event) => edit(row.key, { initiativeBonus: Math.trunc(Number(event.target.value)) })} /></label>
-      <label>Vida <input type="number" min={0} value={row.maxHp ?? ''} placeholder="—" onChange={(event) => {
+      <label>Vida <input type="number" min={0} value={row.maxHp ?? ''} onChange={(event) => {
         const value = event.target.value === '' ? null : Math.max(0, Math.trunc(Number(event.target.value)));
         edit(row.key, { maxHp: value, currentHp: value });
       }} /></label>

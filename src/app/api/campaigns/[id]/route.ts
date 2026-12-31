@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { apiErrorResponse, apiValidationErrorResponse } from '@/lib/apiErrors';
+import { isStorableCover, MAX_COVER_LENGTH } from '@/lib/cover';
 import { campaignService } from '@/services/campaignService';
 
 const updateSchema = z.object({
   name: z.string().trim().min(1).max(120).optional(),
   description: z.string().trim().max(2000).transform((value) => value || null).optional(),
-  coverImage: z.string().url().optional(),
+  coverImage: z.string().max(MAX_COVER_LENGTH).refine(isStorableCover).optional(),
   isArchived: z.boolean().optional()
 });
 
