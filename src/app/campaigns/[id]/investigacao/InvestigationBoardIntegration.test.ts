@@ -20,8 +20,8 @@ describe('integração do painel de hipóteses no Quadro administrativo', () => 
   });
 
   it('possui toggle administrativo e limpa destaque quando fechado', () => {
-    expect(editorSource).toContain('showHypotheses ? styles.toolButtonActive :');
-    expect(editorSource).toContain('aria-pressed={showHypotheses}');
+    expect(editorSource).toContain("activePanel === 'hypotheses' && (");
+    expect(editorSource).toContain("panel: 'hypotheses'");
     expect(editorSource).toContain('setHighlightedFileIds(new Set());');
     expect(panelSource).toContain('useEffect(() => () => onHighlightFiles([]), [onHighlightFiles]);');
   });

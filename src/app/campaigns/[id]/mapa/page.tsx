@@ -6,8 +6,7 @@ export default function MapaPage({ params }: { params: { id: string } }) {
       campaignId={params.id}
       scope="active"
       fixedType="MAP"
-      title="Mapa"
-      breadcrumb={[{ label: 'Campanha', href: `/campaigns/${params.id}` }, { label: 'Mapa' }]}
+      title="Mapas"
     />
   );
 }

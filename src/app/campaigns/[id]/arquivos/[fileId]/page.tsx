@@ -24,6 +24,8 @@ import { ChecklistEditor } from '@/components/ChecklistEditor';
 import { AttachmentsPanel } from '@/components/AttachmentsPanel';
 import { FileAccessPanel } from '@/components/FileAccessPanel';
 import { RelationshipManager } from '@/components/RelationshipManager';
+import { Tabs } from '@/components/ui/Tabs';
+import { libraryHref } from '@/lib/campaignNavigation';
 import { filesApi, tagsApi, campaignsApi } from '@/lib/api';
 import { useDebounce } from '@/hooks/useDebounce';
 import type { CampaignFile, Tag, SystemType, SheetData, ChecklistItem } from '@/types';
@@ -151,8 +153,8 @@ export default function FileEditorPage() {
     <div className={styles.page}>
       <Breadcrumb
         items={[
-          { label: 'Arquivos', href: `/campaigns/${campaignId}/arquivos` },
-          { label: FILE_TYPE_LABELS[file.type], href: `/campaigns/${campaignId}/arquivos` },
+          { label: 'Biblioteca', href: `/campaigns/${campaignId}/arquivos` },
+          { label: FILE_TYPE_LABELS[file.type], href: libraryHref(campaignId, file.type) },
           { label: file.name }
         ]}
       />
@@ -194,6 +196,28 @@ export default function FileEditorPage() {
 
       <div className={styles.grid}>
         <div className={styles.editorColumn}>
+          <section className={styles.editorSurface} aria-label="Texto da ficha">
+            <div className={styles.fieldLabel}>Nome</div>
+            <input className={styles.nameInput} value={name} onChange={(e) => setName(e.target.value)} aria-label="Nome" />
+            <div className={styles.fieldLabel}>Resumo</div>
+            <textarea
+              className={styles.descriptionInput}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Descrição curta..."
+              rows={2}
+              aria-label="Resumo"
+            />
+            <div className={styles.contentLabel}>Conteúdo</div>
+            <textarea
+              className={styles.contentInput}
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              placeholder="Anotações, texto completo, ficha, o que for necessário para este arquivo..."
+              aria-label="Conteúdo"
+            />
+          </section>
+
           {(file.type === 'CHARACTER' || file.type === 'NPC' || file.type === 'THREAT') && campaignSystem && (
             <CharacterSheet
               campaignId={campaignId}
@@ -210,86 +234,90 @@ export default function FileEditorPage() {
               onChange={updateChecklist}
             />
           )}
-
-          <section className={styles.editorSurface} aria-label="Conteúdo principal da entidade">
-            <div className={styles.fieldLabel}>Nome da entidade</div>
-            <input className={styles.nameInput} value={name} onChange={(e) => setName(e.target.value)} aria-label="Nome da entidade" />
-            <div className={styles.fieldLabel}>Resumo</div>
-            <textarea
-              className={styles.descriptionInput}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Descrição curta..."
-              rows={2}
-              aria-label="Resumo da entidade"
-            />
-            <div className={styles.contentLabel}>Conteúdo</div>
-            <textarea
-              className={styles.contentInput}
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              placeholder="Anotações, texto completo, ficha, o que for necessário para este arquivo..."
-              aria-label="Conteúdo detalhado da entidade"
-            />
-          </section>
         </div>
 
-        <aside className={styles.sideRail} aria-label="Metadados e ferramentas da entidade">
-          <FileAccessPanel fileId={fileId} />
-          <AttachmentsPanel fileId={fileId} attachments={file.attachments ?? []} onChanged={load} />
+        <aside className={styles.sideRail} aria-label="Informações da ficha">
+          <Tabs
+            label="Informações da ficha"
+            tabs={[
+              {
+                id: 'details',
+                label: 'Detalhes',
+                content: (
+                  <>
+                    <div className={styles.panel}>
+                      <div className={styles.panelTitle}>Tags</div>
+                      <div className={styles.tagWrap}>
+                        {(file.tags ?? []).map(({ tag }) => (
+                          <TagChip key={tag.id} tag={tag} onRemove={() => toggleTag(tag)} />
+                        ))}
+                        {(file.tags ?? []).length === 0 && <span className={styles.emptyHint}>Nenhuma tag ainda</span>}
+                      </div>
+                      <div className={styles.tagWrap}>
+                        {allTags
+                          .filter((t) => !fileTagIds.includes(t.id))
+                          .map((tag) => (
+                            <button key={tag.id} className={styles.tagOption} onClick={() => toggleTag(tag)}>
+                              <Plus size={10} style={{ marginRight: 3, verticalAlign: -1 }} />
+                              {tag.name}
+                            </button>
+                          ))}
+                      </div>
+                    </div>
+                    <FileAccessPanel fileId={fileId} />
+                    <AttachmentsPanel fileId={fileId} attachments={file.attachments ?? []} onChanged={load} />
+                  </>
+                )
+              },
+              {
+                id: 'relations',
+                label: 'Relações',
+                content: (
+                  <>
+                    <RelationshipManager campaignId={campaignId} fileId={fileId} />
+                  </>
+                )
+              },
+              {
+                id: 'activity',
+                label: 'Atividade',
+                content: (
+                  <>
+                    <div className={styles.panel}>
+                      <div className={styles.panelTitle}>Comentários</div>
+                      <div className={styles.commentForm}>
+                        <input
+                          className={styles.commentInput}
+                          placeholder="Escrever um comentário..."
+                          value={newComment}
+                          onChange={(e) => setNewComment(e.target.value)}
+                          onKeyDown={(e) => e.key === 'Enter' && submitComment()}
+                        />
+                        <button className={styles.addButton} onClick={submitComment} disabled={!newComment.trim()}>
+                          Enviar
+                        </button>
+                      </div>
+                      {(file.comments ?? []).length === 0 ? (
+                        <span className={styles.emptyHint}>Nenhum comentário ainda</span>
+                      ) : (
+                        (file.comments ?? []).map((c) => (
+                          <div key={c.id} className={styles.commentRow}>
+                            {c.body}
+                            <div className={styles.commentMeta}>{new Date(c.createdAt).toLocaleString('pt-BR')}</div>
+                          </div>
+                        ))
+                      )}
+                    </div>
 
-          <div className={styles.panel}>
-            <div className={styles.panelTitle}>Tags</div>
-            <div className={styles.tagWrap}>
-              {(file.tags ?? []).map(({ tag }) => (
-                <TagChip key={tag.id} tag={tag} onRemove={() => toggleTag(tag)} />
-              ))}
-              {(file.tags ?? []).length === 0 && <span className={styles.emptyHint}>Nenhuma tag ainda</span>}
-            </div>
-            <div className={styles.tagWrap}>
-              {allTags
-                .filter((t) => !fileTagIds.includes(t.id))
-                .map((tag) => (
-                  <button key={tag.id} className={styles.tagOption} onClick={() => toggleTag(tag)}>
-                    <Plus size={10} style={{ marginRight: 3, verticalAlign: -1 }} />
-                    {tag.name}
-                  </button>
-                ))}
-            </div>
-          </div>
-
-          <RelationshipManager campaignId={campaignId} fileId={fileId} />
-
-          <div className={styles.panel}>
-            <div className={styles.panelTitle}>Comentários</div>
-            <div className={styles.commentForm}>
-              <input
-                className={styles.commentInput}
-                placeholder="Escrever um comentário..."
-                value={newComment}
-                onChange={(e) => setNewComment(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && submitComment()}
-              />
-              <button className={styles.addButton} onClick={submitComment} disabled={!newComment.trim()}>
-                Enviar
-              </button>
-            </div>
-            {(file.comments ?? []).length === 0 ? (
-              <span className={styles.emptyHint}>Nenhum comentário ainda</span>
-            ) : (
-              (file.comments ?? []).map((c) => (
-                <div key={c.id} className={styles.commentRow}>
-                  {c.body}
-                  <div className={styles.commentMeta}>{new Date(c.createdAt).toLocaleString('pt-BR')}</div>
-                </div>
-              ))
-            )}
-          </div>
-
-          <div className={styles.panel}>
-            <div className={styles.panelTitle}>Histórico</div>
-            <HistoryTimeline entries={file.history ?? []} />
-          </div>
+                    <div className={styles.panel}>
+                      <div className={styles.panelTitle}>Histórico</div>
+                      <HistoryTimeline entries={file.history ?? []} />
+                    </div>
+                  </>
+                )
+              }
+            ]}
+          />
         </aside>
       </div>
     </div>

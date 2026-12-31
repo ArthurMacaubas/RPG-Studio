@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { campaignService } from '@/services/campaignService';
 import { getCampaignAccess } from '@/lib/access';
 import { Sidebar } from '@/components/Sidebar';
+import { SectionTabs } from '@/components/SectionTabs';
 import { CampaignHeader } from '@/components/CampaignHeader';
 import styles from './layout.module.css';
 
@@ -37,7 +38,10 @@ export default async function CampaignLayout({
       <Sidebar campaignId={campaign.id} campaignName={campaign.name} role={access.role} favoriteFolders={favoriteFolders} />
       <div className={styles.content}>
         <CampaignHeader campaignId={campaign.id} campaignName={campaign.name} role={access.role} />
-        <div className={styles.workspace}>{children}</div>
+        <div className={styles.workspace}>
+          {access.role === 'OWNER' && <SectionTabs campaignId={campaign.id} />}
+          {children}
+        </div>
       </div>
     </div>
   );

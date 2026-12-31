@@ -52,8 +52,7 @@
 .summaryBlock p,
 .emptyCopy,
 .loadingCopy,
-.unavailableCopy,
-.footerNote {
+.unavailableCopy {
   color: #9caeaa;
   line-height: 1.55;
 }
@@ -351,11 +350,6 @@
 .unavailableCopy {
   margin: 0;
   font-size: 0.8rem;
-}
-
-.footerNote {
-  margin: 0;
-  font-size: 0.76rem;
 }
 
 @media (max-width: 900px) {

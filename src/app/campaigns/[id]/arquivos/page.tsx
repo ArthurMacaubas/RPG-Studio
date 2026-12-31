@@ -5,8 +5,7 @@ export default function ArquivosPage({ params }: { params: { id: string } }) {
     <FileExplorer
       campaignId={params.id}
       scope="active"
-      title="Arquivos"
-      breadcrumb={[{ label: 'Campanha', href: `/campaigns/${params.id}` }, { label: 'Arquivos' }]}
+      title="Biblioteca"
     />
   );
 }

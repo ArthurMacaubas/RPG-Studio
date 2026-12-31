@@ -1,19 +1,11 @@
-import { FileExplorer } from '@/components/FileExplorer';
-import SessionPlanningPanel from './SessionPlanningPanel';
+import { redirect } from 'next/navigation';
 import { getCampaignAccess } from '@/lib/access';
+import { libraryHref } from '@/lib/campaignNavigation';
+import SessionPlanningPanel from './SessionPlanningPanel';
 
-export default async function SessoesPage({ params }: { params: { id: string } }) {
+export default async function SessoesPage({ params, searchParams }: { params: { id: string }; searchParams: { plano?: string | string[] } }) {
   const access = await getCampaignAccess(params.id);
-  return (
-    <>
-      <FileExplorer
-      campaignId={params.id}
-      scope="active"
-      fixedType="SESSION"
-      title="Sessões"
-      breadcrumb={[{ label: 'Campanha', href: `/campaigns/${params.id}` }, { label: 'Sessões' }]}
-    />
-      {access.role === 'OWNER' && <SessionPlanningPanel campaignId={params.id} />}
-    </>
-  );
+  if (access.role !== 'OWNER') redirect(libraryHref(params.id, 'SESSION'));
+  const requested = typeof searchParams.plano === 'string' ? searchParams.plano : undefined;
+  return <SessionPlanningPanel campaignId={params.id} initialPlanId={requested} />;
 }

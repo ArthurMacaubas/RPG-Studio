@@ -8,6 +8,8 @@ import type { FavoriteFolder } from '@/types';
 import styles from './FavoritesSection.module.css';
 import sidebarStyles from './Sidebar.module.css';
 
+const OPEN_KEY = 'rpg-studio:favoritos-abertos';
+
 interface FavoritesSectionProps {
   campaignId: string;
   initialFolders: FavoriteFolder[];
@@ -19,6 +21,7 @@ export function FavoritesSection({ campaignId, initialFolders }: FavoritesSectio
   const [newName, setNewName] = useState('');
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
+  const [open, setOpen] = useState(true);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
 
   async function refresh() {
@@ -29,6 +32,15 @@ export function FavoritesSection({ campaignId, initialFolders }: FavoritesSectio
     refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [campaignId]);
+
+  useEffect(() => {
+    setOpen(window.localStorage.getItem(OPEN_KEY) !== '0');
+  }, []);
+
+  function toggleOpen() {
+    setOpen(!open);
+    window.localStorage.setItem(OPEN_KEY, open ? '0' : '1');
+  }
 
   async function createFolder() {
     if (!newName.trim()) {
@@ -88,8 +100,12 @@ export function FavoritesSection({ campaignId, initialFolders }: FavoritesSectio
 
   return (
     <div className={sidebarStyles.section}>
-      <div className={sidebarStyles.sectionLabel}>Favoritos</div>
+      <button type="button" className={`${sidebarStyles.sectionLabel} ${styles.sectionToggle}`} onClick={toggleOpen} aria-expanded={open}>
+        Favoritos
+        <ChevronRight size={12} className={`${styles.chevron} ${open ? '' : styles.chevronCollapsed}`} />
+      </button>
 
+      {open && <>
       {folders.map((folder, index) => (
         <div key={folder.id}>
           <div
@@ -196,6 +212,7 @@ export function FavoritesSection({ campaignId, initialFolders }: FavoritesSectio
           Novo separador
         </button>
       )}
+      </>}
     </div>
   );
 }

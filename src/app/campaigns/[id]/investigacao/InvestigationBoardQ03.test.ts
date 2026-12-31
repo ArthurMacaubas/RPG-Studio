@@ -17,7 +17,7 @@ describe('Q03 — overlay readonly do grafo oficial', () => {
   });
 
   it('mantém a relação oficial readonly e não cria, edita ou remove dados ao selecionar', () => {
-    expect(editor).toContain('Somente leitura nesta camada; a relação oficial não é editável pelo overlay.');
+    expect(editor).toContain('Para editar esta relação, abra uma das fichas.');
     expect(editor).toContain('setSelectedOfficialRelationshipId(relationship.id)');
     expect(editor).toContain('if (event.key === \'Escape\') setSelectedOfficialRelationshipId(null)');
     expect(editor).toContain('Abrir origem');

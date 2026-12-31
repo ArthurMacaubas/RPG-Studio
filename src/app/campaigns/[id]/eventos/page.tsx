@@ -1,13 +1,6 @@
-import { FileExplorer } from '@/components/FileExplorer';
+import { redirect } from 'next/navigation';
+import { libraryHref } from '@/lib/campaignNavigation';
 
 export default function EventosPage({ params }: { params: { id: string } }) {
-  return (
-    <FileExplorer
-      campaignId={params.id}
-      scope="active"
-      fixedType="EVENT"
-      title="Eventos"
-      breadcrumb={[{ label: 'Campanha', href: `/campaigns/${params.id}` }, { label: 'Eventos' }]}
-    />
-  );
+  redirect(libraryHref(params.id, 'EVENT'));
 }
