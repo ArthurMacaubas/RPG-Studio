@@ -66,7 +66,7 @@ export function CampaignBriefingEditor({ campaignId }: { campaignId: string }) {
 
   return (
     <Panel className={styles.panel} eyebrow="Briefing público" title="Mensagem curada para jogadores" action={briefing ? <Badge tone={briefing.isPublished ? 'success' : 'neutral'}>{briefing.isPublished ? 'Publicado' : 'Rascunho'}</Badge> : undefined}>
-      <p className={styles.hint}>Escreva somente o contexto que você deseja compartilhar. Sessões, objetivos, hipóteses, evidências e dados administrativos não são incluídos automaticamente.</p>
+      <p className={styles.hint}>Escreva somente o contexto que você deseja compartilhar. Sessões, objetivos, hipóteses, evidências e notas do Mestre não são incluídas automaticamente.</p>
       {loading ? <p className={styles.loading}>Carregando briefing…</p> : <form className={styles.form} onSubmit={(event) => { event.preventDefault(); void save(); }}>
         <label className={styles.field}><span>Título</span><input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={160} placeholder="Ex.: Antes da próxima sessão" required /></label>
         <label className={styles.field}><span>Mensagem</span><textarea value={body} onChange={(event) => setBody(event.target.value)} maxLength={MAX_BODY_LENGTH} rows={6} placeholder="Contexto, avisos ou informações que os jogadores já podem conhecer." required /></label>
