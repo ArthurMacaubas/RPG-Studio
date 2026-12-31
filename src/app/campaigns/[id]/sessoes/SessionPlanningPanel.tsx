@@ -4,14 +4,18 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { libraryHref } from '@/lib/campaignNavigation';
-import { Check, ClipboardList, ExternalLink, Play, Plus, Save, Trash2 } from 'lucide-react';
+import { Check, ExternalLink, Play, Plus, Save, Trash2 } from 'lucide-react';
 import { filesApi, hypothesesApi, sessionPlansApi, boardViewsApi } from '@/lib/api';
 import type { CampaignFile, InvestigationBoardViewItem, InvestigationHypothesis, SessionPlanItem, SessionPlanning } from '@/types';
+import { PageSkeleton } from '@/components/PageSkeleton';
+import { Button } from '@/components/ui/Button';
+import { useConfirm } from '@/components/ui/ConfirmProvider';
+import { PageHeader } from '@/components/ui/PageHeader';
 import styles from './sessionPlanning.module.css';
 import SessionContextPanel from './SessionContextPanel';
 import { findPreviousSession, orderSessionPlans } from './sessionContextSelectors';
 
-const DISCARD_MESSAGE = 'Há alterações não salvas neste planejamento. Sair sem salvar?';
+const DISCARD = { title: 'Sair sem salvar?', message: 'As mudanças neste planejamento ainda não foram salvas.', confirmLabel: 'Sair sem salvar', cancelLabel: 'Continuar editando' };
 
 type ItemKey = 'checklist' | 'objectives' | 'agenda';
 type Draft = Omit<SessionPlanning, 'id' | 'campaignId' | 'files' | 'hypotheses' | 'views' | 'completedAt'> & { id: string; completedAt: string | null };
@@ -50,6 +54,7 @@ function isoDateValue(value: string) {
 
 export default function SessionPlanningPanel({ campaignId, initialPlanId = '' }: { campaignId: string; initialPlanId?: string }) {
   const router = useRouter();
+  const confirm = useConfirm();
   const [plans, setPlans] = useState<SessionPlanning[]>([]);
   const [selectedId, setSelectedId] = useState(initialPlanId);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -75,10 +80,11 @@ export default function SessionPlanningPanel({ campaignId, initialPlanId = '' }:
     const onClick = (event: MouseEvent) => {
       const link = (event.target as Element | null)?.closest?.('a[href]');
       if (!link || link.getAttribute('target') === '_blank' || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      if (!window.confirm(DISCARD_MESSAGE)) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
+      const target = new URL((link as HTMLAnchorElement).href);
+      if (target.origin !== window.location.origin) return;
+      event.preventDefault();
+      event.stopPropagation();
+      void confirm(DISCARD).then((accepted) => { if (accepted) router.push(`${target.pathname}${target.search}${target.hash}` as never); });
     };
     window.addEventListener('beforeunload', onUnload);
     document.addEventListener('click', onClick, true);
@@ -86,7 +92,7 @@ export default function SessionPlanningPanel({ campaignId, initialPlanId = '' }:
       window.removeEventListener('beforeunload', onUnload);
       document.removeEventListener('click', onClick, true);
     };
-  }, [unsaved]);
+  }, [unsaved, confirm, router]);
 
   async function load() {
     setLoading(true);
@@ -118,8 +124,8 @@ export default function SessionPlanningPanel({ campaignId, initialPlanId = '' }:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [campaignId]);
 
-  function selectPlan(id: string) {
-    if (id === selectedId || (unsaved && !window.confirm(DISCARD_MESSAGE))) return;
+  async function selectPlan(id: string) {
+    if (id === selectedId || (unsaved && !(await confirm(DISCARD)))) return;
     setLinksChanged(false);
     setSelectedId(id);
     const plan = plans.find((item) => item.id === id);
@@ -137,7 +143,7 @@ export default function SessionPlanningPanel({ campaignId, initialPlanId = '' }:
 
   async function createPlan(event: React.FormEvent) {
     event.preventDefault();
-    if (!newName.trim() || (unsaved && !window.confirm(DISCARD_MESSAGE))) return;
+    if (!newName.trim() || (unsaved && !(await confirm(DISCARD)))) return;
     setBusy(true);
     setError('');
     try {
@@ -192,7 +198,7 @@ export default function SessionPlanningPanel({ campaignId, initialPlanId = '' }:
   }
 
   async function removePlan() {
-    if (!draft || !window.confirm('Remover este planejamento? Os arquivos de sessão da Biblioteca não serão alterados.')) return;
+    if (!draft || !(await confirm({ title: 'Remover planejamento?', message: 'Os arquivos de sessão da Biblioteca não mudam. Não dá para desfazer.', confirmLabel: 'Remover planejamento' }))) return;
     setBusy(true);
     setError('');
     try {
@@ -240,35 +246,32 @@ export default function SessionPlanningPanel({ campaignId, initialPlanId = '' }:
     setPlans((current) => current.map((item) => item.id === draft.id ? nextPlan : item));
   }
 
-  if (loading) return <section className={styles.panel} aria-busy="true"><div className={styles.heading}><div><span className={styles.eyebrow}><ClipboardList size={14} /> Só você vê</span><h2>Preparar sessões</h2></div></div><p className={styles.muted}>Carregando planejamentos…</p></section>;
+  if (loading) return <PageSkeleton />;
 
   return (
     <section className={styles.panel} aria-label="Preparar sessões">
-      <div className={styles.heading}>
-        <div><span className={styles.eyebrow}><ClipboardList size={14} /> Só você vê</span><h2>Preparar sessões</h2><p className={styles.intro}>Monte objetivos, roteiro e checklist. Na hora do jogo, eles aparecem na aba Jogar.</p></div>
-        <Link className={styles.archiveLink} href={libraryHref(campaignId, 'SESSION') as never}>Arquivos de sessão</Link>
-      </div>
+      <PageHeader title="Preparar sessões" description="Monte objetivos, roteiro e checklist. Só você vê; na hora do jogo, eles aparecem na aba Jogar." actions={<Link className={styles.archiveLink} href={libraryHref(campaignId, 'SESSION') as never}>Arquivos de sessão</Link>} />
       {error && <p className={styles.error} role="alert">{error}</p>}
       {message && <p className={styles.success} role="status">{message}</p>}
       <div className={styles.layout} id="session-planning-editor">
         <aside className={styles.list} aria-label="Planejamentos existentes">
           <form className={styles.createForm} onSubmit={createPlan}><label htmlFor="new-session-plan">Novo planejamento</label><div className={styles.inline}><input id="new-session-plan" value={newName} onChange={(event) => setNewName(event.target.value)} maxLength={160} placeholder="Ex.: Sessão 01 — investigação" /><button type="submit" disabled={busy || !newName.trim()} aria-label="Criar planejamento"><Plus size={15} /></button></div></form>
-          {plans.length === 0 ? <p className={styles.muted}>Nenhum planejamento ainda.</p> : <div className={styles.planList}>{plans.map((plan) => <button type="button" key={plan.id} className={`${styles.planButton} ${selectedId === plan.id ? styles.planButtonActive : ''}`} onClick={() => selectPlan(plan.id)}><strong>{plan.name}</strong><small>{plan.status === 'COMPLETED' ? 'Concluída' : 'Rascunho'} · {plan.objectives.length} objetivos</small></button>)}</div>}
+          {plans.length === 0 ? <p className={styles.muted}>Nenhum planejamento ainda.</p> : <div className={styles.planList}>{plans.map((plan) => <button type="button" key={plan.id} className={`${styles.planButton} ${selectedId === plan.id ? styles.planButtonActive : ''}`} onClick={() => void selectPlan(plan.id)}><strong>{plan.name}</strong><small>{plan.status === 'COMPLETED' ? 'Concluída' : 'Rascunho'} · {plan.objectives.length} {plan.objectives.length === 1 ? 'objetivo' : 'objetivos'}</small></button>)}</div>}
         </aside>
         {draft && selectedPlan ? <div className={styles.editor}>
-          <div className={styles.editorTop}><div><span className={styles.eyebrow}>{unsaved ? 'Alterações não salvas' : 'Tudo salvo'}</span><h3>{draft.name || 'Sem título'}</h3></div><div className={styles.actions}><button type="button" className={styles.secondary} onClick={removePlan} disabled={busy}><Trash2 size={14} /> Remover</button><button type="button" className={styles.primary} onClick={() => void savePlan()} disabled={busy || !draft.name.trim()}><Save size={14} /> Salvar</button><button type="button" className={styles.primary} onClick={() => void playPlan()} disabled={busy || !draft.name.trim()}><Play size={14} /> Levar para a mesa</button>{draft.status !== 'COMPLETED' && <button type="button" className={styles.complete} onClick={() => void savePlan('COMPLETED')} disabled={busy || !draft.name.trim()}><Check size={14} /> Concluir</button>}</div></div>
+          <div className={styles.editorTop}><div><span className={styles.eyebrow}>{unsaved ? 'Alterações não salvas' : 'Tudo salvo'}</span><h3>{draft.name || 'Sem título'}</h3></div><div className={styles.actions}><Button size="sm" variant="ghost" icon={<Trash2 size={14} />} onClick={() => void removePlan()} disabled={busy}>Remover</Button>{draft.status !== 'COMPLETED' && <Button size="sm" variant="ghost" icon={<Check size={14} />} onClick={() => void savePlan('COMPLETED')} disabled={busy || !draft.name.trim()}>Concluir</Button>}<Button size="sm" variant="secondary" icon={<Save size={14} />} onClick={() => void savePlan()} disabled={busy || !draft.name.trim()}>Salvar</Button><Button size="sm" icon={<Play size={14} />} onClick={() => void playPlan()} disabled={busy || !draft.name.trim()}>Levar para a mesa</Button></div></div>
           <div className={styles.fields}><label>Título<input value={draft.name} onChange={(event) => setDraft((current) => current ? { ...current, name: event.target.value } : current)} maxLength={160} /></label><label>Data<input type="datetime-local" value={localDateValue(draft.date)} onChange={(event) => setDraft((current) => current ? { ...current, date: isoDateValue(event.target.value) } : current)} /></label><label className={styles.wide}>Resumo da sessão<textarea value={draft.summary ?? ''} onChange={(event) => setDraft((current) => current ? { ...current, summary: event.target.value } : current)} maxLength={4000} rows={3} /></label></div>
           <div className={styles.itemGrid}><ItemEditor title="Objetivos" items={draft.objectives} onAdd={() => addItem('objectives')} onChange={(id, patch) => updateItem('objectives', id, patch)} onRemove={(id) => removeItem('objectives', id)} /><ItemEditor title="Roteiro" items={draft.agenda} onAdd={() => addItem('agenda')} onChange={(id, patch) => updateItem('agenda', id, patch)} onRemove={(id) => removeItem('agenda', id)} /><ItemEditor title="Checklist" items={draft.checklist} onAdd={() => addItem('checklist')} onChange={(id, patch) => updateItem('checklist', id, patch)} onRemove={(id) => removeItem('checklist', id)} /></div>
           <label className={styles.postSummary}>Resumo pós-sessão<textarea value={draft.postSummary ?? ''} onChange={(event) => setDraft((current) => current ? { ...current, postSummary: event.target.value } : current)} maxLength={20000} rows={5} placeholder="Notas privadas após a mesa…" /></label>
           <div className={styles.linksGrid}><LinkSelect label="Fichas vinculadas" values={linkedFileIds} options={files.map((file) => ({ id: file.id, label: file.name }))} onChange={(values) => setLinked('files', values)} /><LinkSelect label="Hipóteses vinculadas" values={linkedHypothesisIds} options={hypotheses.map((item) => ({ id: item.id, label: item.title }))} onChange={(values) => setLinked('hypotheses', values)} /><LinkSelect label="Vistas vinculadas" values={linkedViewIds} options={views.map((view) => ({ id: view.id, label: `${view.name} · ${view.kind}` }))} onChange={(values) => setLinked('views', values)} /></div>
-          <div className={styles.linkedSummary}><strong>Atalhos locais</strong><div className={styles.linkedRows}>{selectedPlan.files.map((file) => <a key={file.id} href={`/campaigns/${campaignId}/arquivos/${file.id}`}><ExternalLink size={13} /> {file.name}</a>)}{selectedPlan.hypotheses.map((hypothesis) => <button type="button" key={hypothesis.id} onClick={() => router.push(`/campaigns/${campaignId}/investigacao?hypothesisId=${encodeURIComponent(hypothesis.id)}`)}><ExternalLink size={13} /> Destacar hipótese: {hypothesis.title}</button>)}{selectedPlan.views.map((view) => <button type="button" key={view.id} onClick={() => router.push(`/campaigns/${campaignId}/investigacao?viewId=${encodeURIComponent(view.id)}`)}><ExternalLink size={13} /> Restaurar vista: {view.name}</button>)}</div><p className={styles.muted}>Abrir uma vista ou destacar uma hipótese altera somente o estado local do quadro; não cria relações, não move fichas e não publica rascunhos.</p></div>
+          <div className={styles.linkedSummary}><strong>Atalhos</strong><div className={styles.linkedRows}>{selectedPlan.files.map((file) => <a key={file.id} href={`/campaigns/${campaignId}/arquivos/${file.id}`}><ExternalLink size={13} /> {file.name}</a>)}{selectedPlan.hypotheses.map((hypothesis) => <button type="button" key={hypothesis.id} onClick={() => router.push(`/campaigns/${campaignId}/investigacao?hypothesisId=${encodeURIComponent(hypothesis.id)}`)}><ExternalLink size={13} /> Destacar hipótese: {hypothesis.title}</button>)}{selectedPlan.views.map((view) => <button type="button" key={view.id} onClick={() => router.push(`/campaigns/${campaignId}/investigacao?viewId=${encodeURIComponent(view.id)}`)}><ExternalLink size={13} /> Restaurar vista: {view.name}</button>)}</div></div>
         </div> : <div className={styles.empty}><h3>Prepare a primeira sessão</h3><p>Dê um nome a ela na caixa ao lado para começar.</p></div>}
       </div>
       <SessionContextPanel
         campaignId={campaignId}
         selectedPlan={selectedPlan}
         previousPlan={previousPlan}
-        onSelectPlan={selectPlan}
+        onSelectPlan={(id) => void selectPlan(id)}
         onResumePlanning={scrollToPlanning}
       />
     </section>
@@ -280,5 +283,6 @@ function ItemEditor({ title, items, onAdd, onChange, onRemove }: { title: string
 }
 
 function LinkSelect({ label, values, options, onChange }: { label: string; values: string[]; options: Array<{ id: string; label: string }>; onChange: (values: string[]) => void }) {
-  return <label className={styles.linkSelect}>{label}<select multiple value={values} onChange={(event) => onChange(Array.from(event.target.selectedOptions, (option) => option.value))} size={Math.min(5, Math.max(3, options.length))}>{options.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}</select><small>Ctrl/Cmd + clique para selecionar múltiplos.</small></label>;
+  const toggle = (id: string, checked: boolean) => onChange(checked ? [...values, id] : values.filter((value) => value !== id));
+  return <fieldset className={styles.linkSelect}><legend>{label}</legend>{options.length === 0 ? <p className={styles.muted}>Nada para vincular ainda.</p> : <div className={styles.linkOptions}>{options.map((option) => <label key={option.id}><input type="checkbox" checked={values.includes(option.id)} onChange={(event) => toggle(option.id, event.target.checked)} /><span>{option.label}</span></label>)}</div>}</fieldset>;
 }

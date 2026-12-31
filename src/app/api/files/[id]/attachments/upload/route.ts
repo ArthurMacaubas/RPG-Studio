@@ -3,7 +3,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { fileService } from '@/services/fileService';
 
 export const runtime = 'nodejs';
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+// A hospedagem recusa requisições acima de 4,5 MB antes de chegarem aqui.
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 
 export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
   try {
@@ -11,7 +12,7 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     const file = form.get('file');
     if (!(file instanceof File)) return NextResponse.json({ error: 'Envie um arquivo de imagem.' }, { status: 422 });
     if (!file.type.startsWith('image/')) return NextResponse.json({ error: 'Apenas imagens podem ser enviadas.' }, { status: 422 });
-    if (file.size > MAX_IMAGE_BYTES) return NextResponse.json({ error: 'A imagem deve ter no máximo 5 MB.' }, { status: 422 });
+    if (file.size > MAX_IMAGE_BYTES) return NextResponse.json({ error: 'A imagem deve ter no máximo 4 MB.' }, { status: 422 });
 
     const labelValue = form.get('label');
     const label = typeof labelValue === 'string' && labelValue.trim() ? labelValue.trim().slice(0, 120) : file.name.slice(0, 120);

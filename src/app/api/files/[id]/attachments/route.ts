@@ -1,10 +1,11 @@
 import { apiErrorResponse, apiValidationErrorResponse } from '@/lib/apiErrors';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { isSafeExternalUrl } from '@/lib/attachmentUrl';
 import { fileService } from '@/services/fileService';
 
 const schema = z.object({
-  url: z.string().url(),
+  url: z.string().max(2048).refine(isSafeExternalUrl),
   label: z.string().max(120).optional(),
   mimeType: z.string().max(60).optional()
 });

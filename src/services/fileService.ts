@@ -2,7 +2,10 @@ import { prisma } from '@/lib/prisma';
 import { Prisma } from '@prisma/client';
 import type { FileType, SortField } from '@/types';
 import { assertCampaignAccess, assertFileAccess, getCampaignAccess } from '@/lib/access';
-import { logHistory } from './historyService';
+import { logEdit, logHistory } from './historyService';
+import { fileRefSelect, fileSummarySelect } from '@/lib/fileSelects';
+import { presentAttachment } from '@/lib/attachmentUrl';
+import { withAttachments } from '@/services/attachmentService';
 import { favoriteFolderService } from './favoriteFolderService';
 import { requireUser } from '@/lib/auth';
 import { recordAudit } from '@/services/auditService';
@@ -82,7 +85,7 @@ export const fileService = {
             ]
           : undefined
       },
-      include: { tags: { include: { tag: true } } },
+      select: fileSummarySelect,
       orderBy: { [sort]: direction }
     });
   },
@@ -101,22 +104,23 @@ export const fileService = {
     if (!identity) return null;
     const viewer = await getViewerContext(identity.campaignId, { requirePlayerMode: true });
     if (viewer.kind !== 'OWNER') {
-      return prisma.campaignFile.findFirst({
+      const published = await prisma.campaignFile.findFirst({
         where: { id, ...publishedFileWhere(viewer) },
         select: publicationSelect.file
       });
+      return published ? (await withAttachments([published]))[0] : null;
     }
-    return prisma.campaignFile.findUnique({
+    const file = await prisma.campaignFile.findUnique({
       where: { id },
       include: {
         tags: { include: { tag: true } },
-        attachments: true,
         comments: { orderBy: { createdAt: 'desc' } },
-        history: { orderBy: { createdAt: 'desc' } },
-        relationshipsFrom: { include: { to: true } },
-        relationshipsTo: { include: { from: true } }
+        history: { orderBy: { createdAt: 'desc' }, take: 100 },
+        relationshipsFrom: { include: { to: { select: fileRefSelect } } },
+        relationshipsTo: { include: { from: { select: fileRefSelect } } }
       }
     });
+    return file ? (await withAttachments([file]))[0] : null;
   },
 
   async create(input: CreateFileInput) {
@@ -158,7 +162,7 @@ export const fileService = {
         data: input.data as Prisma.InputJsonValue | undefined
       }
     });
-    await logHistory(id, 'edited', undefined, authorId);
+    await logEdit(id, undefined, authorId);
     return file;
   },
 
@@ -236,7 +240,9 @@ export const fileService = {
   // Bulk actions power multi-select in the explorer toolbar.
   async bulk(ids: string[], action: 'archive' | 'restore' | 'trash' | 'restoreFromTrash' | 'permanentDelete', authorId?: string) {
     const uniqueIds = [...new Set(ids)];
-    const checkedFiles = await Promise.all(uniqueIds.map((id) => assertFileAccess(id, { includeTrashed: true, write: true })));
+    const checkedFiles = await prisma.campaignFile.findMany({ where: { id: { in: uniqueIds } }, select: { id: true, campaignId: true } });
+    if (checkedFiles.length !== uniqueIds.length) throw Object.assign(new Error('Um ou mais arquivos não foram encontrados.'), { status: 404 });
+    await Promise.all([...new Set(checkedFiles.map((file) => file.campaignId))].map((campaignId) => assertCampaignAccess(campaignId, { write: true })));
     const actorId = authorId ?? (await requireUser()).id;
     switch (action) {
       case 'archive':
@@ -275,7 +281,7 @@ export const fileService = {
                 ? 'restored'
                 : action;
     if (historyAction) {
-      await Promise.all(uniqueIds.map((id) => logHistory(id, historyAction, 'Ação em lote', authorId)));
+      await prisma.fileHistoryEntry.createMany({ data: uniqueIds.map((fileId) => ({ fileId, action: historyAction, summary: 'Ação em lote', authorId })) });
     }
     return { count: uniqueIds.length };
   },
@@ -298,10 +304,10 @@ export const fileService = {
   async addAttachment(fileId: string, input: { url: string; label?: string; mimeType?: string }, authorId?: string) {
     const file = await assertFileAccess(fileId, { write: true });
     const attachment = await prisma.attachment.create({ data: { fileId, ...input } });
-    await logHistory(fileId, 'edited', `Anexo adicionado: ${input.label ?? input.url}`, authorId);
+    await logHistory(fileId, 'edited', `Anexo adicionado: ${input.label ?? input.url.slice(0, 120)}`, authorId);
     const actorId = authorId ?? (await requireUser()).id;
     void recordAudit({ campaignId: file.campaignId, actorId, action: 'FILE_ATTACHMENT_UPLOADED', entityType: 'Attachment', entityId: attachment.id, metadata: { fileId, mimeType: input.mimeType ?? null } }).catch(() => undefined);
-    return attachment;
+    return presentAttachment(attachment);
   },
 
   async removeAttachment(fileId: string, attachmentId: string, authorId?: string) {

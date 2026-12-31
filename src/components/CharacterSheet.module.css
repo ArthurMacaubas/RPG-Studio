@@ -1,13 +1,13 @@
-.panel { margin-bottom: 22px; padding: 20px; border: 1px solid var(--color-border); border-radius: var(--radius-xl); background: linear-gradient(145deg, rgba(23, 35, 38, .96), rgba(12, 20, 22, .97)); box-shadow: var(--shadow-panel); }
-.themeOrdem { --sheet-accent: #c8a66a; --sheet-accent-muted: rgba(200, 166, 106, .13); }
-.themeDnd { --sheet-accent: #86aaa2; --sheet-accent-muted: rgba(134, 170, 162, .13); }
+.panel { margin-bottom: 22px; padding: 20px; border: 1px solid var(--color-border); border-radius: var(--radius-xl); background: var(--panel-background); box-shadow: var(--shadow-panel); }
+.themeOrdem { --sheet-accent: var(--color-accent); --sheet-accent-muted: color-mix(in srgb, var(--color-accent) 13%, transparent); }
+.themeDnd { --sheet-accent: var(--color-accent-secondary); --sheet-accent-muted: color-mix(in srgb, var(--color-accent-secondary) 13%, transparent); }
 .themeCustom { --sheet-accent: #b695dc; --sheet-accent-muted: rgba(182, 149, 220, .13); }
 .sheetHeader { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
 .sheetIdentity { display: flex; align-items: center; gap: 11px; }
 .sheetIcon { display: grid; width: 38px; height: 38px; place-items: center; border: 1px solid color-mix(in srgb, var(--sheet-accent), transparent 55%); border-radius: 12px; background: var(--sheet-accent-muted); color: var(--sheet-accent); }
 .panelTitle { color: var(--color-text); font-family: var(--font-display); font-size: 16px; font-weight: 700; }
 .systemLabel { margin-top: 3px; color: var(--sheet-accent); font-family: var(--font-mono); font-size: 9px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
-.tabs { display: flex; gap: 3px; overflow-x: auto; margin: 0 -4px 20px; padding: 4px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: rgba(7, 11, 13, .34); }
+.tabs { display: flex; gap: 3px; overflow-x: auto; margin: 0 -4px 20px; padding: 4px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-well); }
 .tab { min-height: 34px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--color-text-muted); cursor: pointer; font-size: 11px; font-weight: 700; white-space: nowrap; }
 .tab:hover { background: var(--color-surface-hover); color: var(--color-text); }
 .tabActive { background: var(--sheet-accent-muted); color: var(--sheet-accent); box-shadow: inset 0 -2px 0 var(--sheet-accent); }

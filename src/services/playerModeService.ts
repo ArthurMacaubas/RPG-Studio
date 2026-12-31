@@ -4,6 +4,7 @@ import { recordAudit } from '@/services/auditService';
 import { relationshipService } from '@/services/relationshipService';
 import { randomBytes } from 'crypto';
 import { getPublicViewerContext, getViewerContext, publicationSelect, publicationStateOf, publishedFileWhere, type ViewerContext } from '@/lib/publicationPolicy';
+import { withAttachments } from '@/services/attachmentService';
 import { campaignBriefingService } from '@/services/campaignBriefingService';
 
 function playerRelationshipPayload(relationships: Array<{ id: string; fromId: string; toId: string; label: string | null; description: string | null; importance: 'CRITICAL' | 'IMPORTANT' | 'NORMAL' | 'OPTIONAL'; from: { name: string }; to: { name: string }; type: { key: string; name: string } }>) {
@@ -15,11 +16,11 @@ export function playerVisibleWhere(campaignId: string, userId: string) {
 }
 
 async function visibleFilesFor(viewer: ViewerContext) {
-  return prisma.campaignFile.findMany({
+  return withAttachments(await prisma.campaignFile.findMany({
     where: publishedFileWhere(viewer),
     select: publicationSelect.file,
     orderBy: { updatedAt: 'desc' }
-  });
+  }));
 }
 
 // Backs the GM-side "Modo Jogador" toggle screen and the read-only public
@@ -49,6 +50,19 @@ export const playerModeService = {
     const visibility = await prisma.playerVisibility.upsert({ where: { fileId }, update: { isVisible }, create: { fileId, isVisible } });
     void recordAudit({ campaignId: file.campaignId, actorId: access.user.id, action: isVisible ? 'FILE_PUBLISHED' : 'FILE_UNPUBLISHED', entityType: 'CampaignFile', entityId: fileId, metadata: { isVisible } }).catch(() => undefined);
     return visibility;
+  },
+
+  async setFilesVisibility(campaignId: string, fileIds: string[], isVisible: boolean) {
+    const access = await getCampaignAccess(campaignId, { write: true });
+    const uniqueIds = [...new Set(fileIds)];
+    const found = await prisma.campaignFile.count({ where: { id: { in: uniqueIds }, campaignId, isTrashed: false } });
+    if (found !== uniqueIds.length) throw Object.assign(new Error('Um ou mais arquivos não pertencem à campanha ou estão indisponíveis.'), { status: 404 });
+    await prisma.$transaction([
+      prisma.playerVisibility.createMany({ data: uniqueIds.map((fileId) => ({ fileId, isVisible })), skipDuplicates: true }),
+      prisma.playerVisibility.updateMany({ where: { fileId: { in: uniqueIds } }, data: { isVisible } })
+    ]);
+    void recordAudit({ campaignId, actorId: access.user.id, action: isVisible ? 'FILES_PUBLISHED' : 'FILES_UNPUBLISHED', entityType: 'Campaign', entityId: campaignId, metadata: { count: uniqueIds.length, fileIds: uniqueIds.slice(0, 200) } }).catch(() => undefined);
+    return { count: uniqueIds.length };
   },
 
   async listVisibility(campaignId: string) {

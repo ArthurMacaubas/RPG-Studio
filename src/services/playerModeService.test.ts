@@ -24,6 +24,7 @@ vi.mock('@/lib/prisma', () => ({
     campaignFile: { findMany: mocks.campaignFileFindMany }
   }
 }));
+vi.mock('@/services/attachmentService', () => ({ withAttachments: async (files: unknown[]) => files }));
 vi.mock('@/lib/access', () => ({ getCampaignAccess: mocks.getCampaignAccess, assertCampaignAccess: mocks.assertCampaignAccess, assertFileAccess: mocks.assertFileAccess }));
 vi.mock('@/services/auditService', () => ({ recordAudit: mocks.recordAudit }));
 vi.mock('@/services/campaignBriefingService', () => ({ campaignBriefingService: { getPublicSnapshot: mocks.getPublicSnapshot } }));

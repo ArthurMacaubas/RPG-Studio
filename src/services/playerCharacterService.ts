@@ -3,7 +3,8 @@ import { getCampaignAccess } from '@/lib/access';
 import { prisma } from '@/lib/prisma';
 import { recordAudit } from '@/services/auditService';
 import type { SheetData } from '@/types';
-import { logHistory } from '@/services/historyService';
+import { logEdit } from '@/services/historyService';
+import { withAttachments } from '@/services/attachmentService';
 
 export class PlayerCharacterError extends Error {
   status: number;
@@ -16,15 +17,15 @@ export class PlayerCharacterError extends Error {
 }
 
 const characterInclude = {
-  tags: { include: { tag: true } },
-  attachments: true
+  tags: { include: { tag: true } }
 } as const;
 
-function initialSheet(playerName: string): SheetData {
+function initialSheet(playerName: string, name: string): SheetData {
   return {
     playerName,
     level: 1,
-    concept: '',
+    // A ficha usa este campo como "Nome do personagem".
+    concept: name,
     pronouns: '',
     attributes: {},
     skills: {},
@@ -38,11 +39,12 @@ export const playerCharacterService = {
   async getMine(campaignId: string) {
     const access = await getCampaignAccess(campaignId);
     if (access.role !== 'PLAYER') throw new PlayerCharacterError('A criação de personagem é exclusiva para jogadores.', 403);
-    return prisma.campaignFile.findFirst({
+    const file = await prisma.campaignFile.findFirst({
       where: { campaignId, type: 'CHARACTER', authorId: access.user.id, isTrashed: false },
       include: characterInclude,
       orderBy: { createdAt: 'asc' }
     });
+    return file ? (await withAttachments([file]))[0] : null;
   },
 
   async updateMine(fileId: string, data: SheetData) {
@@ -51,8 +53,8 @@ export const playerCharacterService = {
     const access = await getCampaignAccess(existing.campaignId);
     if (access.role !== 'PLAYER' || existing.authorId !== access.user.id) throw new PlayerCharacterError('Você só pode editar a própria ficha.', 403);
     const file = await prisma.campaignFile.update({ where: { id: fileId }, data: { data: data as Prisma.InputJsonValue }, include: characterInclude });
-    await logHistory(fileId, 'edited', 'Ficha atualizada pelo jogador', access.user.id);
-    void recordAudit({ campaignId: existing.campaignId, actorId: access.user.id, action: 'PLAYER_CHARACTER_UPDATED', entityType: 'CampaignFile', entityId: fileId }).catch(() => undefined);
+    const isNewEdit = await logEdit(fileId, 'Ficha atualizada pelo jogador', access.user.id);
+    if (isNewEdit) void recordAudit({ campaignId: existing.campaignId, actorId: access.user.id, action: 'PLAYER_CHARACTER_UPDATED', entityType: 'CampaignFile', entityId: fileId }).catch(() => undefined);
     return file;
   },
 
@@ -71,7 +73,7 @@ export const playerCharacterService = {
         type: 'CHARACTER',
         name: normalizedName,
         description: 'Ficha criada pelo jogador.',
-        data: initialSheet(access.user.name) as Prisma.InputJsonValue,
+        data: initialSheet(access.user.name, normalizedName) as Prisma.InputJsonValue,
         authorId: access.user.id,
         restrictToGrants: true,
         playerVisibility: { create: { isVisible: true } },

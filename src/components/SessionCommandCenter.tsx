@@ -13,6 +13,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Panel } from '@/components/ui/Panel';
 import { useToast } from '@/components/ui/ToastProvider';
 import { CombatEncounterPanel } from '@/components/CombatEncounterPanel';
+import { PageHeader } from '@/components/ui/PageHeader';
 import styles from './SessionCommandCenter.module.css';
 
 type SessionCommandCenterProps = { campaignId: string; initialPlanId?: string };
@@ -38,9 +39,37 @@ function formatElapsed(seconds: number) {
   return `${hours}:${minutes}:${rest}`;
 }
 
+const AUDIT_LABELS: Record<string, string> = {
+  BRIEFING_SAVED: 'Mensagem aos jogadores atualizada',
+  COMBAT_ENCOUNTER_CREATED: 'Combate preparado',
+  COMBAT_STARTED: 'Combate iniciado',
+  COMBAT_TURN_ADVANCED: 'Turno avançado',
+  COMBAT_ENDED: 'Combate encerrado',
+  FILE_ATTACHMENT_UPLOADED: 'Anexo adicionado',
+  FILE_COMMENT_CREATED: 'Comentário adicionado',
+  FILE_GRANT_GRANTED: 'Arquivo liberado para um jogador',
+  FILE_GRANT_DISABLED: 'Liberação de arquivo desativada',
+  FILE_GRANT_REVOKED: 'Acesso a um arquivo retirado',
+  FILE_PERMANENTLY_DELETED: 'Arquivo excluído para sempre',
+  FILE_PUBLISHED: 'Arquivo publicado',
+  FILE_UNPUBLISHED: 'Arquivo ocultado',
+  FILES_PUBLISHED: 'Vários arquivos publicados',
+  FILES_UNPUBLISHED: 'Vários arquivos ocultados',
+  INVITE_ACCEPTED: 'Convite aceito',
+  INVITE_CREATED: 'Convite enviado',
+  INVITE_REVOKED: 'Convite cancelado',
+  LOGIN: 'Entrada na conta',
+  MEMBER_AUDIENCE_UPDATED: 'Grupo de segredos alterado',
+  MEMBER_REMOVED: 'Jogador removido',
+  PLAYER_CHARACTER_CREATED: 'Personagem criado por jogador',
+  PLAYER_CHARACTER_UPDATED: 'Ficha alterada por jogador',
+  PLAYER_MODE_ENABLED: 'Área do jogador ativada',
+  PLAYER_MODE_DISABLED: 'Área do jogador pausada',
+  PLAYER_VIEW_PREVIEWED: 'Acesso de jogador conferido'
+};
+
 function describeAudit(event: AuditEventItem) {
-  const labels: Record<string, string> = { PLAYER_MODE_ENABLED: 'Modo Jogador ativado', PLAYER_MODE_DISABLED: 'Modo Jogador pausado', FILE_PUBLISHED: 'Arquivo publicado', FILE_UNPUBLISHED: 'Arquivo ocultado', FILE_ATTACHMENT_UPLOADED: 'Anexo enviado', LOGIN: 'Login realizado', INVITE_ACCEPTED: 'Convite aceito' };
-  return labels[event.action] ?? event.action.replaceAll('_', ' ').toLowerCase();
+  return AUDIT_LABELS[event.action] ?? 'Alteração na campanha';
 }
 
 export function SessionCommandCenter({ campaignId, initialPlanId }: SessionCommandCenterProps) {
@@ -129,13 +158,10 @@ export function SessionCommandCenter({ campaignId, initialPlanId }: SessionComma
   if (loading) return <main className={styles.loading}><div className={styles.loadingBar} /><div className={styles.loadingGrid}><div /><div /></div></main>;
 
   return <main className={styles.page}>
-    <header className={styles.header}>
-      <div><div className={styles.eyebrow}>Na mesa</div><h1>{selectedName ?? 'Sala de Sessão'}</h1><p>O que você preparou, o combate e o tempo da mesa em um só lugar.</p></div>
-      <div className={styles.headerActions}>
-        <Button variant="secondary" size="sm" icon={<RefreshCw size={14} />} onClick={() => void load()}>Atualizar</Button>
-        <Link href={`/campaigns/${campaignId}/modo-jogador`} className={styles.linkButton}><ShieldCheck size={14} /> Publicação: {publishedCount}/{publishedTotal}</Link>
-      </div>
-    </header>
+    <PageHeader title={selectedName ?? 'Sala de sessão'} description="O que você preparou, o combate e o tempo da mesa em um só lugar." actions={<>
+      <Link href={`/campaigns/${campaignId}/modo-jogador`} className={styles.linkButton}><ShieldCheck size={14} /> Publicados: {publishedCount} de {publishedTotal}</Link>
+      <Button variant="secondary" size="sm" icon={<RefreshCw size={14} />} onClick={() => void load()}>Atualizar</Button>
+    </>} />
 
     <section className={styles.sessionPicker} aria-label="Escolher sessão">
       {plans.length + sessions.length > 0 && <label>

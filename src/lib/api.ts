@@ -193,6 +193,9 @@ export const membersApi = {
   }
 };
 
+/** Avisa o menu lateral de que um favorito mudou. */
+export const FAVORITES_CHANGED = 'rpg-studio:favoritos-mudaram';
+
 export const filesApi = {
   list(campaignId: string, query: ListFilesQuery = {}) {
     const params = new URLSearchParams();
@@ -249,11 +252,13 @@ export const filesApi = {
     return request(`/api/files/${fileId}`, { method: 'DELETE' });
   },
 
-  setFavorite(fileId: string, isFavorite: boolean, folderId?: string) {
-    return request(`/api/files/${fileId}/favorite`, {
+  async setFavorite(fileId: string, isFavorite: boolean, folderId?: string) {
+    const result = await request(`/api/files/${fileId}/favorite`, {
       method: 'POST',
       body: JSON.stringify({ isFavorite, folderId })
     });
+    window.dispatchEvent(new Event(FAVORITES_CHANGED));
+    return result;
   },
 
   bulk(ids: string[], action: 'archive' | 'restore' | 'trash' | 'restoreFromTrash' | 'permanentDelete') {
@@ -676,6 +681,9 @@ export const playerModeApi = {
   },
   setFileVisibility(fileId: string, isVisible: boolean) {
     return request(`/api/files/${fileId}/visibility`, { method: 'POST', body: JSON.stringify({ isVisible }) });
+  },
+  setFilesVisibility(campaignId: string, fileIds: string[], isVisible: boolean) {
+    return request<{ count: number }>(`/api/campaigns/${campaignId}/player-mode/visibility`, { method: 'PUT', body: JSON.stringify({ fileIds, isVisible }) });
   },
   getAuthenticated(campaignId: string) {
     return request<PublicCampaignData>(`/api/campaigns/${campaignId}/player-view`);

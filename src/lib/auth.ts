@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import { randomBytes, createHash, timingSafeEqual, scrypt as scryptCallback } from 'node:crypto';
 import { promisify } from 'node:util';
 import { prisma } from '@/lib/prisma';
+import { oncePerRequest } from '@/lib/requestCache';
 import { recordAudit } from '@/services/auditService';
 
 const scrypt = promisify(scryptCallback);
@@ -9,6 +10,7 @@ const scrypt = promisify(scryptCallback);
 export const AUTH_COOKIE_NAME = 'rpg_campaign_session';
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30;
 const PASSWORD_KEY_LENGTH = 64;
+const UNKNOWN_USER_HASH = `${'0'.repeat(32)}:${'0'.repeat(PASSWORD_KEY_LENGTH * 2)}`;
 
 export type PublicUser = {
   id: string;
@@ -45,6 +47,7 @@ function publicUser(user: PublicUser): PublicUser {
 
 export async function createSession(userId: string) {
   const token = randomBytes(32).toString('base64url');
+  await prisma.authSession.deleteMany({ where: { userId, expiresAt: { lte: new Date() } } });
   await prisma.authSession.create({
     data: {
       userId,
@@ -74,7 +77,7 @@ export async function clearSession() {
   cookieStore.delete(AUTH_COOKIE_NAME);
 }
 
-export async function getCurrentUser(): Promise<PublicUser | null> {
+export const getCurrentUser = oncePerRequest(async (): Promise<PublicUser | null> => {
   const cookieStore = await cookies();
   const token = cookieStore.get(AUTH_COOKIE_NAME)?.value;
   if (!token) return null;
@@ -85,16 +88,16 @@ export async function getCurrentUser(): Promise<PublicUser | null> {
   });
   if (!session) return null;
   if (session.expiresAt.getTime() <= Date.now()) {
-    await prisma.authSession.delete({ where: { id: session.id } });
-    cookieStore.delete(AUTH_COOKIE_NAME);
+    // O cookie vence junto com a sessão; apagá-lo aqui falharia durante a renderização de páginas.
+    await prisma.authSession.deleteMany({ where: { id: session.id } });
     return null;
   }
 
   if (session.lastSeenAt.getTime() < Date.now() - 1000 * 60 * 10) {
-    await prisma.authSession.update({ where: { id: session.id }, data: { lastSeenAt: new Date() } });
+    await prisma.authSession.updateMany({ where: { id: session.id }, data: { lastSeenAt: new Date() } });
   }
   return publicUser(session.user);
-}
+});
 
 export async function requireUser() {
   const user = await getCurrentUser();
@@ -124,14 +127,16 @@ export async function registerUser(input: { name: string; email: string; passwor
 
 export async function loginUser(email: string, password: string) {
   const user = await findUserByEmail(email);
-  if (!user?.passwordHash || !(await verifyPassword(password, user.passwordHash))) {
+  // Sempre calcula o hash: responder mais rápido revelaria quais e-mails têm conta.
+  const passwordMatches = await verifyPassword(password, user?.passwordHash ?? UNKNOWN_USER_HASH);
+  if (!user?.passwordHash || !passwordMatches) {
     const error = new Error('E-mail ou senha inválidos.') as Error & { status: number };
     error.status = 401;
     throw error;
   }
   await createSession(user.id);
   void recordAudit({ actorId: user.id, action: 'LOGIN', entityType: 'User', entityId: user.id, metadata: { email: user.email } }).catch(() => undefined);
-  return publicUser(user);
+  return publicUser({ id: user.id, name: user.name, email: user.email, createdAt: user.createdAt });
 }
 
 export function normalizeUserEmail(email: string) {

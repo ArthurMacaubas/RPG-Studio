@@ -13,6 +13,12 @@ import { useSelection } from '@/hooks/useSelection';
 import type { CampaignFile, ExplorerScope, FileType, SortField, Tag, ViewMode } from '@/types';
 import { FILE_TYPE_LABELS } from '@/types';
 import { LIBRARY_TYPES, OTHER_LIBRARY_TYPES, libraryHref, parseLibraryType } from '@/lib/campaignNavigation';
+import { Button } from '@/components/ui/Button';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { useConfirm } from '@/components/ui/ConfirmProvider';
+import { useAction } from '@/hooks/useAction';
 import styles from './FileExplorer.module.css';
 
 interface FileExplorerProps {
@@ -29,12 +35,17 @@ const SORT_OPTIONS: { value: SortField; label: string }[] = [
   { value: 'type', label: 'Tipo' }
 ];
 
+const BULK_DONE = { archive: 'Arquivos arquivados', restore: 'Arquivos restaurados', trash: 'Movidos para a lixeira', restoreFromTrash: 'Arquivos restaurados', permanentDelete: 'Arquivos excluídos' } as const;
+
 export function FileExplorer({ campaignId, scope, fixedType, title }: FileExplorerProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const activeType = fixedType ?? parseLibraryType(searchParams?.get('tipo'));
   const latestLoad = useRef(0);
+  const run = useAction();
+  const confirm = useConfirm();
+  const [loadError, setLoadError] = useState(false);
   const [files, setFiles] = useState<CampaignFile[]>([]);
   const [tags, setTags] = useState<Tag[]>([]);
   const [activeTagIds, setActiveTagIds] = useState<string[]>([]);
@@ -75,6 +86,9 @@ export function FileExplorer({ campaignId, scope, fixedType, title }: FileExplor
       if (current !== latestLoad.current) return;
       setFiles(fileResults);
       setTags(tagResults);
+      setLoadError(false);
+    } catch {
+      if (current === latestLoad.current) setLoadError(true);
     } finally {
       if (current === latestLoad.current) setLoading(false);
     }
@@ -95,38 +109,48 @@ export function FileExplorer({ campaignId, scope, fixedType, title }: FileExplor
   }
 
   async function toggleFavorite(file: CampaignFile) {
-    await filesApi.setFavorite(file.id, !file.isFavorite);
-    setFiles((prev) => prev.map((f) => (f.id === file.id ? { ...f, isFavorite: !f.isFavorite } : f)));
+    const saved = await run(() => filesApi.setFavorite(file.id, !file.isFavorite), 'Não foi possível alterar o favorito');
+    if (saved) setFiles((prev) => prev.map((f) => (f.id === file.id ? { ...f, isFavorite: !f.isFavorite } : f)));
   }
 
   async function runBulk(action: 'archive' | 'restore' | 'trash' | 'restoreFromTrash' | 'permanentDelete') {
-    await filesApi.bulk(Array.from(selected), action);
-    clear();
-    load();
+    if (action === 'permanentDelete' && !(await confirmDelete(`${count} arquivo(s)`))) return;
+    const done = await run(() => filesApi.bulk(Array.from(selected), action), 'Não foi possível concluir a ação', BULK_DONE[action]);
+    if (done) clear();
+    void load();
+  }
+
+  function confirmDelete(what: string) {
+    return confirm({ title: 'Excluir para sempre?', message: `${what} será apagado com anexos, comentários e conexões. Não dá para desfazer.`, confirmLabel: 'Excluir para sempre' });
+  }
+
+  async function change(work: () => Promise<unknown>, done: string) {
+    await run(work, 'Não foi possível concluir a ação', done);
+    void load();
   }
 
   function contextActionsFor(file: CampaignFile): ContextMenuAction[] {
     if (scope === 'trash') {
       return [
-        { label: 'Restaurar', icon: <RotateCcw size={14} />, onClick: async () => { await filesApi.restoreFromTrash(file.id); load(); } },
+        { label: 'Restaurar', icon: <RotateCcw size={14} />, onClick: () => change(() => filesApi.restoreFromTrash(file.id), 'Arquivo restaurado') },
         {
           label: 'Excluir permanentemente',
           icon: <Trash2 size={14} />,
           danger: true,
           divider: true,
-          onClick: async () => { await filesApi.permanentDelete(file.id); load(); }
+          onClick: async () => { if (await confirmDelete(`“${file.name}”`)) await change(() => filesApi.permanentDelete(file.id), 'Arquivo excluído'); }
         }
       ];
     }
     if (scope === 'archived') {
       return [
-        { label: 'Restaurar', icon: <RotateCcw size={14} />, onClick: async () => { await filesApi.restore(file.id); load(); } },
+        { label: 'Restaurar', icon: <RotateCcw size={14} />, onClick: () => change(() => filesApi.restore(file.id), 'Arquivo restaurado') },
         {
           label: 'Mover para lixeira',
           icon: <Trash2 size={14} />,
           danger: true,
           divider: true,
-          onClick: async () => { await filesApi.trash(file.id); load(); }
+          onClick: () => change(() => filesApi.trash(file.id), 'Movido para a lixeira')
         }
       ];
     }
@@ -136,14 +160,14 @@ export function FileExplorer({ campaignId, scope, fixedType, title }: FileExplor
         icon: file.isFavorite ? <StarOff size={14} /> : <Star size={14} />,
         onClick: () => toggleFavorite(file)
       },
-      { label: 'Duplicar', icon: <Copy size={14} />, onClick: async () => { await filesApi.duplicate(file.id); load(); } },
-      { label: 'Arquivar', icon: <Archive size={14} />, onClick: async () => { await filesApi.archive(file.id); load(); } },
+      { label: 'Duplicar', icon: <Copy size={14} />, onClick: () => change(() => filesApi.duplicate(file.id), 'Cópia criada') },
+      { label: 'Arquivar', icon: <Archive size={14} />, onClick: () => change(() => filesApi.archive(file.id), 'Arquivo arquivado') },
       {
         label: 'Mover para lixeira',
         icon: <Trash2 size={14} />,
         danger: true,
         divider: true,
-        onClick: async () => { await filesApi.trash(file.id); load(); }
+        onClick: () => change(() => filesApi.trash(file.id), 'Movido para a lixeira')
       }
     ];
   }
@@ -161,15 +185,7 @@ export function FileExplorer({ campaignId, scope, fixedType, title }: FileExplor
 
   return (
     <div className={styles.page}>
-      <div className={styles.headerRow}>
-        <h1 className={styles.title}>{title}</h1>
-        {scope === 'active' && (
-          <button className={styles.newButton} onClick={() => setShowNewModal(true)}>
-            <Plus size={15} />
-            Novo arquivo
-          </button>
-        )}
-      </div>
+      <PageHeader title={title} actions={scope === 'active' && <Button icon={<Plus size={15} />} onClick={() => setShowNewModal(true)}>{fixedType ? 'Novo mapa' : 'Novo arquivo'}</Button>} />
 
       {!fixedType && (
         <div className={styles.typeRow} role="group" aria-label="Filtrar por tipo">
@@ -194,12 +210,13 @@ export function FileExplorer({ campaignId, scope, fixedType, title }: FileExplor
           <Search size={14} className={styles.searchIcon} />
           <input
             className={styles.searchInput}
-            placeholder="Pesquisar por nome, descrição, conteúdo, tag ou ID..."
+            placeholder="Buscar por nome ou conteúdo..."
             value={search}
+            aria-label="Buscar arquivos"
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        <select className={styles.select} value={sort} onChange={(e) => setSort(e.target.value as SortField)}>
+        <select className={styles.select} aria-label="Ordenar por" value={sort} onChange={(e) => setSort(e.target.value as SortField)}>
           {SORT_OPTIONS.map((opt) => (
             <option key={opt.value} value={opt.value}>
               {opt.label}
@@ -277,17 +294,18 @@ export function FileExplorer({ campaignId, scope, fixedType, title }: FileExplor
               </button>
             </>
           )}
-          <button className={styles.selectionButton} onClick={clear}>
+          <button className={styles.selectionButton} onClick={clear} aria-label="Limpar seleção">
             <X size={13} />
           </button>
         </div>
       )}
 
-      {!loading && files.length === 0 ? (
-        <div className={styles.emptyState}>
-          <h3>{emptyCopy.title}</h3>
-          <p>{emptyCopy.body}</p>
-        </div>
+      {loadError ? (
+        <EmptyState title="Não foi possível carregar os arquivos" description="Verifique sua conexão." action={<Button variant="secondary" onClick={() => void load()}>Tentar de novo</Button>} />
+      ) : loading && files.length === 0 ? (
+        <div className={styles.grid} role="status" aria-label="Carregando">{Array.from({ length: 6 }, (_, index) => <Skeleton key={index} height={178} radius="lg" />)}</div>
+      ) : files.length === 0 ? (
+        <EmptyState title={emptyCopy.title} description={emptyCopy.body} />
       ) : viewMode === 'grid' ? (
         <div className={styles.grid}>
           {files.map((file) => (

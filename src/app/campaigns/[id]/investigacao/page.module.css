@@ -6,7 +6,7 @@
 .toolButton:hover { border-color: var(--color-border-strong); background: var(--color-surface-hover); color: var(--color-text); }
 .toolButtonActive { border-color: var(--color-accent); background: var(--color-accent-muted); color: var(--color-accent); }
 .zoomLabel { min-width: 38px; color: var(--color-text-faint); font-family: var(--font-mono); font-size: var(--font-size-caption); text-align: center; }
-.canvasWrap { position: relative; flex: 1; overflow: hidden; background-color: #0d1416; background-image: radial-gradient(circle, rgba(134, 170, 162, .22) 1px, transparent 1px), linear-gradient(90deg, rgba(134,170,162,.028) 1px, transparent 1px), linear-gradient(rgba(134,170,162,.028) 1px, transparent 1px); background-size: 24px 24px, 96px 96px, 96px 96px; cursor: grab; }
+.canvasWrap { position: relative; flex: 1; overflow: hidden; background-color: var(--color-board); background-image: radial-gradient(circle, color-mix(in srgb, var(--color-accent-secondary) 22%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--color-accent-secondary) 2.8%, transparent) 1px, transparent 1px), linear-gradient(color-mix(in srgb, var(--color-accent-secondary) 2.8%, transparent) 1px, transparent 1px); background-size: 24px 24px, 96px 96px, 96px 96px; cursor: grab; }
 .canvasWrapPanning { cursor: grabbing; }
 .canvasWrapConnecting { cursor: crosshair; }
 .world { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
@@ -14,11 +14,11 @@
 .edgeHitArea { pointer-events: stroke; cursor: pointer; }
 .edgeLine { pointer-events: stroke; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: .86; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .38)); transition: opacity var(--transition-fast), stroke-width var(--transition-fast); }
 .edgeLine:hover { stroke-width: 5; opacity: 1; }
-.edgeLabel { fill: var(--color-text); font-family: var(--font-mono); font-size: 10px; font-weight: var(--font-weight-semibold); letter-spacing: .02em; paint-order: stroke; pointer-events: none; stroke: #0d1416; stroke-width: 4px; stroke-linejoin: round; }
+.edgeLabel { fill: var(--color-text); font-family: var(--font-mono); font-size: 10px; font-weight: var(--font-weight-semibold); letter-spacing: .02em; paint-order: stroke; pointer-events: none; stroke: var(--color-board); stroke-width: 4px; stroke-linejoin: round; }
 .officialRelationship { pointer-events: visiblePainted; cursor: pointer; outline: none; }
 .officialRelationshipHitArea { pointer-events: stroke; cursor: pointer; }
 .officialRelationshipLine { pointer-events: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; opacity: .9; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .3)); transition: opacity var(--transition-fast), stroke-width var(--transition-fast); }
-.officialRelationshipLabel { pointer-events: none; font-family: var(--font-mono); font-size: 10px; font-weight: var(--font-weight-semibold); letter-spacing: .02em; paint-order: stroke; stroke: #0d1416; stroke-width: 4px; stroke-linejoin: round; }
+.officialRelationshipLabel { pointer-events: none; font-family: var(--font-mono); font-size: 10px; font-weight: var(--font-weight-semibold); letter-spacing: .02em; paint-order: stroke; stroke: var(--color-board); stroke-width: 4px; stroke-linejoin: round; }
 .officialRelationship:hover .officialRelationshipLine, .officialRelationship:focus-visible .officialRelationshipLine, .officialRelationshipSelected .officialRelationshipLine { stroke-width: 4; opacity: 1; }
 .officialRelationship:focus-visible { outline: none; }
 .officialRelationship:focus-visible .officialRelationshipLabel { stroke: var(--color-accent); stroke-width: 5px; }
@@ -30,7 +30,7 @@
 .nodeHeader { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; color: var(--color-accent-secondary); }
 .nodeName { overflow: hidden; color: var(--color-text); font-size: var(--font-size-small); font-weight: var(--font-weight-semibold); text-overflow: ellipsis; white-space: nowrap; }
 .nodeType { color: var(--color-text-faint); font-family: var(--font-mono); font-size: 8px; font-weight: var(--font-weight-semibold); letter-spacing: .06em; text-transform: uppercase; }
-.nodeRemove { position: absolute; top: -7px; right: -7px; display: none; width: 19px; height: 19px; place-items: center; padding: 0; border: 1px solid rgba(255,255,255,.2); border-radius: 50%; background: var(--color-danger); color: #fff; cursor: pointer; }
+.nodeRemove { position: absolute; top: -7px; right: -7px; display: none; width: 19px; height: 19px; place-items: center; padding: 0; border: 1px solid rgba(255,255,255,.2); border-radius: 50%; background: var(--color-danger); color: var(--color-on-accent); cursor: pointer; }
 .node:hover .nodeRemove, .node:focus-within .nodeRemove { display: grid; }
 .emptyHint { position: absolute; top: 50%; left: 50%; max-width: 290px; padding: var(--space-4); border: 1px dashed var(--color-border-strong); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--color-surface) 88%, transparent); color: var(--color-text-muted); font-size: var(--font-size-small); line-height: 1.55; text-align: center; pointer-events: none; transform: translate(-50%, -50%); }
 .emptyAction { position: relative; z-index: 1; margin-top: var(--space-2); padding: 0; border: 0; background: transparent; color: var(--color-accent); font: inherit; font-weight: var(--font-weight-semibold); text-decoration: underline; cursor: pointer; pointer-events: auto; }
@@ -63,7 +63,7 @@
 .edgeColorSwatchActive { border-color: var(--color-text); box-shadow: 0 0 0 2px var(--color-accent); }
 .edgePanelActions { display: flex; justify-content: space-between; gap: var(--space-2); margin-top: var(--space-4); }
 .edgeDeleteButton, .edgeCloseButton { min-height: 32px; padding: 0 10px; border-radius: var(--radius-sm); font-size: var(--font-size-caption); font-weight: var(--font-weight-semibold); cursor: pointer; }
-.edgeDeleteButton { border: 1px solid rgba(222,125,120,.35); background: rgba(222,125,120,.1); color: var(--color-danger); }
+.edgeDeleteButton { border: 1px solid color-mix(in srgb, var(--color-danger) 35%, transparent); background: color-mix(in srgb, var(--color-danger) 10%, transparent); color: var(--color-danger); }
 .edgeCloseButton { border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text-muted); }
 .edgeKeyboardHint { margin-left: auto; color: var(--color-text-faint); font-family: var(--font-mono); font-size: 8px; font-weight: var(--font-weight-regular); }
 .edgePanelLabel output { float: right; color: var(--color-accent); font-family: var(--font-mono); }
@@ -76,7 +76,7 @@
 .boardGroup { position: absolute; z-index: 0; box-sizing: border-box; padding: 10px; border: 1px solid; border-radius: var(--radius-lg); background: color-mix(in srgb, currentColor 10%, transparent); pointer-events: none; }
 .boardGroup strong { display: block; overflow: hidden; max-width: 100%; color: var(--color-text); font-size: var(--font-size-small); text-overflow: ellipsis; white-space: nowrap; }
 .boardGroup small { color: var(--color-text-faint); font-size: 10px; }
-.boardPin { position: absolute; z-index: 2; display: grid; width: 22px; height: 22px; place-items: center; border: 2px solid #0d1416; border-radius: 50% 50% 50% 0; box-shadow: 0 5px 14px rgba(0,0,0,.32); color: #171515; transform: rotate(-45deg); }
+.boardPin { position: absolute; z-index: 2; display: grid; width: 22px; height: 22px; place-items: center; border: 2px solid var(--color-board); border-radius: 50% 50% 50% 0; box-shadow: 0 5px 14px rgba(0,0,0,.32); color: #171515; transform: rotate(-45deg); }
 .boardPin span { font-size: 11px; transform: rotate(45deg); }
 .annotationsPanel { position: absolute; top: var(--space-4); right: var(--space-4); bottom: var(--space-4); z-index: 5; width: min(320px, calc(100% - 32px)); overflow: auto; border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--color-surface-elevated) 96%, transparent); box-shadow: var(--shadow-float); backdrop-filter: blur(12px); }
 .annotationsHeader { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); padding: var(--space-4); border-bottom: 1px solid var(--color-border-subtle); }
@@ -186,7 +186,7 @@
 .pathSegmentOfficial .pathSegmentLine { stroke: var(--color-accent-secondary); stroke-dasharray: 2 7; }
 .pathSegmentEvidence .pathSegmentLine { stroke: var(--color-accent); stroke-dasharray: 12 6; }
 .pathHitArea { pointer-events: none; }
-.pathSegmentLabel { fill: var(--color-text-muted); font-family: var(--font-mono); font-size: 9px; font-weight: var(--font-weight-semibold); paint-order: stroke; pointer-events: none; stroke: #0d1416; stroke-width: 4px; stroke-linejoin: round; }
+.pathSegmentLabel { fill: var(--color-text-muted); font-family: var(--font-mono); font-size: 9px; font-weight: var(--font-weight-semibold); paint-order: stroke; pointer-events: none; stroke: var(--color-board); stroke-width: 4px; stroke-linejoin: round; }
 @media (max-width: 720px) { .layoutPathsPanel { top: var(--space-3); right: var(--space-3); width: calc(100% - 24px); max-height: calc(100% - 24px); } }
 @media (prefers-reduced-motion: reduce) { .pathSegmentLine, .layoutPathsPanel, .layoutPreviewCard, .pathCard { transition: none; } }
 .pathCardSelected { border-color: var(--color-accent); box-shadow: 0 0 0 2px var(--color-accent-muted); }

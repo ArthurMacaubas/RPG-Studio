@@ -208,24 +208,23 @@ export async function computeCampaignHealth(campaignId: string): Promise<Campaig
   const warnings: CompilerIssue[] = [];
   const suggestions: CompilerIssue[] = [];
 
-  const campaign = await prisma.campaign.findUnique({ where: { id: campaignId }, select: { id: true, system: true } });
-  if (!campaign) throw new Error('Campanha não encontrada.');
-
-  const files = await prisma.campaignFile.findMany({
-    where: { campaignId, isArchived: false, isTrashed: false },
-    include: {
-      relationshipsFrom: { include: { to: true, type: true } },
-      relationshipsTo: { include: { from: true } },
-      timelineLinks: true
-    }
-  });
-  const sessions = await prisma.session.findMany({ where: { campaignId }, include: { files: true } });
-  const timelineEvents = await prisma.timelineEvent.findMany({ where: { campaignId }, orderBy: [{ happenedAt: 'asc' }, { order: 'asc' }] });
-  const board = await prisma.boardNode.findMany({
-    where: { campaignId, file: { isArchived: false, isTrashed: false } },
-    include: { file: true, edgesFrom: true, edgesTo: true }
-  });
-  const [allFiles, hypotheses, importantRelationships, boardPins, boardGroups, boardViews] = await Promise.all([
+  const [files, sessions, timelineEvents, board, allFiles, hypotheses, importantRelationships, boardPins, boardGroups, boardViews] = await Promise.all([
+    prisma.campaignFile.findMany({
+      where: { campaignId, isArchived: false, isTrashed: false },
+      select: {
+        id: true,
+        name: true,
+        type: true,
+        data: true,
+        relationshipsFrom: { select: { id: true, fromId: true, toId: true, kind: true, type: { select: { name: true } }, to: { select: { campaignId: true } } } }
+      }
+    }),
+    prisma.session.findMany({ where: { campaignId }, select: { id: true, name: true, files: { select: { fileId: true } } } }),
+    prisma.timelineEvent.findMany({ where: { campaignId }, orderBy: [{ happenedAt: 'asc' }, { order: 'asc' }] }),
+    prisma.boardNode.findMany({
+      where: { campaignId, file: { isArchived: false, isTrashed: false } },
+      select: { id: true, fileId: true, file: { select: { name: true, type: true, data: true } }, edgesFrom: { select: { toNodeId: true, label: true } } }
+    }),
     prisma.campaignFile.findMany({
       where: { campaignId },
       select: { id: true, name: true, type: true, isArchived: true, isTrashed: true, data: true }
@@ -284,6 +283,7 @@ export async function computeCampaignHealth(campaignId: string): Promise<Campaig
     }
   }
 
+  const targetsOfClues = new Set(relationships.filter((relationship) => fileById.get(relationship.fromId)?.type === 'CLUE').map((relationship) => relationship.toId));
   const relationTargets = new Set(relationships.flatMap((relationship) => [relationship.fromId, relationship.toId]));
   for (const file of files) {
     const data = asRecord(file.data);
@@ -310,7 +310,7 @@ export async function computeCampaignHealth(campaignId: string): Promise<Campaig
         errors.push({ id: `data-reference-${file.id}-${referenceId}`, severity: 'error', message: `"${file.name}" referencia a entidade inexistente "${referenceId}" em seus dados.`, fileId: file.id });
       }
     }
-    if (file.type === 'PUZZLE' && !relationships.some((relationship) => relationship.toId === file.id && fileById.get(relationship.fromId)?.type === 'CLUE')) {
+    if (file.type === 'PUZZLE' && !targetsOfClues.has(file.id)) {
       warnings.push({ id: `puzzle-without-clue-${file.id}`, severity: 'warning', message: `O puzzle "${file.name}" não possui pista relacionada.`, fileId: file.id });
     }
   }
@@ -333,7 +333,8 @@ export async function computeCampaignHealth(campaignId: string): Promise<Campaig
     relationships.filter((relationship) => fileIds.has(relationship.toId)).map((relationship) => ({ fromId: relationship.fromId, toId: relationship.toId, label: relationship.typeName || relationship.kind }))
   );
   const boardFileIds = new Set(board.map((node) => node.fileId));
-  const boardEdges = board.flatMap((node) => node.edgesFrom.map((edge) => ({ fromId: node.fileId, toId: board.find((target) => target.id === edge.toNodeId)?.fileId ?? edge.toNodeId, label: edge.label })));
+  const fileIdByNodeId = new Map(board.map((node) => [node.id, node.fileId]));
+  const boardEdges = board.flatMap((node) => node.edgesFrom.map((edge) => ({ fromId: node.fileId, toId: fileIdByNodeId.get(edge.toNodeId) ?? edge.toNodeId, label: edge.label })));
   const boardSimulation = simulateCampaignGraph(
     board.map((node) => ({ id: node.fileId, name: node.file.name, type: node.file.type, data: node.file.data })),
     boardEdges.filter((edge) => boardFileIds.has(edge.fromId) && boardFileIds.has(edge.toId))

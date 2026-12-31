@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { campaignDashboardService } from '@/services/campaignDashboardService';
-import { getCampaignAccess } from '@/lib/access';
+import { getPageAccess } from '@/lib/pageAccess';
 import { CampaignHealthWidget } from '@/components/CampaignHealthWidget';
 import { libraryHref } from '@/lib/campaignNavigation';
 import { FileTypeIcon } from '@/components/fileTypeIcon';
@@ -9,7 +9,7 @@ import { SYSTEM_LABELS, FILE_TYPE_LABELS } from '@/types';
 import styles from './page.module.css';
 
 export default async function CampaignDashboardPage({ params }: { params: { id: string } }) {
-  const access = await getCampaignAccess(params.id);
+  const access = await getPageAccess(params.id);
   if (access.role === 'PLAYER') redirect(`/campaigns/${params.id}/jogador`);
   const dashboard = await campaignDashboardService.get(params.id);
   if (!dashboard) notFound();

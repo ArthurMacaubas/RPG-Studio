@@ -53,7 +53,7 @@ export const campaignInviteService = {
         tokenHash: hashInviteToken(token),
         expiresAt: new Date(Date.now() + expiresInDays * 24 * 60 * 60 * 1000)
       },
-      include: { campaign: { select: { id: true, name: true } } }
+      select: { id: true, inviteeEmail: true, status: true, expiresAt: true, createdAt: true, campaign: { select: { id: true, name: true } } }
     });
     void recordAudit({ campaignId, actorId: access.user.id, action: 'INVITE_CREATED', entityType: 'CampaignInvite', entityId: invite.id, metadata: { inviteeEmail, expiresInDays } }).catch(() => undefined);
     return { invite, token };
@@ -69,7 +69,12 @@ export const campaignInviteService = {
     return prisma.campaignInvite.findMany({
       where: { inviteeEmail: user.email.toLowerCase(), status: 'PENDING', expiresAt: { gt: now } },
       orderBy: { createdAt: 'desc' },
-      include: {
+      select: {
+        id: true,
+        inviteeEmail: true,
+        status: true,
+        expiresAt: true,
+        createdAt: true,
         campaign: { select: { id: true, name: true, description: true, coverImage: true } },
         inviter: { select: { name: true, email: true } }
       }
@@ -133,7 +138,7 @@ export const campaignInviteService = {
     await assertCampaignRole(campaignId, 'OWNER');
     const invite = await prisma.campaignInvite.findFirst({ where: { id: inviteId, campaignId } });
     if (!invite) throw inviteError('Convite não encontrado.', 404);
-    const revoked = await prisma.campaignInvite.update({ where: { id: inviteId }, data: { status: 'REVOKED' } });
+    const revoked = await prisma.campaignInvite.update({ where: { id: inviteId }, data: { status: 'REVOKED' }, select: { id: true, status: true } });
     const user = await requireUser();
     void recordAudit({ campaignId, actorId: user.id, action: 'INVITE_REVOKED', entityType: 'CampaignInvite', entityId: revoked.id }).catch(() => undefined);
     return revoked;

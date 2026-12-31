@@ -13,6 +13,7 @@ import { useToast } from '@/components/ui/ToastProvider';
 import type { FileType, PlayerAccessPreviewData, PlayerModeConfigData, PlayerVisibilityRow } from '@/types';
 import { FILE_TYPE_LABELS } from '@/types';
 import { CampaignBriefingEditor } from '@/components/CampaignBriefingEditor';
+import { PageHeader } from '@/components/ui/PageHeader';
 import styles from './page.module.css';
 
 const publicationLabel = { PUBLIC: 'Público', GRANT: 'Restrito', PRIVATE: 'Privado', ARCHIVED: 'Arquivado', UNAVAILABLE: 'Indisponível' } as const;
@@ -89,14 +90,13 @@ export default function PlayerModePage({ params }: { params: { id: string } }) {
     const previous = files;
     setFiles((current) => current.map((file) => targetIds.includes(file.id) ? { ...file, isVisible: visible } : file));
     try {
-      await Promise.all(targetIds.map((fileId) => playerModeApi.setFileVisibility(fileId, visible)));
+      await playerModeApi.setFilesVisibility(campaignId, targetIds, visible);
       await refreshFiles();
       toast({ tone: 'success', title: visible ? 'Conteúdo publicado' : 'Conteúdo ocultado', message: `${targetIds.length} arquivo(s) atualizado(s).` });
     } catch (error) {
-      // Parte dos arquivos pode ter sido salva: mostra o estado real em vez de desfazer na tela.
       setFiles(previous);
       await refreshFiles();
-      toast({ tone: 'error', title: 'Nem todos os arquivos foram atualizados', message: error instanceof Error ? error.message : 'Confira a lista e tente novamente.' });
+      toast({ tone: 'error', title: 'Os arquivos não foram atualizados', message: error instanceof Error ? error.message : 'Confira a lista e tente novamente.' });
     }
   }
 
@@ -125,7 +125,7 @@ export default function PlayerModePage({ params }: { params: { id: string } }) {
   if (!config) return <main className={styles.loading}><Skeleton width="min(90vw, 900px)" height={42} radius="md" /><Skeleton width="min(90vw, 900px)" height={170} radius="lg" /><Skeleton width="min(90vw, 900px)" height={340} radius="lg" /></main>;
 
   return <main className={styles.page}>
-    <header className={styles.header}><div><div className={styles.eyebrow}>Jogadores</div><h1 className={styles.title}>O que os jogadores veem</h1><p className={styles.subtitle}>Ative a área do jogador e marque o que deseja liberar. O resto continua só com você.</p></div></header>
+    <PageHeader title="O que os jogadores veem" description="Ative a área do jogador e marque o que deseja liberar. O resto continua só com você." />
 
     <Panel className={styles.publishPanel} title={config.isEnabled ? 'Área do jogador ativa' : 'Área do jogador pausada'} action={<button type="button" className={`${styles.switch} ${config.isEnabled ? styles.switchOn : ''}`} onClick={() => void toggleEnabled()} aria-label="Ativar ou desativar Modo Jogador" aria-pressed={config.isEnabled}><span /></button>}>
       <div className={styles.publishBody}><div className={styles.publishSummary}><Badge tone={config.isEnabled ? 'success' : 'warning'}>{config.isEnabled ? 'Publicado' : 'Pausado'}</Badge><span>{visibleCount} de {files.length} arquivos publicados</span></div>{config.isEnabled && config.shareSlug ? <div className={styles.shareRow}><input readOnly value={`${typeof window !== 'undefined' ? window.location.origin : ''}/jogador/${config.shareSlug}`} aria-label="Link público da campanha" /><Button variant="secondary" size="sm" icon={copied ? <Check size={14} /> : <Copy size={14} />} onClick={() => void copyLink()}>{copied ? 'Copiado' : 'Copiar link'}</Button><Link href={`/jogador/${config.shareSlug}`} target="_blank" className={styles.previewLink}><ExternalLink size={13} /> Prévia</Link></div> : <p className={styles.publishHint}>Ative a publicação para gerar um link compartilhável.</p>}</div>
