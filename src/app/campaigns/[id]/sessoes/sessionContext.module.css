@@ -53,7 +53,6 @@
 .emptyCopy,
 .loadingCopy,
 .unavailableCopy,
-.footerNote {
   color: #9caeaa;
   line-height: 1.55;
 }
@@ -353,7 +352,6 @@
   font-size: 0.8rem;
 }
 
-.footerNote {
   margin: 0;
   font-size: 0.76rem;
 }

@@ -1,11 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, Circle, Clock3, ExternalLink, FileText, ListChecks, Pause, Play, RefreshCw, ShieldCheck } from 'lucide-react';
-import { auditApi, filesApi, playerModeApi, type AuditEventItem } from '@/lib/api';
-import type { CampaignFile, ChecklistItem } from '@/types';
-import { FILE_TYPE_LABELS } from '@/types';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Circle, Clock3, ExternalLink, FileText, ListChecks, NotebookPen, Pause, Play, RefreshCw, ShieldCheck } from 'lucide-react';
+import { auditApi, filesApi, playerModeApi, sessionPlansApi, type AuditEventItem } from '@/lib/api';
+import type { CampaignFile, ChecklistItem, SessionPlanning } from '@/types';
+import { countDone, pickInitialSession, toggleItem, type SessionChoice } from '@/lib/sessionRoom';
+import { libraryHref } from '@/lib/campaignNavigation';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -14,7 +15,14 @@ import { useToast } from '@/components/ui/ToastProvider';
 import { CombatEncounterPanel } from '@/components/CombatEncounterPanel';
 import styles from './SessionCommandCenter.module.css';
 
-type SessionCommandCenterProps = { campaignId: string };
+type SessionCommandCenterProps = { campaignId: string; initialPlanId?: string };
+type PlanListKey = 'objectives' | 'agenda' | 'checklist';
+
+const PLAN_LISTS: { key: PlanListKey; title: string }[] = [
+  { key: 'objectives', title: 'Objetivos' },
+  { key: 'agenda', title: 'Roteiro' },
+  { key: 'checklist', title: 'Checklist' }
+];
 
 function checklistOf(file: CampaignFile | null): ChecklistItem[] {
   if (!file || typeof file.data !== 'object' || file.data === null) return [];
@@ -35,9 +43,10 @@ function describeAudit(event: AuditEventItem) {
   return labels[event.action] ?? event.action.replaceAll('_', ' ').toLowerCase();
 }
 
-export function SessionCommandCenter({ campaignId }: SessionCommandCenterProps) {
+export function SessionCommandCenter({ campaignId, initialPlanId }: SessionCommandCenterProps) {
   const [sessions, setSessions] = useState<CampaignFile[]>([]);
-  const [selectedId, setSelectedId] = useState<string>('');
+  const [plans, setPlans] = useState<SessionPlanning[]>([]);
+  const [choice, setChoice] = useState<SessionChoice | null>(null);
   const [publishedCount, setPublishedCount] = useState(0);
   const [publishedTotal, setPublishedTotal] = useState(0);
   const [activity, setActivity] = useState<AuditEventItem[]>([]);
@@ -45,13 +54,21 @@ export function SessionCommandCenter({ campaignId }: SessionCommandCenterProps) 
   const [running, setRunning] = useState(false);
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
+  // Marcações rápidas partem sempre do estado mais recente e são gravadas em ordem.
+  const latest = useRef<{ plans: SessionPlanning[]; sessions: CampaignFile[] }>({ plans: [], sessions: [] });
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [sessionFiles, playerMode, audit] = await Promise.all([filesApi.list(campaignId, { scope: 'active', type: 'SESSION', sort: 'updatedAt', direction: 'desc' }), playerModeApi.get(campaignId), auditApi.list(campaignId, 24)]);
+      const [sessionPlans, sessionFiles, playerMode, audit] = await Promise.all([sessionPlansApi.list(campaignId), filesApi.list(campaignId, { scope: 'active', type: 'SESSION', sort: 'updatedAt', direction: 'desc' }), playerModeApi.get(campaignId), auditApi.list(campaignId, 24)]);
+      latest.current = { plans: sessionPlans, sessions: sessionFiles };
+      setPlans(sessionPlans);
       setSessions(sessionFiles);
-      setSelectedId((current) => current && sessionFiles.some((file) => file.id === current) ? current : sessionFiles[0]?.id ?? '');
+      setChoice((current) => {
+        const stillThere = current && (current.kind === 'plan' ? sessionPlans : sessionFiles).some((item) => item.id === current.id);
+        return stillThere ? current : pickInitialSession(sessionPlans, sessionFiles, initialPlanId);
+      });
       setPublishedCount(playerMode.files.filter((file) => file.isVisible).length);
       setPublishedTotal(playerMode.files.length);
       setActivity(audit);
@@ -60,7 +77,7 @@ export function SessionCommandCenter({ campaignId }: SessionCommandCenterProps) 
     } finally {
       setLoading(false);
     }
-  }, [campaignId, toast]);
+  }, [campaignId, initialPlanId, toast]);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
@@ -69,21 +86,39 @@ export function SessionCommandCenter({ campaignId }: SessionCommandCenterProps) 
     return () => window.clearInterval(timer);
   }, [running]);
 
-  const selected = useMemo(() => sessions.find((file) => file.id === selectedId) ?? null, [sessions, selectedId]);
-  const checklist = checklistOf(selected);
-  const completed = checklist.filter((item) => item.done).length;
+  const selectedPlan = useMemo(() => choice?.kind === 'plan' ? plans.find((plan) => plan.id === choice.id) ?? null : null, [choice, plans]);
+  const selectedFile = useMemo(() => choice?.kind === 'file' ? sessions.find((file) => file.id === choice.id) ?? null : null, [choice, sessions]);
+  const selectedName = selectedPlan?.name ?? selectedFile?.name ?? null;
+  const lists = selectedPlan
+    ? PLAN_LISTS.map(({ key, title }) => ({ key, title, items: selectedPlan[key], onToggle: (index: number) => togglePlanItem(selectedPlan.id, key, index) }))
+    : selectedFile
+      ? [{ key: 'checklist', title: 'Checklist', items: checklistOf(selectedFile), onToggle: (index: number) => toggleFileItem(selectedFile.id, index) }]
+      : [];
+  const allItems = lists.flatMap((list) => list.items);
 
-  async function toggleChecklist(index: number) {
-    if (!selected) return;
-    const next = checklist.map((item, itemIndex) => itemIndex === index ? { ...item, done: !item.done } : item);
-    const data = { ...(selected.data ?? {}), checklist: next };
-    setSessions((current) => current.map((file) => file.id === selected.id ? { ...file, data } : file));
-    try {
-      await filesApi.update(selected.id, { data });
-    } catch (error) {
+  function enqueueSave(save: () => Promise<unknown>) {
+    saveQueue.current = saveQueue.current.then(save).then(() => undefined).catch(async (error: unknown) => {
+      toast({ tone: 'error', title: 'Marcação não salva', message: error instanceof Error ? error.message : 'Tente novamente.' });
       await load();
-      toast({ tone: 'error', title: 'Checklist não salvo', message: error instanceof Error ? error.message : 'Tente novamente.' });
-    }
+    });
+  }
+
+  function togglePlanItem(planId: string, key: PlanListKey, index: number) {
+    const plan = latest.current.plans.find((item) => item.id === planId);
+    if (!plan) return;
+    const items = toggleItem(plan[key], index);
+    latest.current.plans = latest.current.plans.map((item) => item.id === planId ? { ...item, [key]: items } : item);
+    setPlans(latest.current.plans);
+    enqueueSave(() => sessionPlansApi.update(planId, { [key]: items }));
+  }
+
+  function toggleFileItem(fileId: string, index: number) {
+    const file = latest.current.sessions.find((item) => item.id === fileId);
+    if (!file) return;
+    const data = { ...(file.data ?? {}), checklist: toggleItem(checklistOf(file), index) };
+    latest.current.sessions = latest.current.sessions.map((item) => item.id === fileId ? { ...item, data } : item);
+    setSessions(latest.current.sessions);
+    enqueueSave(() => filesApi.update(fileId, { data }));
   }
 
   function resetTimer() {
@@ -94,13 +129,50 @@ export function SessionCommandCenter({ campaignId }: SessionCommandCenterProps) 
   if (loading) return <main className={styles.loading}><div className={styles.loadingBar} /><div className={styles.loadingGrid}><div /><div /></div></main>;
 
   return <main className={styles.page}>
-    <header className={styles.header}><div><div className={styles.eyebrow}>Operação de mesa</div><h1>Sala de Sessão</h1><p>Conduza o ritmo da mesa, acompanhe pendências e mantenha a publicação sob controle.</p></div><div className={styles.headerActions}><Button variant="secondary" size="sm" icon={<RefreshCw size={14} />} onClick={() => void load()}>Atualizar</Button><Link href={`/campaigns/${campaignId}/modo-jogador`} className={styles.linkButton}><ShieldCheck size={14} /> Curadoria</Link></div></header>
-    <section className={styles.metrics}><div className={styles.metric}><span>Sessões ativas</span><strong>{sessions.length}</strong><small>arquivos de sessão no acervo</small></div><div className={styles.metric}><span>Publicação</span><strong>{publishedCount}<em>/{publishedTotal}</em></strong><small>arquivos visíveis ao jogador</small></div><div className={styles.metric}><span>Checklist</span><strong>{completed}<em>/{checklist.length}</em></strong><small>{selected ? selected.name : 'selecione uma sessão'}</small></div><div className={`${styles.metric} ${running ? styles.metricLive : ''}`}><span>Tempo da mesa</span><strong className={styles.timer}>{formatElapsed(elapsed)}</strong><small>{running ? 'cronômetro em andamento' : 'cronômetro pausado'}</small></div></section>
-    <div className={styles.grid}><Panel eyebrow="Sessão em foco" title={selected ? selected.name : 'Nenhuma sessão selecionada'} action={selected ? <Link href={`/campaigns/${campaignId}/arquivos/${selected.id}`} className={styles.openLink}>Abrir editor <ExternalLink size={13} /></Link> : undefined}>{sessions.length === 0 ? <EmptyState icon={<FileText size={18} />} title="Crie a primeira sessão" description="Use um arquivo do tipo Sessão para registrar objetivos, cenas e pendências." /> : <div className={styles.sessionList}>{sessions.map((file) => <button type="button" key={file.id} className={`${styles.sessionItem} ${file.id === selectedId ? styles.sessionItemActive : ''}`} onClick={() => setSelectedId(file.id)}><span className={styles.sessionIcon}><FileText size={15} /></span><span><strong>{file.name}</strong><small>{FILE_TYPE_LABELS[file.type]} · atualizado em {new Date(file.updatedAt).toLocaleDateString('pt-BR')}</small></span><span className={styles.sessionArrow}>›</span></button>)}</div>}</Panel>
-      <Panel eyebrow="Ritmo da mesa" title="Cronômetro de sessão" action={<Badge tone={running ? 'success' : 'neutral'}>{running ? 'Ao vivo' : 'Pausado'}</Badge>}><div className={styles.timerCard}><Clock3 size={18} /><strong>{formatElapsed(elapsed)}</strong><span>{running ? 'O tempo está correndo. Pause para registrar um intervalo.' : 'Inicie quando a mesa começar.'}</span><div className={styles.timerActions}><Button variant="primary" size="sm" icon={running ? <Pause size={14} /> : <Play size={14} />} onClick={() => setRunning((value) => !value)}>{running ? 'Pausar' : 'Iniciar'}</Button><Button variant="ghost" size="sm" onClick={resetTimer}>Zerar</Button></div></div><div className={styles.quickLinks}><Link href={`/campaigns/${campaignId}/investigacao`}><ListChecks size={14} /> Quadro de investigação</Link><Link href={`/campaigns/${campaignId}/mapa`}><ExternalLink size={14} /> Mapa da campanha</Link></div></Panel>
-      <CombatEncounterPanel campaignId={campaignId} sessionId={selected?.id} />
-      <Panel eyebrow="Pendências" title={selected ? `Checklist de ${selected.name}` : 'Checklist da sessão'} action={checklist.length > 0 ? <Badge tone={completed === checklist.length ? 'success' : 'warning'}>{completed}/{checklist.length}</Badge> : undefined}>{!selected || checklist.length === 0 ? <EmptyState icon={<ListChecks size={18} />} title="Nenhuma pendência registrada" description="Abra o editor da sessão e adicione itens ao checklist operacional." /> : <div className={styles.checklist}>{checklist.map((item, index) => <button type="button" className={`${styles.checkItem} ${item.done ? styles.checkItemDone : ''}`} key={`${item.label}-${index}`} onClick={() => void toggleChecklist(index)}><span>{item.done ? <Check size={14} /> : <Circle size={14} />}</span><span>{item.label}</span></button>)}</div>}</Panel>
-      <Panel eyebrow="Observabilidade" title="Atividade recente" action={<Link href={`/campaigns/${campaignId}/configuracoes`} className={styles.openLink}>Auditoria completa <ExternalLink size={13} /></Link>}>{activity.length === 0 ? <p className={styles.muted}>Nenhum evento registrado ainda.</p> : <div className={styles.activity}>{activity.slice(0, 8).map((event) => <div className={styles.activityRow} key={event.id}><span className={styles.activityDot} /><div><strong>{describeAudit(event)}</strong><small>{event.actor?.name ?? 'Sistema'} · {new Date(event.createdAt).toLocaleString('pt-BR')}</small></div></div>)}</div>}</Panel>
+    <header className={styles.header}>
+      <div><div className={styles.eyebrow}>Na mesa</div><h1>{selectedName ?? 'Sala de Sessão'}</h1><p>O que você preparou, o combate e o tempo da mesa em um só lugar.</p></div>
+      <div className={styles.headerActions}>
+        <Button variant="secondary" size="sm" icon={<RefreshCw size={14} />} onClick={() => void load()}>Atualizar</Button>
+        <Link href={`/campaigns/${campaignId}/modo-jogador`} className={styles.linkButton}><ShieldCheck size={14} /> Publicação: {publishedCount}/{publishedTotal}</Link>
+      </div>
+    </header>
+
+    <section className={styles.sessionPicker} aria-label="Escolher sessão">
+      {plans.length + sessions.length > 0 && <label>
+        <span>Sessão</span>
+        <select value={choice ? `${choice.kind}:${choice.id}` : ''} onChange={(event) => {
+          const [kind, id] = event.target.value.split(':');
+          if (id) setChoice({ kind: kind === 'plan' ? 'plan' : 'file', id });
+        }}>
+          {plans.length > 0 && <optgroup label="Planejamentos">{plans.map((plan) => <option key={plan.id} value={`plan:${plan.id}`}>{plan.name}{plan.status === 'COMPLETED' ? ' (concluída)' : ''}</option>)}</optgroup>}
+          {sessions.length > 0 && <optgroup label="Arquivos de sessão">{sessions.map((file) => <option key={file.id} value={`file:${file.id}`}>{file.name}</option>)}</optgroup>}
+        </select>
+      </label>}
+      {selectedPlan && <Link href={`/campaigns/${campaignId}/sessoes?plano=${selectedPlan.id}`} className={styles.openLink}><NotebookPen size={13} /> Editar preparação</Link>}
+      {selectedFile && <Link href={`/campaigns/${campaignId}/arquivos/${selectedFile.id}`} className={styles.openLink}><ExternalLink size={13} /> Abrir arquivo</Link>}
+      <Link href={libraryHref(campaignId, 'SESSION') as never} className={styles.openLink}><FileText size={13} /> Arquivos de sessão</Link>
+    </section>
+
+    <div className={styles.grid}>
+      <div className={styles.column}>
+        <Panel title="Preparação" action={allItems.length > 0 ? <Badge tone={countDone(allItems) === allItems.length ? 'success' : 'warning'}>{countDone(allItems)}/{allItems.length} feitos</Badge> : undefined}>
+          {!selectedName
+            ? <EmptyState icon={<FileText size={18} />} title="Nenhuma sessão ainda" description="Prepare a primeira sessão na aba Preparar. Ela aparece aqui na hora de jogar." />
+            : allItems.length === 0
+              ? <EmptyState icon={<ListChecks size={18} />} title="Nada preparado ainda" description={selectedPlan ? 'Adicione objetivos, roteiro ou checklist na aba Preparar.' : 'Abra o arquivo de sessão e adicione itens ao checklist.'} />
+              : <div className={styles.planLists}>{lists.filter((list) => list.items.length > 0).map((list) => <section key={list.key}>
+                  <h3>{list.title}</h3>
+                  <div className={styles.checklist}>{list.items.map((item, index) => <button type="button" role="checkbox" aria-checked={item.done} className={`${styles.checkItem} ${item.done ? styles.checkItemDone : ''}`} key={item.id ?? index} onClick={() => list.onToggle(index)}><span>{item.done ? <Check size={14} /> : <Circle size={14} />}</span><span>{item.label}</span></button>)}</div>
+                </section>)}</div>}
+          {selectedPlan?.summary && <p className={styles.planSummary}>{selectedPlan.summary}</p>}
+          {selectedPlan && selectedPlan.files.length > 0 && <div className={styles.quickLinks} aria-label="Fichas desta sessão">{selectedPlan.files.filter((file) => !file.isTrashed).map((file) => <Link key={file.id} href={`/campaigns/${campaignId}/arquivos/${file.id}`}><FileText size={13} /> {file.name}</Link>)}</div>}
+        </Panel>
+        <CombatEncounterPanel campaignId={campaignId} sessionId={selectedPlan?.id} />
+      </div>
+      <div className={styles.column}>
+        <Panel title="Tempo de mesa" action={<Badge tone={running ? 'success' : 'neutral'}>{running ? 'Ao vivo' : 'Pausado'}</Badge>}><div className={styles.timerCard}><Clock3 size={18} /><strong>{formatElapsed(elapsed)}</strong><div className={styles.timerActions}><Button variant="primary" size="sm" icon={running ? <Pause size={14} /> : <Play size={14} />} onClick={() => setRunning((value) => !value)}>{running ? 'Pausar' : 'Iniciar'}</Button><Button variant="ghost" size="sm" onClick={resetTimer}>Zerar</Button></div></div><div className={styles.quickLinks}><Link href={`/campaigns/${campaignId}/investigacao`}><ListChecks size={14} /> Quadro de investigação</Link><Link href={`/campaigns/${campaignId}/mapa`}><ExternalLink size={14} /> Mapas</Link></div></Panel>
+        <Panel title="Atividade recente" action={<Link href={`/campaigns/${campaignId}/configuracoes`} className={styles.openLink}>Ver tudo <ExternalLink size={13} /></Link>}>{activity.length === 0 ? <p className={styles.muted}>Nada registrado ainda.</p> : <div className={styles.activity}>{activity.slice(0, 5).map((event) => <div className={styles.activityRow} key={event.id}><span className={styles.activityDot} /><div><strong>{describeAudit(event)}</strong><small>{event.actor?.name ?? 'Sistema'} · {new Date(event.createdAt).toLocaleString('pt-BR')}</small></div></div>)}</div>}</Panel>
+      </div>
     </div>
   </main>;
 }

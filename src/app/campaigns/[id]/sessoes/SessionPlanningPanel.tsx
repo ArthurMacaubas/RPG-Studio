@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Check, ClipboardList, ExternalLink, Plus, Save, Trash2 } from 'lucide-react';
+import { libraryHref } from '@/lib/campaignNavigation';
+import { Check, ClipboardList, ExternalLink, Play, Plus, Save, Trash2 } from 'lucide-react';
 import { filesApi, hypothesesApi, sessionPlansApi, boardViewsApi } from '@/lib/api';
 import type { CampaignFile, InvestigationBoardViewItem, InvestigationHypothesis, SessionPlanItem, SessionPlanning } from '@/types';
 import styles from './sessionPlanning.module.css';
@@ -44,10 +46,10 @@ function isoDateValue(value: string) {
   return value ? new Date(value).toISOString() : null;
 }
 
-export default function SessionPlanningPanel({ campaignId }: { campaignId: string }) {
+export default function SessionPlanningPanel({ campaignId, initialPlanId = '' }: { campaignId: string; initialPlanId?: string }) {
   const router = useRouter();
   const [plans, setPlans] = useState<SessionPlanning[]>([]);
-  const [selectedId, setSelectedId] = useState('');
+  const [selectedId, setSelectedId] = useState(initialPlanId);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [files, setFiles] = useState<CampaignFile[]>([]);
   const [hypotheses, setHypotheses] = useState<InvestigationHypothesis[]>([]);
@@ -80,7 +82,7 @@ export default function SessionPlanningPanel({ campaignId }: { campaignId: strin
       setSelectedId(nextId);
       setDraft(orderedPlans.find((plan) => plan.id === nextId) ? toDraft(orderedPlans.find((plan) => plan.id === nextId)!) : null);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível carregar os planejamentos administrativos.');
+      setError(cause instanceof Error ? cause.message : 'Não foi possível carregar os planejamentos.');
     } finally {
       setLoading(false);
     }
@@ -117,7 +119,7 @@ export default function SessionPlanningPanel({ campaignId }: { campaignId: strin
       setSelectedId(plan.id);
       setDraft(toDraft(plan));
       setNewName('');
-      setMessage('Planejamento criado como rascunho privado.');
+      setMessage('Planejamento criado.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Não foi possível criar o planejamento.');
     } finally {
@@ -126,7 +128,7 @@ export default function SessionPlanningPanel({ campaignId }: { campaignId: strin
   }
 
   async function savePlan(status?: 'PLANNED' | 'COMPLETED') {
-    if (!draft) return;
+    if (!draft) return false;
     setBusy(true);
     setError('');
     try {
@@ -146,16 +148,22 @@ export default function SessionPlanningPanel({ campaignId }: { campaignId: strin
       });
       setPlans((current) => orderSessionPlans(current.map((plan) => plan.id === updated.id ? updated : plan)));
       setDraft(toDraft(updated));
-      setMessage(status === 'COMPLETED' ? 'Sessão concluída; o planejamento continua privado.' : 'Planejamento salvo.');
+      setMessage(status === 'COMPLETED' ? 'Sessão concluída; só você vê este planejamento.' : 'Planejamento salvo.');
+      return true;
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Não foi possível salvar o planejamento.');
+      return false;
     } finally {
       setBusy(false);
     }
   }
 
+  async function playPlan() {
+    if (draft && await savePlan()) router.push(`/campaigns/${campaignId}/sala?plano=${draft.id}` as never);
+  }
+
   async function removePlan() {
-    if (!draft || !window.confirm('Remover este planejamento administrativo? O arquivo canônico de sessão não será alterado.')) return;
+    if (!draft || !window.confirm('Remover este planejamento? Os arquivos de sessão da Biblioteca não serão alterados.')) return;
     setBusy(true);
     setError('');
     try {
@@ -164,7 +172,7 @@ export default function SessionPlanningPanel({ campaignId }: { campaignId: strin
       setPlans(remaining);
       setSelectedId(remaining[0]?.id ?? '');
       setDraft(remaining[0] ? toDraft(remaining[0]) : null);
-      setMessage('Planejamento removido; nenhum CampaignFile SESSION foi alterado.');
+      setMessage('Planejamento removido.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Não foi possível remover o planejamento.');
     } finally {
@@ -201,16 +209,30 @@ export default function SessionPlanningPanel({ campaignId }: { campaignId: strin
     setPlans((current) => current.map((item) => item.id === draft.id ? nextPlan : item));
   }
 
-  if (loading) return <section className={styles.panel} aria-busy="true"><div className={styles.heading}><div><span className={styles.eyebrow}><ClipboardList size={14} /> Planejamento privado</span><h2>Sessões administrativas</h2></div></div><p className={styles.muted}>Carregando rascunhos do Mestre…</p></section>;
+  if (loading) return <section className={styles.panel} aria-busy="true"><div className={styles.heading}><div><span className={styles.eyebrow}><ClipboardList size={14} /> Só você vê</span><h2>Preparar sessões</h2></div></div><p className={styles.muted}>Carregando planejamentos…</p></section>;
 
   return (
-    <section className={styles.panel} aria-label="Planejamento administrativo de sessões">
+    <section className={styles.panel} aria-label="Preparar sessões">
       <div className={styles.heading}>
-        <div><span className={styles.eyebrow}><ClipboardList size={14} /> OWNER · privado</span><h2>Planejamento de sessões</h2><p className={styles.intro}>Organize objetivos, roteiro, checklist, resumo pós-sessão e vínculos administrativos. Nada aqui publica ou converte CampaignFile SESSION.</p></div>
-        <span className={styles.privateBadge}>Não publicado</span>
+        <div><span className={styles.eyebrow}><ClipboardList size={14} /> Só você vê</span><h2>Preparar sessões</h2><p className={styles.intro}>Monte objetivos, roteiro e checklist. Na hora do jogo, eles aparecem na aba Jogar.</p></div>
+        <Link className={styles.archiveLink} href={libraryHref(campaignId, 'SESSION') as never}>Arquivos de sessão</Link>
       </div>
       {error && <p className={styles.error} role="alert">{error}</p>}
       {message && <p className={styles.success} role="status">{message}</p>}
+      <div className={styles.layout} id="session-planning-editor">
+        <aside className={styles.list} aria-label="Planejamentos existentes">
+          <form className={styles.createForm} onSubmit={createPlan}><label htmlFor="new-session-plan">Novo planejamento</label><div className={styles.inline}><input id="new-session-plan" value={newName} onChange={(event) => setNewName(event.target.value)} maxLength={160} placeholder="Ex.: Sessão 01 — investigação" /><button type="submit" disabled={busy || !newName.trim()} aria-label="Criar planejamento"><Plus size={15} /></button></div></form>
+          {plans.length === 0 ? <p className={styles.muted}>Nenhum planejamento ainda.</p> : <div className={styles.planList}>{plans.map((plan) => <button type="button" key={plan.id} className={`${styles.planButton} ${selectedId === plan.id ? styles.planButtonActive : ''}`} onClick={() => selectPlan(plan.id)}><strong>{plan.name}</strong><small>{plan.status === 'COMPLETED' ? 'Concluída' : 'Rascunho'} · {plan.objectives.length} objetivos</small></button>)}</div>}
+        </aside>
+        {draft && selectedPlan ? <div className={styles.editor}>
+          <div className={styles.editorTop}><div><span className={styles.eyebrow}>Rascunho selecionado</span><h3>{draft.name || 'Sem título'}</h3></div><div className={styles.actions}><button type="button" className={styles.secondary} onClick={removePlan} disabled={busy}><Trash2 size={14} /> Remover</button><button type="button" className={styles.primary} onClick={() => void savePlan()} disabled={busy || !draft.name.trim()}><Save size={14} /> Salvar</button><button type="button" className={styles.primary} onClick={() => void playPlan()} disabled={busy || !draft.name.trim()}><Play size={14} /> Levar para a mesa</button>{draft.status !== 'COMPLETED' && <button type="button" className={styles.complete} onClick={() => void savePlan('COMPLETED')} disabled={busy || !draft.name.trim()}><Check size={14} /> Concluir</button>}</div></div>
+          <div className={styles.fields}><label>Título<input value={draft.name} onChange={(event) => setDraft((current) => current ? { ...current, name: event.target.value } : current)} maxLength={160} /></label><label>Data<input type="datetime-local" value={localDateValue(draft.date)} onChange={(event) => setDraft((current) => current ? { ...current, date: isoDateValue(event.target.value) } : current)} /></label><label className={styles.wide}>Resumo da sessão<textarea value={draft.summary ?? ''} onChange={(event) => setDraft((current) => current ? { ...current, summary: event.target.value } : current)} maxLength={4000} rows={3} /></label></div>
+          <div className={styles.itemGrid}><ItemEditor title="Objetivos" items={draft.objectives} onAdd={() => addItem('objectives')} onChange={(id, patch) => updateItem('objectives', id, patch)} onRemove={(id) => removeItem('objectives', id)} /><ItemEditor title="Roteiro" items={draft.agenda} onAdd={() => addItem('agenda')} onChange={(id, patch) => updateItem('agenda', id, patch)} onRemove={(id) => removeItem('agenda', id)} /><ItemEditor title="Checklist" items={draft.checklist} onAdd={() => addItem('checklist')} onChange={(id, patch) => updateItem('checklist', id, patch)} onRemove={(id) => removeItem('checklist', id)} /></div>
+          <label className={styles.postSummary}>Resumo pós-sessão<textarea value={draft.postSummary ?? ''} onChange={(event) => setDraft((current) => current ? { ...current, postSummary: event.target.value } : current)} maxLength={20000} rows={5} placeholder="Notas privadas após a mesa…" /></label>
+          <div className={styles.linksGrid}><LinkSelect label="Fichas vinculadas" values={linkedFileIds} options={files.map((file) => ({ id: file.id, label: file.name }))} onChange={(values) => setLinked('files', values)} /><LinkSelect label="Hipóteses vinculadas" values={linkedHypothesisIds} options={hypotheses.map((item) => ({ id: item.id, label: item.title }))} onChange={(values) => setLinked('hypotheses', values)} /><LinkSelect label="Vistas vinculadas" values={linkedViewIds} options={views.map((view) => ({ id: view.id, label: `${view.name} · ${view.kind}` }))} onChange={(values) => setLinked('views', values)} /></div>
+          <div className={styles.linkedSummary}><strong>Atalhos locais</strong><div className={styles.linkedRows}>{selectedPlan.files.map((file) => <a key={file.id} href={`/campaigns/${campaignId}/arquivos/${file.id}`}><ExternalLink size={13} /> {file.name}</a>)}{selectedPlan.hypotheses.map((hypothesis) => <button type="button" key={hypothesis.id} onClick={() => router.push(`/campaigns/${campaignId}/investigacao?hypothesisId=${encodeURIComponent(hypothesis.id)}`)}><ExternalLink size={13} /> Destacar hipótese: {hypothesis.title}</button>)}{selectedPlan.views.map((view) => <button type="button" key={view.id} onClick={() => router.push(`/campaigns/${campaignId}/investigacao?viewId=${encodeURIComponent(view.id)}`)}><ExternalLink size={13} /> Restaurar vista: {view.name}</button>)}</div><p className={styles.muted}>Abrir uma vista ou destacar uma hipótese altera somente o estado local do quadro; não cria relações, não move fichas e não publica rascunhos.</p></div>
+        </div> : <div className={styles.empty}><h3>Prepare a primeira sessão</h3><p>Dê um nome a ela na caixa ao lado para começar.</p></div>}
+      </div>
       <SessionContextPanel
         campaignId={campaignId}
         selectedPlan={selectedPlan}
@@ -218,20 +240,6 @@ export default function SessionPlanningPanel({ campaignId }: { campaignId: strin
         onSelectPlan={selectPlan}
         onResumePlanning={scrollToPlanning}
       />
-      <div className={styles.layout} id="session-planning-editor">
-        <aside className={styles.list} aria-label="Planejamentos existentes">
-          <form className={styles.createForm} onSubmit={createPlan}><label htmlFor="new-session-plan">Novo planejamento</label><div className={styles.inline}><input id="new-session-plan" value={newName} onChange={(event) => setNewName(event.target.value)} maxLength={160} placeholder="Ex.: Sessão 01 — investigação" /><button type="submit" disabled={busy || !newName.trim()} aria-label="Criar planejamento"><Plus size={15} /></button></div></form>
-          {plans.length === 0 ? <p className={styles.muted}>Nenhum planejamento administrativo ainda.</p> : <div className={styles.planList}>{plans.map((plan) => <button type="button" key={plan.id} className={`${styles.planButton} ${selectedId === plan.id ? styles.planButtonActive : ''}`} onClick={() => selectPlan(plan.id)}><strong>{plan.name}</strong><small>{plan.status === 'COMPLETED' ? 'Concluída' : 'Rascunho'} · {plan.objectives.length} objetivos</small></button>)}</div>}
-        </aside>
-        {draft && selectedPlan ? <div className={styles.editor}>
-          <div className={styles.editorTop}><div><span className={styles.eyebrow}>Rascunho selecionado</span><h3>{draft.name || 'Sem título'}</h3></div><div className={styles.actions}><button type="button" className={styles.secondary} onClick={removePlan} disabled={busy}><Trash2 size={14} /> Remover</button><button type="button" className={styles.primary} onClick={() => void savePlan()} disabled={busy || !draft.name.trim()}><Save size={14} /> Salvar</button>{draft.status !== 'COMPLETED' && <button type="button" className={styles.complete} onClick={() => void savePlan('COMPLETED')} disabled={busy || !draft.name.trim()}><Check size={14} /> Concluir</button>}</div></div>
-          <div className={styles.fields}><label>Título<input value={draft.name} onChange={(event) => setDraft((current) => current ? { ...current, name: event.target.value } : current)} maxLength={160} /></label><label>Data<input type="datetime-local" value={localDateValue(draft.date)} onChange={(event) => setDraft((current) => current ? { ...current, date: isoDateValue(event.target.value) } : current)} /></label><label className={styles.wide}>Resumo da sessão<textarea value={draft.summary ?? ''} onChange={(event) => setDraft((current) => current ? { ...current, summary: event.target.value } : current)} maxLength={4000} rows={3} /></label></div>
-          <div className={styles.itemGrid}><ItemEditor title="Objetivos" items={draft.objectives} onAdd={() => addItem('objectives')} onChange={(id, patch) => updateItem('objectives', id, patch)} onRemove={(id) => removeItem('objectives', id)} /><ItemEditor title="Roteiro" items={draft.agenda} onAdd={() => addItem('agenda')} onChange={(id, patch) => updateItem('agenda', id, patch)} onRemove={(id) => removeItem('agenda', id)} /><ItemEditor title="Checklist" items={draft.checklist} onAdd={() => addItem('checklist')} onChange={(id, patch) => updateItem('checklist', id, patch)} onRemove={(id) => removeItem('checklist', id)} /></div>
-          <label className={styles.postSummary}>Resumo pós-sessão<textarea value={draft.postSummary ?? ''} onChange={(event) => setDraft((current) => current ? { ...current, postSummary: event.target.value } : current)} maxLength={20000} rows={5} placeholder="Notas privadas após a mesa…" /></label>
-          <div className={styles.linksGrid}><LinkSelect label="Fichas vinculadas" values={linkedFileIds} options={files.map((file) => ({ id: file.id, label: file.name }))} onChange={(values) => setLinked('files', values)} /><LinkSelect label="Hipóteses vinculadas" values={linkedHypothesisIds} options={hypotheses.map((item) => ({ id: item.id, label: item.title }))} onChange={(values) => setLinked('hypotheses', values)} /><LinkSelect label="Vistas vinculadas" values={linkedViewIds} options={views.map((view) => ({ id: view.id, label: `${view.name} · ${view.kind}` }))} onChange={(values) => setLinked('views', values)} /></div>
-          <div className={styles.linkedSummary}><strong>Atalhos locais</strong><div className={styles.linkedRows}>{selectedPlan.files.map((file) => <a key={file.id} href={`/campaigns/${campaignId}/arquivos/${file.id}`}><ExternalLink size={13} /> {file.name}</a>)}{selectedPlan.hypotheses.map((hypothesis) => <button type="button" key={hypothesis.id} onClick={() => router.push(`/campaigns/${campaignId}/investigacao?hypothesisId=${encodeURIComponent(hypothesis.id)}`)}><ExternalLink size={13} /> Destacar hipótese: {hypothesis.title}</button>)}{selectedPlan.views.map((view) => <button type="button" key={view.id} onClick={() => router.push(`/campaigns/${campaignId}/investigacao?viewId=${encodeURIComponent(view.id)}`)}><ExternalLink size={13} /> Restaurar vista: {view.name}</button>)}</div><p className={styles.muted}>Abrir uma vista ou destacar uma hipótese altera somente o estado local do quadro; não cria relações, não move fichas e não publica rascunhos.</p></div>
-        </div> : <div className={styles.empty}><h3>Crie um planejamento privado</h3><p>O planejamento usa o modelo administrativo Session e permanece separado da sala de sessão baseada em CampaignFile.</p></div>}
-      </div>
     </section>
   );
 }
