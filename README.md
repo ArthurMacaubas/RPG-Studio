@@ -66,6 +66,14 @@ ficam em `/conta`.
   `useAutosave`; os quadros navegam com `useBoardCanvas` (mouse, toque e pinça).
 - **Cores** vêm das variáveis de `src/styles/globals.css`, que têm versão clara e
   escura. Não fixe cores nos componentes.
+- **Identidade**: a campanha é uma planta de masmorra impressa em azul. O amarelo
+  (a tocha) marca só o que se aciona ou o que está escolhido. `DungeonPlan` desenha
+  as plantas; `src/lib/dungeonPlan.ts` guarda a planta fixa da Visão geral e gera
+  as capas a partir do nome da campanha.
+- **Letras**: Grenze Gotisch só em títulos a partir de 21 px, Atkinson Hyperlegible
+  Next no resto. Os arquivos ficam em `src/fonts` e não dependem de serviço externo.
+- **Superfícies** são planas: a cor separa os blocos, e a borda fica para campos e
+  botões. Sombra só no que flutua sobre a página.
 - **Acessibilidade:** botões só com ícone dizem sobre o que agem
   (`Tirar dos favoritos: Bento`); o que abre algo é `Link` ou `button`.
 

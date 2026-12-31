@@ -5,7 +5,7 @@
 .checkbox { width: 15px; height: 15px; accent-color: var(--color-accent); }
 .iconCell { display: flex; color: var(--color-accent-secondary); }
 .name { overflow: hidden; color: var(--color-text); font-size: var(--font-size-body); font-weight: var(--font-weight-semibold); text-overflow: ellipsis; white-space: nowrap; }
-.typeCell, .dateCell { overflow: hidden; color: var(--color-text-faint); font-family: var(--font-mono); font-size: var(--font-size-caption); letter-spacing: .03em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+.typeCell, .dateCell { overflow: hidden; color: var(--color-text-faint); font-size: var(--font-size-caption); text-overflow: ellipsis; white-space: nowrap; }
 .starButton { display: grid; width: 28px; height: 28px; place-items: center; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-text-faint); cursor: pointer; }
 .starButton:hover { background: var(--color-surface-active); color: var(--color-accent); }
 .starActive { color: var(--color-accent); }

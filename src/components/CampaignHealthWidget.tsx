@@ -87,7 +87,7 @@ export function CampaignHealthWidget({ campaignId, health }: { campaignId: strin
       {simulation && (
         <div className={styles.simulationSummary}>
           <strong>{simulation.official.valid ? 'Caminho oficial encontrado' : 'Caminho oficial bloqueado'}</strong>
-          <span>{simulation.official.pathsTruncated ? 'Mais de ' : ''}{plural(simulation.official.paths.length, 'caminho válido', 'caminhos válidos')} · {plural(simulation.official.deadEnds.length, 'beco sem saída', 'becos sem saída')}</span>
+          <span>{simulation.official.pathsTruncated ? 'Mais de ' : ''}{plural(simulation.official.paths.length, 'caminho válido', 'caminhos válidos')}, {plural(simulation.official.deadEnds.length, 'beco sem saída', 'becos sem saída')}</span>
           {simulation.official.paths[0] && <small>{simulation.official.paths[0].fileNames.join(' → ')}</small>}
         </div>
       )}

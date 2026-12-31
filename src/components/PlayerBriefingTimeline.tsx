@@ -15,7 +15,7 @@ export function PlayerBriefingTimeline({ briefing, timeline }: { briefing: Publi
         <article className={styles.briefing}>
           <div className={styles.heading}>
             <span className={styles.icon} aria-hidden="true"><ScrollText size={17} /></span>
-            <div><span className={styles.eyebrow}>Mensagem do Mestre</span><h2>{briefing.title}</h2></div>
+            <div><h2>{briefing.title}</h2></div>
           </div>
           <p className={styles.body}>{briefing.body}</p>
         </article>
@@ -23,7 +23,7 @@ export function PlayerBriefingTimeline({ briefing, timeline }: { briefing: Publi
 
       {timeline.length > 0 && (
         <section className={styles.timeline} aria-labelledby="public-timeline-title">
-          <div className={styles.timelineHeading}><div><span className={styles.eyebrow}>Contexto da campanha</span><h2 id="public-timeline-title">Timeline publicada</h2></div><span className={styles.timelineCount}>{timeline.length} marco{timeline.length === 1 ? '' : 's'}</span></div>
+          <div className={styles.timelineHeading}><div><h2 id="public-timeline-title">Timeline publicada</h2></div><span className={styles.timelineCount}>{timeline.length} marco{timeline.length === 1 ? '' : 's'}</span></div>
           <ol className={styles.events}>
             {timeline.map((event, index) => (
               <li key={`${event.happenedAt}-${event.title}-${index}`} className={styles.event}>

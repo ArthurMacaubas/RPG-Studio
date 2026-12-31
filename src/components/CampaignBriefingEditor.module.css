@@ -6,14 +6,14 @@
   max-width: 78ch;
   margin: 0 0 16px;
   color: var(--color-text-muted);
-  font-size: 12px;
+  font-size: var(--font-size-small);
   line-height: 1.6;
 }
 
 .loading {
   margin: 0;
   color: var(--color-text-faint);
-  font-size: 12px;
+  font-size: var(--font-size-small);
 }
 
 .form {
@@ -28,7 +28,7 @@
 
 .field span {
   color: var(--color-text-faint);
-  font-size: 11px;
+  font-size: var(--font-size-caption);
   font-weight: 600;
 }
 
@@ -41,7 +41,7 @@
   background: var(--color-canvas);
   color: var(--color-text);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--font-size-small);
   line-height: 1.55;
   resize: vertical;
 }
@@ -62,7 +62,7 @@
 
 .footer small {
   color: var(--color-text-faint);
-  font-size: 11px;
+  font-size: var(--font-size-caption);
 }
 
 .actions {

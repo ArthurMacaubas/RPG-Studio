@@ -1,10 +1,10 @@
 import type { HTMLAttributes, ReactNode } from 'react';
 import styles from './Panel.module.css';
 
-export function Panel({ title, eyebrow, action, children, className = '', ...props }: HTMLAttributes<HTMLElement> & { title?: string; eyebrow?: string; action?: ReactNode }) {
+export function Panel({ title, action, children, className = '', ...props }: HTMLAttributes<HTMLElement> & { title?: string; action?: ReactNode }) {
   return (
     <section {...props} className={`${styles.panel} ${className}`}>
-      {(title || eyebrow || action) && <header className={styles.header}>{<div>{eyebrow && <div className={styles.eyebrow}>{eyebrow}</div>}{title && <h2 className={styles.title}>{title}</h2>}</div>}{action}</header>}
+      {(title || action) && <header className={styles.header}>{title && <h2 className={styles.title}>{title}</h2>}{action}</header>}
       {children}
     </section>
   );

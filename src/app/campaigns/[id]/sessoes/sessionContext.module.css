@@ -3,9 +3,9 @@
   max-width: 1420px;
   padding: 20px 24px;
   border: 1px solid var(--color-border);
-  border-radius: 18px;
+  border-radius: var(--radius-lg);
   background: var(--panel-background);
-  box-shadow: var(--shadow-panel);
+
   color: var(--color-text);
 }
 
@@ -34,10 +34,10 @@
   align-items: center;
   gap: 6px;
   color: var(--color-accent);
-  font-size: 0.72rem;
+  font-size: var(--font-size-caption);
   font-weight: 750;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+
+
 }
 
 .heading h2 {
@@ -70,9 +70,9 @@
   align-items: center;
   gap: 6px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  background: var(--color-accent-muted);
   cursor: pointer;
   font: inherit;
   text-decoration: none;
@@ -88,7 +88,7 @@
 .secondaryButton:hover,
 .textButton:hover,
 .resourceActions a:hover {
-  background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+  background: var(--color-accent-muted);
 }
 
 .collapseButton:focus-visible,
@@ -109,7 +109,7 @@
   align-items: center;
   padding: 12px 14px;
   border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--color-well);
 }
 
@@ -127,7 +127,7 @@
   align-items: center;
   gap: 5px;
   color: var(--color-text-muted);
-  font-size: 0.8rem;
+  font-size: var(--font-size-small);
 }
 
 .continuityGrid {
@@ -142,7 +142,7 @@
   gap: 6px;
   padding: 14px;
   border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--color-well);
 }
 
@@ -155,24 +155,24 @@
 .resourceRow p,
 .contextCount {
   color: var(--color-text-muted);
-  font-size: 0.78rem;
+  font-size: var(--font-size-small);
 }
 
 .continuityCard p {
   margin: 4px 0;
-  font-size: 0.82rem;
+  font-size: var(--font-size-body);
 }
 
 .textButton {
   align-self: flex-start;
   padding: 6px 8px;
-  font-size: 0.78rem;
+  font-size: var(--font-size-small);
 }
 
 .section {
   padding: 15px;
   border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--color-well);
 }
 
@@ -196,13 +196,13 @@
 
 .sectionHeading p {
   margin: 4px 0 0;
-  font-size: 0.78rem;
+  font-size: var(--font-size-small);
 }
 
 .sectionHeading > strong {
   min-width: 24px;
   color: var(--color-accent);
-  font-size: 0.85rem;
+  font-size: var(--font-size-body);
   text-align: right;
 }
 
@@ -212,9 +212,9 @@
   place-items: center;
   width: 30px;
   height: 30px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  background: var(--color-accent-muted);
 }
 
 .planSummary {
@@ -227,19 +227,19 @@
 .summaryBlock {
   min-width: 0;
   padding: 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--color-well);
 }
 
 .summaryBlock > span {
   color: var(--color-text);
-  font-size: 0.78rem;
+  font-size: var(--font-size-small);
   font-weight: 700;
 }
 
 .summaryBlock p {
   margin: 7px 0 0;
-  font-size: 0.78rem;
+  font-size: var(--font-size-small);
 }
 
 .summaryBlock ul {
@@ -248,7 +248,7 @@
   margin: 7px 0 0;
   padding-left: 16px;
   color: var(--color-text-muted);
-  font-size: 0.78rem;
+  font-size: var(--font-size-small);
 }
 
 .summaryBlock li.done {
@@ -267,7 +267,7 @@
 .relationRow {
   min-width: 0;
   padding: 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--color-well);
 }
 
@@ -281,7 +281,7 @@
 .relationRow strong {
   overflow-wrap: anywhere;
   color: var(--color-text);
-  font-size: 0.82rem;
+  font-size: var(--font-size-body);
 }
 
 .resourceActions {
@@ -293,7 +293,7 @@
 
 .resourceActions a {
   padding: 6px 8px;
-  font-size: 0.75rem;
+  font-size: var(--font-size-small);
 }
 
 .unavailable {
@@ -301,10 +301,10 @@
   align-items: center;
   gap: 5px;
   padding: 6px 8px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--color-warning);
   background: color-mix(in srgb, var(--color-danger) 12%, transparent);
-  font-size: 0.75rem;
+  font-size: var(--font-size-small);
 }
 
 .relationRow {
@@ -319,13 +319,13 @@
 
 .relationRow span {
   color: var(--color-text-muted);
-  font-size: 0.75rem;
+  font-size: var(--font-size-small);
 }
 
 .relationRow p {
   margin: 0;
   color: var(--color-text-muted);
-  font-size: 0.76rem;
+  font-size: var(--font-size-small);
 }
 
 .emptyState {
@@ -335,7 +335,7 @@
   margin-top: 15px;
   padding: 24px;
   border: 1px dashed var(--color-border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   color: var(--color-text-muted);
   text-align: center;
 }
@@ -349,7 +349,7 @@
 .loadingCopy,
 .unavailableCopy {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: var(--font-size-small);
 }
 
 @media (max-width: 900px) {

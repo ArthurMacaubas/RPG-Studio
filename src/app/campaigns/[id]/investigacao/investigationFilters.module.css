@@ -1,7 +1,6 @@
-.panel { position: absolute; top: 12px; left: 12px; z-index: 4; display: grid; gap: 12px; width: min(274px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; padding: 15px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--color-surface-elevated) 96%, transparent); box-shadow: 0 16px 40px rgba(0,0,0,.34); color: var(--color-text); }
+.panel { position: absolute; top: 12px; left: 12px; z-index: 4; display: grid; gap: 12px; width: min(274px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; padding: 15px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-elevated); box-shadow: 0 16px 40px rgba(0,0,0,.34); color: var(--color-text); }
 .heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.eyebrow { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; color: var(--color-accent-secondary); font-family: var(--font-mono); font-size: 11px; font-weight: var(--font-weight-semibold); letter-spacing: .08em; text-transform: uppercase; }
-.heading h2 { margin: 0; font-size: var(--font-size-subheading); }
+.heading h2 { margin: 0; font-size: var(--font-size-h3); }
 .resetButton { display: grid; width: 30px; height: 30px; place-items: center; padding: 0; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: transparent; color: var(--color-text-muted); cursor: pointer; }
 .resetButton:hover, .resetButton:focus-visible { border-color: var(--color-accent); color: var(--color-accent); outline: none; }
 .summary, .caption, .layerCount, .muted, .emptyState { margin: 0; color: var(--color-text-faint); font-size: var(--font-size-caption); line-height: 1.45; }
@@ -16,17 +15,17 @@
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { position: relative; cursor: pointer; }
 .chip input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.chip span { display: block; padding: 4px 7px; border: 1px solid var(--color-border); border-radius: 999px; color: var(--color-text-muted); font-size: 11px; }
+.chip span { display: block; padding: 4px 7px; border: 1px solid var(--color-border); border-radius: 999px; color: var(--color-text-muted); font-size: var(--font-size-caption); }
 .chipActive span { background: var(--color-accent-muted); color: var(--color-text); }
 .details { border-top: 1px solid var(--color-border); padding-top: 10px; }
 .details summary { color: var(--color-text-muted); cursor: pointer; font-size: var(--font-size-caption); font-weight: var(--font-weight-semibold); }
 .details summary:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
 .details > .fieldsGrid { margin-top: 9px; }
 .layers { display: grid; gap: 7px; }
-.layer { display: grid; grid-template-columns: 14px 10px 1fr; align-items: center; gap: 7px; cursor: pointer; }
+.layer { display: grid; grid-template-columns: 18px 10px 1fr; align-items: center; gap: 7px; cursor: pointer; }
 .layer > span:last-child { display: grid; gap: 1px; }
 .layer strong { color: var(--color-text-muted); font-size: var(--font-size-caption); }
-.layer small { color: var(--color-text-faint); font-size: 11px; }
+.layer small { color: var(--color-text-faint); font-size: var(--font-size-caption); }
 .swatch { width: 9px; height: 9px; border-radius: 50%; }
 .fileSwatch { background: var(--color-accent-secondary); }
 .relationshipSwatch { background: var(--color-accent); }
@@ -42,18 +41,24 @@
 .results { display: grid; gap: 9px; padding-top: 10px; border-top: 1px solid var(--color-border); }
 .resultsHeading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .resultsHeading h3 { margin: 0; color: var(--color-text); font-size: var(--font-size-caption); }
-.resultsHeading span { color: var(--color-text-faint); font-size: 11px; }
+.resultsHeading span { color: var(--color-text-faint); font-size: var(--font-size-caption); }
 .resultsScope { flex: 0 0 auto; padding: 3px 6px; border: 1px solid var(--color-border); border-radius: 999px; color: var(--color-text-muted) !important; }
 .resultList { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .resultItem { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-background); }
 .resultItem > div:first-child { min-width: 0; display: grid; gap: 2px; }
-.resultItem strong { overflow: hidden; color: var(--color-text); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-.resultItem small { color: var(--color-text-faint); font-size: 11px; }
+.resultItem strong { overflow: hidden; color: var(--color-text); font-size: var(--font-size-caption); text-overflow: ellipsis; white-space: nowrap; }
+.resultItem small { color: var(--color-text-faint); font-size: var(--font-size-caption); }
 .resultActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
-.resultActions button, .emptyAction { padding: 4px 6px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-accent-secondary); font: inherit; font-size: 11px; font-weight: var(--font-weight-semibold); cursor: pointer; }
+.resultActions button, .emptyAction { padding: 4px 6px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-accent-secondary); font: inherit; font-size: var(--font-size-caption); font-weight: var(--font-weight-semibold); cursor: pointer; }
 .resultActions button:hover, .resultActions button:focus-visible, .emptyAction:hover, .emptyAction:focus-visible { border-color: var(--color-accent); outline: 2px solid var(--color-accent-muted); outline-offset: 1px; }
 .emptyState { display: grid; gap: 6px; padding: 8px; border: 1px dashed var(--color-border); border-radius: var(--radius-sm); }
 .emptyState strong { color: var(--color-text); font-size: var(--font-size-caption); }
 .emptyAction { justify-self: start; }
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 @media (max-width: 480px) { .resultItem { align-items: flex-start; flex-direction: column; } .resultActions { justify-content: flex-start; } }
+
+.searchField { position: relative; }
+.searchField svg { position: absolute; top: 50%; left: 10px; transform: translateY(-50%); }
+.searchField input { padding-left: 32px; }
+.checkbox + .checkbox { margin-top: 6px; }
+.fieldsGrid + .checkbox { margin-top: 10px; }

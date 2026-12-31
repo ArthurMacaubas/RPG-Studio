@@ -1,24 +1,23 @@
-.page { position: relative; display: grid; min-height: 100vh; place-items: center; overflow: hidden; padding: 32px 18px; background: radial-gradient(circle at 14% 8%, color-mix(in srgb, var(--color-accent-secondary) 14%, transparent), transparent 26rem), radial-gradient(circle at 90% 90%, color-mix(in srgb, var(--color-accent) 10%, transparent), transparent 24rem); }
-.form { width: min(100%, 620px); padding: clamp(26px, 5vw, 46px); border: 1px solid var(--color-border); border-radius: var(--radius-xl); background: var(--panel-background); box-shadow: var(--shadow-float); }
-.title { font-size: clamp(2rem, 5vw, 3rem); line-height: 1; }
-.subtitle { margin: 12px 0 28px; color: var(--color-text-muted); font-size: 13px; line-height: 1.6; }
-.field { margin-bottom: 19px; }
-.label { display: block; margin-bottom: 8px; color: var(--color-text-muted); font-size: .75rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
-.input, .textarea { width: 100%; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font-family: var(--font-body); font-size: 13.5px; outline: none; transition: border-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out); }
-.input { min-height: 46px; padding: 0 13px; }
-.textarea { min-height: 100px; padding: 12px 13px; resize: vertical; }
-.input:hover, .textarea:hover { border-color: var(--color-border-strong); }
-.input:focus, .textarea:focus { border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-accent-muted); }
-.systemGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
-.systemOption { display: grid; min-height: 72px; place-items: center; padding: 10px 8px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text-muted); font-size: 11px; font-weight: 700; text-align: center; cursor: pointer; transition: transform 160ms var(--ease-out), border-color 160ms var(--ease-out), background 160ms var(--ease-out), color 160ms var(--ease-out); }
-.systemOption:hover { border-color: var(--color-border-strong); color: var(--color-text); transform: translateY(-2px); }
-.systemOptionActive { border-color: color-mix(in srgb, var(--color-accent) 56%, transparent); background: var(--color-accent-muted); color: var(--color-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 8%, transparent); }
-.error { margin-bottom: 14px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--color-danger) 36%, transparent); border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-danger) 10%, transparent); color: var(--color-danger); font-size: 12.5px; }
-.actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
-.cancelButton, .submitButton { min-height: 42px; padding: 0 16px; border-radius: var(--radius-md); font-size: 12px; font-weight: 800; cursor: pointer; }
-.cancelButton { border: 1px solid var(--color-border); background: transparent; color: var(--color-text-muted); }
-.cancelButton:hover { border-color: var(--color-border-strong); color: var(--color-text); }
-.submitButton { border: 1px solid color-mix(in srgb, var(--color-accent) 44%, transparent); background: var(--color-accent); color: var(--color-on-accent); }
-.submitButton:hover:not(:disabled) { background: var(--color-accent-hover); transform: translateY(-1px); }
-.submitButton:disabled { cursor: not-allowed; opacity: .6; }
-@media (max-width: 480px) { .form { padding: 24px 18px; } .systemGrid { grid-template-columns: 1fr; } .systemOption { min-height: 48px; } .actions { flex-direction: column-reverse; } .cancelButton, .submitButton { width: 100%; } }
+.page { display: grid; width: min(100%, 1280px); grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: start; gap: clamp(28px, 5vw, 72px); margin: 0 auto; padding: clamp(28px, 4vw, 56px) clamp(16px, 2.4vw, 32px) 80px; }
+.title { font-size: clamp(2.5rem, 5vw, 3.75rem); }
+.subtitle { margin: var(--space-3) 0 var(--space-8); color: var(--color-text-muted); font-size: 1.0625rem; }
+.preview { position: sticky; top: 92px; margin: 0; }
+.preview svg { height: auto; aspect-ratio: 5 / 4; border-radius: var(--radius-lg); }
+.preview figcaption { margin-top: var(--space-3); color: var(--color-text-muted); }
+.preview strong { display: block; overflow-wrap: anywhere; color: var(--color-text); font-family: var(--font-display); font-size: 2rem; font-weight: 600; line-height: 1.05; }
+.field { margin: 0 0 var(--space-5); padding: 0; border: 0; }
+.label { display: block; margin-bottom: 6px; padding: 0; font-weight: var(--font-weight-semibold); }
+.input, .textarea { width: 100%; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font-size: 1rem; }
+.input { min-height: 50px; padding: 0 14px; }
+.textarea { min-height: 120px; padding: 12px 14px; resize: vertical; }
+.input:focus, .textarea:focus { border-color: var(--color-accent); outline: 2px solid var(--color-accent); outline-offset: 0; }
+.systemGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
+.systemOption { position: relative; display: grid; min-height: 56px; place-items: center; padding: 10px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); font-weight: var(--font-weight-semibold); text-align: center; line-height: 1.2; cursor: pointer; }
+.systemOption input { position: absolute; opacity: 0; }
+.systemOption:hover { background: var(--color-surface-hover); }
+.systemOption:has(:checked) { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); }
+.systemOption:has(:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+.error { margin-bottom: var(--space-4); padding: 12px 14px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-danger) 14%, transparent); color: var(--color-danger); }
+.actions { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-8); }
+@media (max-width: 860px) { .page { grid-template-columns: 1fr; } .preview { position: static; order: -1; } .preview svg { aspect-ratio: 5 / 2; } }
+@media (max-width: 480px) { .systemGrid { grid-template-columns: 1fr; } .actions { flex-direction: column; align-items: stretch; } }

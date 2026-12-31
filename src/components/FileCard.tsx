@@ -30,18 +30,16 @@ export function FileCard({ file, selected, onOpen, onSelectToggle, onToggleFavor
       onDragStart={(e) => e.dataTransfer.setData('text/file-id', file.id)}
     >
       <div className={styles.topRow}>
-        <input
-          type="checkbox"
-          aria-label={`Selecionar ${file.name}`}
-          className={styles.checkbox}
-          checked={selected}
-          onClick={(e) => e.stopPropagation()}
-          onChange={(e) => onSelectToggle(e as unknown as React.MouseEvent)}
-        />
-        <div className={styles.iconBadge}>
-          <FileTypeIcon type={file.type} size={15} />
-        </div>
+        <span className={styles.typeLabel}><FileTypeIcon type={file.type} size={18} />{FILE_TYPE_LABELS[file.type]}</span>
         <div className={styles.actions}>
+          <input
+            type="checkbox"
+            aria-label={`Selecionar ${file.name}`}
+            className={styles.checkbox}
+            checked={selected}
+            onClick={(e) => e.stopPropagation()}
+            onChange={(e) => onSelectToggle(e as unknown as React.MouseEvent)}
+          />
           <button
             className={`${styles.iconButton} ${file.isFavorite ? styles.iconButtonActive : ''}`}
             onClick={(e) => {
@@ -51,7 +49,7 @@ export function FileCard({ file, selected, onOpen, onSelectToggle, onToggleFavor
             aria-label={`${file.isFavorite ? 'Tirar dos favoritos' : 'Favoritar'}: ${file.name}`}
             aria-pressed={file.isFavorite}
           >
-            <Star size={14} fill={file.isFavorite ? 'currentColor' : 'none'} />
+            <Star size={16} fill={file.isFavorite ? 'currentColor' : 'none'} />
           </button>
           <button
             className={styles.iconButton}
@@ -62,7 +60,7 @@ export function FileCard({ file, selected, onOpen, onSelectToggle, onToggleFavor
             aria-label={`Mais ações para ${file.name}`}
             aria-haspopup="menu"
           >
-            <MoreHorizontal size={14} />
+            <MoreHorizontal size={16} />
           </button>
         </div>
       </div>
@@ -72,16 +70,11 @@ export function FileCard({ file, selected, onOpen, onSelectToggle, onToggleFavor
         {file.description && <div className={styles.description}>{file.description}</div>}
       </div>
 
-      <div className={styles.footer}>
-        <span className={styles.typeLabel}>{FILE_TYPE_LABELS[file.type]}</span>
-        {file.tags && file.tags.length > 0 && (
-          <div className={styles.tags}>
-            {file.tags.slice(0, 2).map(({ tag }) => (
-              <TagChip key={tag.id} tag={tag} />
-            ))}
-          </div>
-        )}
-      </div>
+      {file.tags && file.tags.length > 0 && (
+        <div className={styles.tags}>
+          {file.tags.slice(0, 2).map(({ tag }) => <TagChip key={tag.id} tag={tag} />)}
+        </div>
+      )}
     </div>
   );
 }

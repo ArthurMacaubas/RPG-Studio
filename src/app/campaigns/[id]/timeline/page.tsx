@@ -58,12 +58,10 @@ export default function TimelinePage() {
         <EmptyState title="Nenhum evento ainda" description="Registre os marcos da história para montar a linha do tempo." />
       ) : (
         <div className={styles.track}>
-          <div className={styles.trackLine} />
           {events.map((event) => (
             <div key={event.id} className={styles.eventRow}>
-              <span className={styles.eventDot} />
+              <div className={styles.eventDate}>{formatCalendarDate(event.happenedAt)}</div>
               <div className={styles.eventCard}>
-                <div className={styles.eventDate}>{formatCalendarDate(event.happenedAt)}</div>
                 <div className={styles.eventTitleRow}>
                   <span className={styles.eventTitle}>{event.title}</span>
                   <div className={styles.eventActions}>

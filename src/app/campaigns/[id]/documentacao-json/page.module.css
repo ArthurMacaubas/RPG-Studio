@@ -6,7 +6,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   color: var(--color-text-muted);
-  font-size: 12px;
+  font-size: var(--font-size-small);
   padding: 9px 12px;
   text-decoration: none;
   white-space: nowrap;
@@ -19,20 +19,19 @@
 
 .panel {
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   margin-bottom: 16px;
   padding: 21px 23px;
 }
 
 .panel h2 {
-  font-size: 14px;
+  font-size: var(--font-size-body);
   margin: 0 0 10px;
 }
 
 .panel p {
   color: var(--color-text-muted);
-  font-size: 12.5px;
+  font-size: var(--font-size-small);
   line-height: 1.65;
   margin: 8px 0;
 }
@@ -42,7 +41,7 @@
   border-radius: 4px;
   color: var(--color-accent);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
+  font-size: var(--font-size-caption);
   padding: 2px 4px;
 }
 
@@ -63,7 +62,7 @@
 
 .fieldGrid span {
   color: var(--color-text-muted);
-  font-size: 11.5px;
+  font-size: var(--font-size-caption);
   line-height: 1.45;
 }
 
@@ -72,7 +71,7 @@
   border-radius: var(--radius-md);
   color: var(--color-text);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
+  font-size: var(--font-size-caption);
   line-height: 1.55;
   margin: 0;
   max-height: 580px;

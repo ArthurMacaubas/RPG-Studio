@@ -201,6 +201,7 @@ export function FileExplorer({ campaignId, scope, fixedType, title }: FileExplor
     <div className={styles.page}>
       <PageHeader title={title} actions={scope === 'active' && <Button icon={<Plus size={15} />} onClick={() => setShowNewModal(true)}>{fixedType ? 'Novo mapa' : 'Novo arquivo'}</Button>} />
 
+      <div className={fixedType ? undefined : styles.split}>
       {!fixedType && (
         <div className={styles.typeRow} role="group" aria-label="Filtrar por tipo">
           <button type="button" className={`${styles.typeChip} ${!activeType ? styles.typeChipActive : ''}`} aria-pressed={!activeType} onClick={() => selectType()}>Todos</button>
@@ -219,6 +220,7 @@ export function FileExplorer({ campaignId, scope, fixedType, title }: FileExplor
         </div>
       )}
 
+      <div className={styles.results}>
       <div className={styles.toolbar}>
         <div className={styles.searchWrap}>
           <Search size={14} className={styles.searchIcon} />
@@ -356,6 +358,9 @@ export function FileExplorer({ campaignId, scope, fixedType, title }: FileExplor
           ))}
         </div>
       )}
+
+      </div>
+      </div>
 
       {menu && <ContextMenu x={menu.x} y={menu.y} actions={contextActionsFor(menu.file)} onClose={() => setMenu(null)} />}
 
