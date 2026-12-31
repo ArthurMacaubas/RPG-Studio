@@ -1,7 +1,8 @@
 'use client';
 
 import { X } from 'lucide-react';
-import { useEffect, useId, useRef } from 'react';
+import { useId } from 'react';
+import { useDialog } from '@/hooks/useDialog';
 import styles from './Modal.module.css';
 
 interface ModalProps {
@@ -15,21 +16,7 @@ interface ModalProps {
 export function Modal({ title, description, size = 'md', onClose, children }: ModalProps) {
   const titleId = useId();
   const descriptionId = useId();
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const close = useRef(onClose);
-  close.current = onClose;
-
-  useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
-    if (!dialogRef.current?.contains(previous)) dialogRef.current?.focus();
-    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') close.current(); };
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-      if (previous?.isConnected) previous.focus();
-    };
-  }, []);
-
+  const dialogRef = useDialog<HTMLDivElement>(true, onClose);
   return (
     <div className={styles.overlay} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={dialogRef} tabIndex={-1} className={`${styles.dialog} ${styles[size]}`} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={description ? descriptionId : undefined}>

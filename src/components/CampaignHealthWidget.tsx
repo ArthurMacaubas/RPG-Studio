@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { campaignHealthApi } from '@/lib/api';
 import type { CampaignHealth } from '@/types';
+import { plural } from '@/lib/plural';
 import styles from './CampaignHealthWidget.module.css';
 
 const RADIUS = 32;
@@ -86,7 +87,7 @@ export function CampaignHealthWidget({ campaignId, health }: { campaignId: strin
       {simulation && (
         <div className={styles.simulationSummary}>
           <strong>{simulation.official.valid ? 'Caminho oficial encontrado' : 'Caminho oficial bloqueado'}</strong>
-          <span>{simulation.official.paths.length} caminho(s) válido(s) · {simulation.official.deadEnds.length} beco(s) sem saída</span>
+          <span>{plural(simulation.official.paths.length, 'caminho válido', 'caminhos válidos')} · {plural(simulation.official.deadEnds.length, 'beco sem saída', 'becos sem saída')}</span>
           {simulation.official.paths[0] && <small>{simulation.official.paths[0].fileNames.join(' → ')}</small>}
         </div>
       )}

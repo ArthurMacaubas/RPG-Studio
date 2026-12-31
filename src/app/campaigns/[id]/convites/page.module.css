@@ -20,7 +20,7 @@
 .invite strong { overflow-wrap: anywhere; display: block; font-size: 13px; }
 .invite span { display: block; margin-top: 5px; color: var(--color-text-faint); font-size: .78rem; }
 .row { display: flex; align-items: center; gap: 12px; }
-.status { display: inline-block; margin: 0 !important; padding: 5px 8px; border-radius: 7px; font-size: .65rem !important; font-weight: 800; letter-spacing: .06em; }
+.status { display: inline-block; margin: 0 !important; padding: 5px 8px; border-radius: 7px; font-size: .6875rem !important; font-weight: 800; letter-spacing: .06em; }
 .pending { background: color-mix(in srgb, var(--color-warning) 14%, transparent); color: var(--color-warning); }
 .accepted { background: color-mix(in srgb, var(--color-success) 14%, transparent); color: var(--color-success); }
 .expired, .revoked { background: color-mix(in srgb, var(--color-text-faint) 10%, transparent); color: var(--color-text-faint); }
@@ -28,11 +28,11 @@
 .dangerButton:hover { color: var(--color-danger); }
 @media (max-width: 720px) { .form { grid-template-columns: 1fr; } .invite { align-items: flex-start; flex-direction: column; gap: 12px; } .row { width: 100%; justify-content: space-between; } }
 
-.sectionCount { display: inline-grid; min-width: 22px; height: 22px; margin-left: 5px; place-items: center; border-radius: 50%; background: var(--color-accent-secondary-muted); color: var(--color-accent-secondary); font-family: var(--font-mono); font-size: 10px; vertical-align: middle; }
+.sectionCount { display: inline-grid; min-width: 22px; height: 22px; margin-left: 5px; place-items: center; border-radius: 50%; background: var(--color-accent-secondary-muted); color: var(--color-accent-secondary); font-family: var(--font-mono); font-size: 11px; vertical-align: middle; }
 .member { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--color-border); }
 .member:last-child { border-bottom: 0; }
 .memberActions { display: flex; align-items: center; gap: 12px; }
-.audienceLabel { display: flex; align-items: center; gap: 7px; color: var(--color-text-faint); font-size: .67rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.audienceLabel { display: flex; align-items: center; gap: 7px; color: var(--color-text-faint); font-size: .6875rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
 .audienceLabel select { min-height: 30px; border: 1px solid var(--color-border); border-radius: 7px; background: var(--color-surface); color: var(--color-text); font: inherit; padding: 0 7px; }
 .memberInfo { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .memberInfo > div:last-child { min-width: 0; }

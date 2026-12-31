@@ -51,7 +51,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   padding: 8px 4px;
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--color-text-muted);
   cursor: pointer;
   background: var(--color-canvas);

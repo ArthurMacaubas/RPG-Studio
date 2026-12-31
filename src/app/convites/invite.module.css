@@ -6,7 +6,7 @@
 .description { position: relative; margin: 17px 0 30px; color: var(--color-text-muted); line-height: 1.7; }
 .details { position: relative; display: grid; gap: 10px; margin: 0 0 28px; }
 .details div { padding: 14px 16px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-well); }
-.details dt { color: var(--color-text-faint); font-family: var(--font-mono); font-size: .67rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.details dt { color: var(--color-text-faint); font-family: var(--font-mono); font-size: .6875rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
 .details dd { margin: 5px 0 0; color: var(--color-text); font-size: 13px; }
 .notice { position: relative; padding: 16px; border: 1px solid color-mix(in srgb, var(--color-accent-secondary) 24%, transparent); border-radius: var(--radius-md); background: var(--color-accent-secondary-muted); color: var(--color-text-muted); line-height: 1.6; }
 .actions { position: relative; display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }

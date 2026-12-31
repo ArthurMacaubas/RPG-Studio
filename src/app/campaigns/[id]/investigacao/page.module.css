@@ -14,11 +14,11 @@
 .edgeHitArea { pointer-events: stroke; cursor: pointer; }
 .edgeLine { pointer-events: stroke; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: .86; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .38)); transition: opacity var(--transition-fast), stroke-width var(--transition-fast); }
 .edgeLine:hover { stroke-width: 5; opacity: 1; }
-.edgeLabel { fill: var(--color-text); font-family: var(--font-mono); font-size: 10px; font-weight: var(--font-weight-semibold); letter-spacing: .02em; paint-order: stroke; pointer-events: none; stroke: var(--color-board); stroke-width: 4px; stroke-linejoin: round; }
+.edgeLabel { fill: var(--color-text); font-family: var(--font-mono); font-size: 11px; font-weight: var(--font-weight-semibold); letter-spacing: .02em; paint-order: stroke; pointer-events: none; stroke: var(--color-board); stroke-width: 4px; stroke-linejoin: round; }
 .officialRelationship { pointer-events: visiblePainted; cursor: pointer; outline: none; }
 .officialRelationshipHitArea { pointer-events: stroke; cursor: pointer; }
 .officialRelationshipLine { pointer-events: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; opacity: .9; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .3)); transition: opacity var(--transition-fast), stroke-width var(--transition-fast); }
-.officialRelationshipLabel { pointer-events: none; font-family: var(--font-mono); font-size: 10px; font-weight: var(--font-weight-semibold); letter-spacing: .02em; paint-order: stroke; stroke: var(--color-board); stroke-width: 4px; stroke-linejoin: round; }
+.officialRelationshipLabel { pointer-events: none; font-family: var(--font-mono); font-size: 11px; font-weight: var(--font-weight-semibold); letter-spacing: .02em; paint-order: stroke; stroke: var(--color-board); stroke-width: 4px; stroke-linejoin: round; }
 .officialRelationship:hover .officialRelationshipLine, .officialRelationship:focus-visible .officialRelationshipLine, .officialRelationshipSelected .officialRelationshipLine { stroke-width: 4; opacity: 1; }
 .officialRelationship:focus-visible { outline: none; }
 .officialRelationship:focus-visible .officialRelationshipLabel { stroke: var(--color-accent); stroke-width: 5px; }
@@ -29,7 +29,7 @@
 .nodeHighlighted { border-color: var(--color-accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-accent) 28%, transparent), 0 0 24px color-mix(in srgb, var(--color-accent) 42%, transparent), 0 10px 26px rgba(0,0,0,.34); }
 .nodeHeader { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; color: var(--color-accent-secondary); }
 .nodeName { overflow: hidden; color: var(--color-text); font-size: var(--font-size-small); font-weight: var(--font-weight-semibold); text-overflow: ellipsis; white-space: nowrap; }
-.nodeType { color: var(--color-text-faint); font-family: var(--font-mono); font-size: 8px; font-weight: var(--font-weight-semibold); letter-spacing: .06em; text-transform: uppercase; }
+.nodeType { color: var(--color-text-faint); font-family: var(--font-mono); font-size: 11px; font-weight: var(--font-weight-semibold); letter-spacing: .06em; text-transform: uppercase; }
 .nodeRemove { position: absolute; top: -7px; right: -7px; display: none; width: 19px; height: 19px; place-items: center; padding: 0; border: 1px solid rgba(255,255,255,.2); border-radius: 50%; background: var(--color-danger); color: var(--color-on-accent); cursor: pointer; }
 .node:hover .nodeRemove, .node:focus-within .nodeRemove { display: grid; }
 .emptyHint { position: absolute; top: 50%; left: 50%; max-width: 290px; padding: var(--space-4); border: 1px dashed var(--color-border-strong); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--color-surface) 88%, transparent); color: var(--color-text-muted); font-size: var(--font-size-small); line-height: 1.55; text-align: center; pointer-events: none; transform: translate(-50%, -50%); }
@@ -65,7 +65,7 @@
 .edgeDeleteButton, .edgeCloseButton { min-height: 32px; padding: 0 10px; border-radius: var(--radius-sm); font-size: var(--font-size-caption); font-weight: var(--font-weight-semibold); cursor: pointer; }
 .edgeDeleteButton { border: 1px solid color-mix(in srgb, var(--color-danger) 35%, transparent); background: color-mix(in srgb, var(--color-danger) 10%, transparent); color: var(--color-danger); }
 .edgeCloseButton { border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text-muted); }
-.edgeKeyboardHint { margin-left: auto; color: var(--color-text-faint); font-family: var(--font-mono); font-size: 8px; font-weight: var(--font-weight-regular); }
+.edgeKeyboardHint { margin-left: auto; color: var(--color-text-faint); font-family: var(--font-mono); font-size: 11px; font-weight: var(--font-weight-regular); }
 .edgePanelLabel output { float: right; color: var(--color-accent); font-family: var(--font-mono); }
 .edgeRange { width: 100%; accent-color: var(--color-accent); }
 .node:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
@@ -75,13 +75,13 @@
 
 .boardGroup { position: absolute; z-index: 0; box-sizing: border-box; padding: 10px; border: 1px solid; border-radius: var(--radius-lg); background: color-mix(in srgb, currentColor 10%, transparent); pointer-events: none; }
 .boardGroup strong { display: block; overflow: hidden; max-width: 100%; color: var(--color-text); font-size: var(--font-size-small); text-overflow: ellipsis; white-space: nowrap; }
-.boardGroup small { color: var(--color-text-faint); font-size: 10px; }
+.boardGroup small { color: var(--color-text-faint); font-size: 11px; }
 .boardPin { position: absolute; z-index: 2; display: grid; width: 22px; height: 22px; place-items: center; border: 2px solid var(--color-board); border-radius: 50% 50% 50% 0; box-shadow: 0 5px 14px rgba(0,0,0,.32); color: #171515; transform: rotate(-45deg); }
 .boardPin span { font-size: 11px; transform: rotate(45deg); }
 .annotationsPanel { position: absolute; top: var(--space-4); right: var(--space-4); bottom: var(--space-4); z-index: 5; width: min(320px, calc(100% - 32px)); overflow: auto; border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--color-surface-elevated) 96%, transparent); box-shadow: var(--shadow-float); backdrop-filter: blur(12px); }
 .annotationsHeader { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); padding: var(--space-4); border-bottom: 1px solid var(--color-border-subtle); }
 .annotationsHeader h2 { margin: 0; color: var(--color-text); font-size: var(--font-size-h3); }
-.annotationsEyebrow { display: inline-flex; align-items: center; gap: 5px; margin: 0 0 5px; color: var(--color-accent-secondary); font-family: var(--font-mono); font-size: 9px; font-weight: var(--font-weight-semibold); letter-spacing: .09em; text-transform: uppercase; }
+.annotationsEyebrow { display: inline-flex; align-items: center; gap: 5px; margin: 0 0 5px; color: var(--color-accent-secondary); font-family: var(--font-mono); font-size: 11px; font-weight: var(--font-weight-semibold); letter-spacing: .09em; text-transform: uppercase; }
 .annotationsCount { display: grid; min-width: 24px; height: 24px; place-items: center; border-radius: 50%; background: var(--color-accent-muted); color: var(--color-accent); font-family: var(--font-mono); font-size: var(--font-size-caption); }
 .annotationsIntro, .annotationsEmpty, .annotationsError { margin: 0; padding: var(--space-3) var(--space-4); color: var(--color-text-faint); font-size: var(--font-size-caption); line-height: 1.5; }
 .annotationsError { color: var(--color-danger); }
@@ -100,17 +100,17 @@
 .annotationPrimaryButton:hover, .annotationActions button:hover { border-color: var(--color-accent); color: var(--color-text); }
 .annotationPrimaryButton:disabled, .annotationActions button:disabled { cursor: not-allowed; opacity: .55; }
 .annotationNodes { display: grid; gap: 5px; max-height: 120px; margin: 0 0 10px; padding: 8px; overflow: auto; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-sm); }
-.annotationNodes legend { padding: 0 4px; color: var(--color-text-faint); font-size: 10px; }
-.annotationNodes label { display: flex; grid-template-columns: none; align-items: center; gap: 6px; margin: 0; font-size: 10px; font-weight: var(--font-weight-regular); }
+.annotationNodes legend { padding: 0 4px; color: var(--color-text-faint); font-size: 11px; }
+.annotationNodes label { display: flex; grid-template-columns: none; align-items: center; gap: 6px; margin: 0; font-size: 11px; font-weight: var(--font-weight-regular); }
 .annotationNodes input { width: auto; min-height: auto; }
-.annotationNodes p { margin: 0; color: var(--color-text-faint); font-size: 10px; }
+.annotationNodes p { margin: 0; color: var(--color-text-faint); font-size: 11px; }
 .annotationList { border-bottom: 0; }
 .annotationCard { display: grid; gap: 6px; margin-bottom: 8px; padding: 9px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-surface) 72%, transparent); }
 .annotationCard:last-child { margin-bottom: 0; }
 .annotationCardTitle { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--color-text); }
 .annotationCardTitle strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .annotationCardTitle button { display: grid; width: 24px; height: 24px; place-items: center; margin-left: auto; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text-muted); cursor: pointer; }
-.annotationCard small { color: var(--color-text-faint); font-size: 10px; }
+.annotationCard small { color: var(--color-text-faint); font-size: 11px; }
 .pinMark { flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; }
 .groupMark { flex: 0 0 auto; width: 10px; height: 10px; border: 2px solid; border-radius: 3px; }
 .annotationActions { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -122,7 +122,7 @@
 .viewsPanel { position: absolute; top: var(--space-4); right: var(--space-4); z-index: 15; display: grid; width: min(390px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto; border: 1px solid color-mix(in srgb, var(--color-accent) 58%, var(--color-border-strong)); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--color-surface-elevated) 97%, transparent); box-shadow: var(--shadow-float); backdrop-filter: blur(12px); }
 .viewsHeading { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); padding: var(--space-4); border-bottom: 1px solid var(--color-border-subtle); }
 .viewsHeading h2 { margin: 0; color: var(--color-text); font-size: var(--font-size-h3); }
-.viewsHeading .eyebrow { display: inline-flex; align-items: center; gap: 5px; margin: 0 0 5px; color: var(--color-accent-secondary); font-family: var(--font-mono); font-size: 9px; font-weight: var(--font-weight-semibold); letter-spacing: .09em; text-transform: uppercase; }
+.viewsHeading .eyebrow { display: inline-flex; align-items: center; gap: 5px; margin: 0 0 5px; color: var(--color-accent-secondary); font-family: var(--font-mono); font-size: 11px; font-weight: var(--font-weight-semibold); letter-spacing: .09em; text-transform: uppercase; }
 .viewsCount { display: grid; min-width: 25px; height: 25px; place-items: center; border-radius: 50%; background: var(--color-accent-muted); color: var(--color-accent); font-family: var(--font-mono); font-size: var(--font-size-caption); }
 .viewsIntro, .viewsEmpty, .viewsCaption, .viewsWarning { margin: 0; padding: var(--space-3) var(--space-4); color: var(--color-text-faint); font-size: var(--font-size-caption); line-height: 1.5; }
 .viewsWarning { margin: var(--space-3) var(--space-4) 0; padding: var(--space-2) var(--space-3); border-left: 3px solid var(--color-accent); color: var(--color-text-muted); background: var(--color-accent-muted); }
@@ -151,7 +151,7 @@
 .layoutPathsPanel { position: absolute; top: var(--space-4); right: var(--space-4); z-index: 18; display: grid; width: min(420px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto; border: 1px solid color-mix(in srgb, var(--color-accent-secondary) 62%, var(--color-border-strong)); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--color-surface-elevated) 97%, transparent); box-shadow: var(--shadow-float); backdrop-filter: blur(12px); }
 .layoutPathsHeading { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); padding: var(--space-4); border-bottom: 1px solid var(--color-border-subtle); }
 .layoutPathsHeading h2 { margin: 0; color: var(--color-text); font-size: var(--font-size-h3); }
-.layoutPathsEyebrow { margin: 0 0 5px; color: var(--color-accent-secondary); font-family: var(--font-mono); font-size: 9px; font-weight: var(--font-weight-semibold); letter-spacing: .09em; text-transform: uppercase; }
+.layoutPathsEyebrow { margin: 0 0 5px; color: var(--color-accent-secondary); font-family: var(--font-mono); font-size: 11px; font-weight: var(--font-weight-semibold); letter-spacing: .09em; text-transform: uppercase; }
 .layoutPathsClose { display: grid; width: 28px; height: 28px; place-items: center; padding: 0; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text-muted); font-size: 18px; cursor: pointer; }
 .layoutPathsClose:focus-visible, .layoutField select:focus-visible, .layoutPrimaryButton:focus-visible, .layoutActions button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 .layoutSection { display: grid; gap: 9px; padding: var(--space-4); border-bottom: 1px solid var(--color-border-subtle); }
@@ -159,7 +159,7 @@
 .layoutSectionTitle { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .layoutSectionTitle h3 { margin: 0; color: var(--color-text); font-size: var(--font-size-body); }
 .layoutSectionTitle p { margin: 4px 0 0; color: var(--color-text-faint); font-size: var(--font-size-caption); line-height: 1.45; }
-.layoutBadge { flex: 0 0 auto; padding: 3px 7px; border-radius: 999px; background: var(--color-accent-muted); color: var(--color-accent); font-family: var(--font-mono); font-size: 10px; }
+.layoutBadge { flex: 0 0 auto; padding: 3px 7px; border-radius: 999px; background: var(--color-accent-muted); color: var(--color-accent); font-family: var(--font-mono); font-size: 11px; }
 .layoutPrimaryButton, .layoutActions button { display: inline-flex; min-height: 32px; align-items: center; justify-content: center; gap: 5px; padding: 0 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text-muted); font-size: var(--font-size-caption); font-weight: var(--font-weight-semibold); cursor: pointer; }
 .layoutPrimaryButton { border-color: var(--color-accent); background: var(--color-accent-muted); color: var(--color-accent); }
 .layoutPrimaryButton:disabled, .layoutActions button:disabled { cursor: not-allowed; opacity: .5; }
@@ -171,14 +171,14 @@
 .layoutError { margin: 0; color: var(--color-danger); font-size: var(--font-size-caption); line-height: 1.4; }
 .layoutField { display: grid; gap: 5px; color: var(--color-text-muted); font-size: var(--font-size-caption); font-weight: var(--font-weight-semibold); }
 .layoutField select { width: 100%; min-height: 32px; padding: 6px 8px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text); font: inherit; font-size: var(--font-size-small); }
-.pathLegend { display: flex; flex-wrap: wrap; gap: 8px; color: var(--color-text-faint); font-size: 10px; }
+.pathLegend { display: flex; flex-wrap: wrap; gap: 8px; color: var(--color-text-faint); font-size: 11px; }
 .pathLegendOfficial::before, .pathLegendEvidence::before { display: inline-block; width: 16px; height: 3px; margin: 0 5px 2px 0; content: ''; vertical-align: middle; }
 .pathLegendOfficial::before { background: var(--color-accent-secondary); }
 .pathLegendEvidence::before { background: var(--color-accent); border-top: 2px dashed var(--color-accent); }
 .pathCard { display: grid; gap: 4px; padding-top: 7px; border-top: 1px solid var(--color-border-subtle); }
 .pathCard > strong { color: var(--color-text-muted); font-size: var(--font-size-caption); }
 .pathCard > span { color: var(--color-text); font-size: var(--font-size-caption); line-height: 1.4; }
-.pathCard ul { display: grid; gap: 3px; margin: 0; padding-left: 16px; color: var(--color-text-faint); font-size: 10px; }
+.pathCard ul { display: grid; gap: 3px; margin: 0; padding-left: 16px; color: var(--color-text-faint); font-size: 11px; }
 .pathItemOfficial::marker { color: var(--color-accent-secondary); }
 .pathItemEvidence::marker { color: var(--color-accent); }
 .pathSegmentOfficial, .pathSegmentEvidence { pointer-events: none; }
@@ -186,7 +186,7 @@
 .pathSegmentOfficial .pathSegmentLine { stroke: var(--color-accent-secondary); stroke-dasharray: 2 7; }
 .pathSegmentEvidence .pathSegmentLine { stroke: var(--color-accent); stroke-dasharray: 12 6; }
 .pathHitArea { pointer-events: none; }
-.pathSegmentLabel { fill: var(--color-text-muted); font-family: var(--font-mono); font-size: 9px; font-weight: var(--font-weight-semibold); paint-order: stroke; pointer-events: none; stroke: var(--color-board); stroke-width: 4px; stroke-linejoin: round; }
+.pathSegmentLabel { fill: var(--color-text-muted); font-family: var(--font-mono); font-size: 11px; font-weight: var(--font-weight-semibold); paint-order: stroke; pointer-events: none; stroke: var(--color-board); stroke-width: 4px; stroke-linejoin: round; }
 @media (max-width: 720px) { .layoutPathsPanel { top: var(--space-3); right: var(--space-3); width: calc(100% - 24px); max-height: calc(100% - 24px); } }
 @media (prefers-reduced-motion: reduce) { .pathSegmentLine, .layoutPathsPanel, .layoutPreviewCard, .pathCard { transition: none; } }
 .pathCardSelected { border-color: var(--color-accent); box-shadow: 0 0 0 2px var(--color-accent-muted); }

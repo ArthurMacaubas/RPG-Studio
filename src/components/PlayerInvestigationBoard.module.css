@@ -14,12 +14,12 @@
 .world { position: absolute; inset: 0; transform-origin: 0 0; }
 .svg { position: absolute; inset: -4000px; width: 8000px; height: 8000px; overflow: visible; pointer-events: none; }
 .edge { stroke-width: 2.6px; opacity: .84; filter: drop-shadow(0 1px 3px rgba(0,0,0,.34)); }
-.edgeLabel { fill: var(--color-text); font-family: var(--font-mono); font-size: 10px; font-weight: var(--font-weight-semibold); paint-order: stroke; pointer-events: none; stroke: var(--color-board); stroke-width: 4px; }
+.edgeLabel { fill: var(--color-text); font-family: var(--font-mono); font-size: 11px; font-weight: var(--font-weight-semibold); paint-order: stroke; pointer-events: none; stroke: var(--color-board); stroke-width: 4px; }
 .node { position: absolute; display: flex; width: 150px; min-height: 54px; flex-direction: column; align-items: flex-start; gap: 6px; padding: 9px 10px; border: 1px solid color-mix(in srgb, var(--color-accent-secondary) 40%, transparent); border-radius: var(--radius-md); background: var(--color-surface-elevated); box-shadow: 0 8px 22px rgba(0,0,0,.26); color: var(--color-text); cursor: pointer; text-align: left; transition: border-color var(--transition-fast), transform var(--transition-fast); }
 .node:hover { border-color: var(--color-accent-secondary); transform: translateY(-2px); }
 .node:focus-visible { outline: 2px solid var(--color-accent-secondary); outline-offset: 3px; }
 .nodeHeader { display: flex; align-items: center; gap: 6px; color: var(--color-accent-secondary); }
-.nodeHeader small { color: var(--color-text-faint); font-family: var(--font-mono); font-size: 8px; text-transform: uppercase; }
+.nodeHeader small { color: var(--color-text-faint); font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; }
 .node strong { overflow: hidden; width: 100%; font-size: var(--font-size-small); text-overflow: ellipsis; white-space: nowrap; }
 .empty { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; color: var(--color-text-faint); font-size: var(--font-size-small); pointer-events: none; }
 .loading { display: grid; min-height: 50vh; place-items: center; color: var(--color-text-faint); font-size: var(--font-size-small); }

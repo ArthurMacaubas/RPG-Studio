@@ -36,7 +36,7 @@
 
 .time {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--color-text-faint);
   margin-top: 2px;
 }

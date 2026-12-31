@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { customSystemApi } from '@/lib/api';
+import { useConfirm } from '@/components/ui/ConfirmProvider';
+import { useAction } from '@/hooks/useAction';
 import type { CampaignAttributeDef, CampaignSkillDef, CampaignClassDef, CampaignRaceDef } from '@/types';
 import styles from './CustomSystemBuilder.module.css';
 
@@ -29,17 +31,27 @@ export function CustomSystemBuilder({ campaignId }: { campaignId: string }) {
   const [className, setClassName] = useState('');
   const [raceName, setRaceName] = useState('');
 
+  const run = useAction();
+  const confirm = useConfirm();
+
   async function refresh() {
-    const [a, s, c, r] = await Promise.all([
-      customSystemApi.listAttributes(campaignId),
-      customSystemApi.listSkills(campaignId),
-      customSystemApi.listClasses(campaignId),
-      customSystemApi.listRaces(campaignId)
-    ]);
-    setAttributes(a);
-    setSkills(s);
-    setClasses(c);
-    setRaces(r);
+    await run(async () => {
+      const [a, s, c, r] = await Promise.all([
+        customSystemApi.listAttributes(campaignId),
+        customSystemApi.listSkills(campaignId),
+        customSystemApi.listClasses(campaignId),
+        customSystemApi.listRaces(campaignId)
+      ]);
+      setAttributes(a);
+      setSkills(s);
+      setClasses(c);
+      setRaces(r);
+    }, 'Não foi possível carregar o sistema');
+  }
+
+  async function remove(name: string, work: () => Promise<unknown>) {
+    if (!(await confirm({ title: `Excluir “${name}”?`, message: 'Sai das fichas que usam este item. Não dá para desfazer.', confirmLabel: 'Excluir' }))) return;
+    if (await run(work, 'Não foi possível excluir', 'Item excluído')) await refresh();
   }
 
   useEffect(() => {
@@ -49,11 +61,11 @@ export function CustomSystemBuilder({ campaignId }: { campaignId: string }) {
 
   async function addAttribute() {
     if (!attrName.trim()) return;
-    await customSystemApi.createAttribute(campaignId, {
+    if (!(await run(() => customSystemApi.createAttribute(campaignId, {
       name: attrName.trim(),
       shortLabel: attrShort.trim() || undefined,
       max: attrMax
-    });
+    }), 'Não foi possível adicionar'))) return;
     setAttrName('');
     setAttrShort('');
     setAttrMax(100);
@@ -62,28 +74,28 @@ export function CustomSystemBuilder({ campaignId }: { campaignId: string }) {
 
   async function addSkill() {
     if (!skillName.trim()) return;
-    await customSystemApi.createSkill(campaignId, { name: skillName.trim() });
+    if (!(await run(() => customSystemApi.createSkill(campaignId, { name: skillName.trim() }), 'Não foi possível adicionar'))) return;
     setSkillName('');
     refresh();
   }
 
   async function addClass() {
     if (!className.trim()) return;
-    await customSystemApi.createClass(campaignId, { name: className.trim() });
+    if (!(await run(() => customSystemApi.createClass(campaignId, { name: className.trim() }), 'Não foi possível adicionar'))) return;
     setClassName('');
     refresh();
   }
 
   async function addRace() {
     if (!raceName.trim()) return;
-    await customSystemApi.createRace(campaignId, { name: raceName.trim() });
+    if (!(await run(() => customSystemApi.createRace(campaignId, { name: raceName.trim() }), 'Não foi possível adicionar'))) return;
     setRaceName('');
     refresh();
   }
 
   return (
     <div className={styles.panel}>
-      <div className={styles.panelTitle}>Sistema Personalizado</div>
+      <div className={styles.panelTitle}>Sistema personalizado</div>
       <div className={styles.panelHint}>
         Defina os atributos, perícias, classes e raças usados nas fichas de NPCs e Personagens desta campanha.
       </div>
@@ -113,10 +125,7 @@ export function CustomSystemBuilder({ campaignId }: { campaignId: string }) {
                 <span className={styles.rowSpacer} />
                 <button
                   className={styles.deleteButton}
-                  onClick={async () => {
-                    await customSystemApi.removeAttribute(campaignId, a.id);
-                    refresh();
-                  }}
+                  onClick={() => void remove(a.name, () => customSystemApi.removeAttribute(campaignId, a.id))}
                   aria-label={`Excluir atributo ${a.name}`}
                 >
                   <Trash2 size={13} />
@@ -125,12 +134,12 @@ export function CustomSystemBuilder({ campaignId }: { campaignId: string }) {
             ))}
           </div>
           <div className={styles.newRow}>
-            <input className={styles.input} placeholder="Nome (ex: Sanidade)" value={attrName} onChange={(e) => setAttrName(e.target.value)} />
-            <input className={styles.smallInput} placeholder="SAN" value={attrShort} onChange={(e) => setAttrShort(e.target.value)} />
+            <input className={styles.input} placeholder="Nome (ex: Sanidade)" aria-label="Nome do atributo" value={attrName} onChange={(e) => setAttrName(e.target.value)} />
+            <input className={styles.smallInput} placeholder="SAN" aria-label="Sigla" value={attrShort} onChange={(e) => setAttrShort(e.target.value)} />
             <input
               className={styles.smallInput}
               type="number"
-              placeholder="Máx."
+              placeholder="Máx." aria-label="Valor máximo"
               value={attrMax}
               onChange={(e) => setAttrMax(Number(e.target.value))}
             />
@@ -151,10 +160,7 @@ export function CustomSystemBuilder({ campaignId }: { campaignId: string }) {
                 <span className={styles.rowSpacer} />
                 <button
                   className={styles.deleteButton}
-                  onClick={async () => {
-                    await customSystemApi.removeSkill(campaignId, s.id);
-                    refresh();
-                  }}
+                  onClick={() => void remove(s.name, () => customSystemApi.removeSkill(campaignId, s.id))}
                   aria-label={`Excluir perícia ${s.name}`}
                 >
                   <Trash2 size={13} />
@@ -163,7 +169,7 @@ export function CustomSystemBuilder({ campaignId }: { campaignId: string }) {
             ))}
           </div>
           <div className={styles.newRow}>
-            <input className={styles.input} placeholder="Nome da perícia" value={skillName} onChange={(e) => setSkillName(e.target.value)} />
+            <input className={styles.input} placeholder="Nome da perícia" aria-label="Nome da perícia" value={skillName} onChange={(e) => setSkillName(e.target.value)} />
             <button className={styles.addButton} onClick={addSkill} disabled={!skillName.trim()}>
               Adicionar
             </button>
@@ -181,10 +187,7 @@ export function CustomSystemBuilder({ campaignId }: { campaignId: string }) {
                 <span className={styles.rowSpacer} />
                 <button
                   className={styles.deleteButton}
-                  onClick={async () => {
-                    await customSystemApi.removeClass(campaignId, c.id);
-                    refresh();
-                  }}
+                  onClick={() => void remove(c.name, () => customSystemApi.removeClass(campaignId, c.id))}
                   aria-label={`Excluir classe ${c.name}`}
                 >
                   <Trash2 size={13} />
@@ -193,7 +196,7 @@ export function CustomSystemBuilder({ campaignId }: { campaignId: string }) {
             ))}
           </div>
           <div className={styles.newRow}>
-            <input className={styles.input} placeholder="Nome da classe" value={className} onChange={(e) => setClassName(e.target.value)} />
+            <input className={styles.input} placeholder="Nome da classe" aria-label="Nome da classe" value={className} onChange={(e) => setClassName(e.target.value)} />
             <button className={styles.addButton} onClick={addClass} disabled={!className.trim()}>
               Adicionar
             </button>
@@ -211,10 +214,7 @@ export function CustomSystemBuilder({ campaignId }: { campaignId: string }) {
                 <span className={styles.rowSpacer} />
                 <button
                   className={styles.deleteButton}
-                  onClick={async () => {
-                    await customSystemApi.removeRace(campaignId, r.id);
-                    refresh();
-                  }}
+                  onClick={() => void remove(r.name, () => customSystemApi.removeRace(campaignId, r.id))}
                   aria-label={`Excluir raça ${r.name}`}
                 >
                   <Trash2 size={13} />
@@ -223,7 +223,7 @@ export function CustomSystemBuilder({ campaignId }: { campaignId: string }) {
             ))}
           </div>
           <div className={styles.newRow}>
-            <input className={styles.input} placeholder="Nome da raça" value={raceName} onChange={(e) => setRaceName(e.target.value)} />
+            <input className={styles.input} placeholder="Nome da raça" aria-label="Nome da raça" value={raceName} onChange={(e) => setRaceName(e.target.value)} />
             <button className={styles.addButton} onClick={addRace} disabled={!raceName.trim()}>
               Adicionar
             </button>

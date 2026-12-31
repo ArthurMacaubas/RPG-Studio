@@ -6,6 +6,7 @@ import { CampaignInviteItem, CampaignMemberItem, invitesApi, membersApi } from '
 import { useConfirm } from '@/components/ui/ConfirmProvider';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { useToast } from '@/components/ui/ToastProvider';
+import { plural } from '@/lib/plural';
 import styles from './page.module.css';
 
 const STATUS_LABELS: Record<CampaignInviteItem['status'], string> = { PENDING: 'Pendente', ACCEPTED: 'Aceito', EXPIRED: 'Expirado', REVOKED: 'Revogado' };
@@ -95,7 +96,7 @@ export default function CampaignInvitesPage() {
 
   return (
     <main className={styles.page}>
-      <PageHeader title="Convites e membros" description={`Convide jogadores e controle quem tem acesso.${pendingCount > 0 ? ` ${pendingCount} convite(s) aguardando resposta.` : ''}`} />
+      <PageHeader title="Convites e membros" description={`Convide jogadores e controle quem tem acesso.${pendingCount > 0 ? ` ${plural(pendingCount, 'convite aguarda', 'convites aguardam')} resposta.` : ''}`} />
       <section className={styles.panel}>
         <h2>Enviar convite</h2>
         <form onSubmit={createInvite} className={styles.form}>

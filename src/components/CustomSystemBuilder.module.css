@@ -132,3 +132,6 @@
   color: var(--color-text-faint);
   font-size: 12.5px;
 }
+
+.pick { width: 100%; background: transparent; color: var(--color-text); font: inherit; text-align: left; cursor: pointer; }
+.pick:hover { border-color: var(--color-accent); background: var(--color-surface-hover); }

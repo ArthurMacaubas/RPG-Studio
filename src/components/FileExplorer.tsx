@@ -114,14 +114,14 @@ export function FileExplorer({ campaignId, scope, fixedType, title }: FileExplor
   }
 
   async function runBulk(action: 'archive' | 'restore' | 'trash' | 'restoreFromTrash' | 'permanentDelete') {
-    if (action === 'permanentDelete' && !(await confirmDelete(`${count} arquivo(s)`))) return;
+    if (action === 'permanentDelete' && !(await confirmDelete(count === 1 ? '1 arquivo' : `${count} arquivos`))) return;
     const done = await run(() => filesApi.bulk(Array.from(selected), action), 'Não foi possível concluir a ação', BULK_DONE[action]);
     if (done) clear();
     void load();
   }
 
   function confirmDelete(what: string) {
-    return confirm({ title: 'Excluir para sempre?', message: `${what} será apagado com anexos, comentários e conexões. Não dá para desfazer.`, confirmLabel: 'Excluir para sempre' });
+    return confirm({ title: 'Excluir para sempre?', message: `Vamos apagar ${what}, com anexos, comentários e conexões. Não dá para desfazer.`, confirmLabel: 'Excluir para sempre' });
   }
 
   async function change(work: () => Promise<unknown>, done: string) {
