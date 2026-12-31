@@ -18,6 +18,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useConfirm } from '@/components/ui/ConfirmProvider';
+import { plural } from '@/lib/plural';
 import { useAction } from '@/hooks/useAction';
 import styles from './FileExplorer.module.css';
 
@@ -34,6 +35,8 @@ const SORT_OPTIONS: { value: SortField; label: string }[] = [
   { value: 'name', label: 'Nome' },
   { value: 'type', label: 'Tipo' }
 ];
+
+const VIEW_KEY = 'rpg-studio:biblioteca:visualizacao';
 
 const BULK_DONE = { archive: 'Arquivos arquivados', restore: 'Arquivos restaurados', trash: 'Movidos para a lixeira', restoreFromTrash: 'Arquivos restaurados', permanentDelete: 'Arquivos excluídos' } as const;
 
@@ -66,7 +69,8 @@ export function FileExplorer({ campaignId, scope, fixedType, title }: FileExplor
 
   const [menu, setMenu] = useState<{ x: number; y: number; file: CampaignFile } | null>(null);
 
-  const { selected, toggle, selectOnly, clear, count } = useSelection();
+  const { selected, toggle, selectAll, clear, count } = useSelection();
+  const allSelected = files.length > 0 && files.every((file) => selected.has(file.id));
 
   const load = useCallback(async () => {
     const current = ++latestLoad.current;
@@ -98,9 +102,19 @@ export function FileExplorer({ campaignId, scope, fixedType, title }: FileExplor
     load();
   }, [load]);
 
+  // Um item que saiu do filtro não pode continuar selecionado sem aparecer: a ação em lote o levaria junto.
+  useEffect(() => { clear(); }, [clear, activeType, debouncedSearch, activeTagIds, scope]);
+
+  useEffect(() => {
+    try { if (localStorage.getItem(VIEW_KEY) === 'list') setViewMode('list'); } catch { /* Sem armazenamento, fica a grade. */ }
+  }, []);
+
+  function changeView(mode: ViewMode) {
+    setViewMode(mode);
+    try { localStorage.setItem(VIEW_KEY, mode); } catch { /* A escolha vale só nesta visita. */ }
+  }
+
   function selectType(type?: FileType) {
-    // Itens fora do filtro ficariam selecionados sem aparecer na tela.
-    clear();
     window.history.replaceState(null, '', type ? `${pathname}?tipo=${type}` : pathname);
   }
 
@@ -226,14 +240,16 @@ export function FileExplorer({ campaignId, scope, fixedType, title }: FileExplor
         <div className={styles.viewToggle}>
           <button
             className={`${styles.viewButton} ${viewMode === 'grid' ? styles.viewButtonActive : ''}`}
-            onClick={() => setViewMode('grid')}
+            aria-pressed={viewMode === 'grid'}
+            onClick={() => changeView('grid')}
             aria-label="Visualização em grade"
           >
             <LayoutGrid size={15} />
           </button>
           <button
             className={`${styles.viewButton} ${viewMode === 'list' ? styles.viewButtonActive : ''}`}
-            onClick={() => setViewMode('list')}
+            aria-pressed={viewMode === 'list'}
+            onClick={() => changeView('list')}
             aria-label="Visualização em lista"
           >
             <List size={15} />
@@ -248,6 +264,7 @@ export function FileExplorer({ campaignId, scope, fixedType, title }: FileExplor
             return (
               <button
                 key={tag.id}
+                aria-pressed={active}
                 className={`${styles.tagFilterChip} ${active ? styles.tagFilterChipActive : ''}`}
                 onClick={() =>
                   setActiveTagIds((prev) => (active ? prev.filter((id) => id !== tag.id) : [...prev, tag.id]))
@@ -262,7 +279,8 @@ export function FileExplorer({ campaignId, scope, fixedType, title }: FileExplor
 
       {count > 0 && (
         <div className={styles.selectionBar}>
-          <span>{count} selecionado(s)</span>
+          <span>{plural(count, 'selecionado', 'selecionados')}</span>
+          {!allSelected && <button className={styles.selectionButton} onClick={() => selectAll(files.map((file) => file.id))}>Selecionar todos ({files.length})</button>}
           <div className={styles.selectionSpacer} />
           {scope === 'active' && (
             <>

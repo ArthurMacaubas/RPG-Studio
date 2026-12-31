@@ -183,6 +183,16 @@ export interface CombatParticipant {
   sourceFile?: Pick<CampaignFile, 'id' | 'name' | 'type'> | null;
 }
 
+export interface CombatParticipantInput {
+  sourceFileId?: string;
+  name: string;
+  kind: CombatParticipantKind;
+  initiative: number;
+  initiativeBonus?: number;
+  currentHp?: number | null;
+  maxHp?: number | null;
+}
+
 export interface CombatEncounter {
   id: string;
   campaignId: string;
@@ -237,7 +247,6 @@ export interface CompilerIssue {
 
 export type ViewMode = 'list' | 'grid';
 export type SortField = 'name' | 'updatedAt' | 'createdAt' | 'type';
-export type SortDirection = 'asc' | 'desc';
 
 export const SYSTEM_LABELS: Record<SystemType, string> = {
   ORDEM_PARANORMAL: 'Ordem Paranormal',
@@ -264,36 +273,6 @@ export const FILE_TYPE_LABELS: Record<FileType, string> = {
   LOCATION: 'Local'
 };
 
-// lucide-react icon names — kept as strings here (types layer has no JSX)
-// and resolved to components in src/components/fileTypeIcon.tsx
-export const FILE_TYPE_ICON_NAMES: Record<FileType, string> = {
-  CAMPAIGN: 'BookMarked',
-  NPC: 'UserCog',
-  CHARACTER: 'Users',
-  THREAT: 'Skull',
-  PUZZLE: 'Puzzle',
-  DOCUMENT: 'FileText',
-  CLUE: 'Search',
-  OBJECT: 'Package',
-  EVENT: 'CalendarDays',
-  SESSION: 'BookOpen',
-  MAP: 'Map',
-  IMAGE: 'Image',
-  AUDIO: 'Music',
-  VIDEO: 'Video',
-  NOTE: 'StickyNote',
-  LOCATION: 'MapPin'
-};
-
-export const RELATIONSHIP_KIND_LABELS: Record<RelationshipKind, string> = {
-  GENERIC: 'Relacionado a',
-  LEADS_TO: 'Leva a',
-  BELONGS_TO: 'Pertence a',
-  CONTAINS: 'Contém',
-  BLOCKS: 'Bloqueia',
-  UNLOCKS: 'Desbloqueia'
-};
-
 export const HISTORY_ACTION_LABELS: Record<string, string> = {
   created: 'Criado',
   edited: 'Editado',
@@ -312,14 +291,6 @@ export const HISTORY_ACTION_LABELS: Record<string, string> = {
 // ---------- V2: file explorer view-layer types ----------
 
 export type ExplorerScope = 'active' | 'archived' | 'trash';
-
-export interface CampaignFileSummary {
-  id: string;
-  type: FileType;
-  name: string;
-  isFavorite: boolean;
-  isArchived: boolean;
-}
 
 // ---------- V3: custom system builder + character sheet types ----------
 
@@ -925,6 +896,7 @@ export interface GraphSimulationBranch {
   deadEnds: string[];
   blockedNodes: string[];
   paths: GraphPath[];
+  pathsTruncated?: boolean;
   issues: GraphSimulationIssue[];
 }
 

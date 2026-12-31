@@ -62,7 +62,7 @@ export default function ConfiguracoesPage() {
   }
 
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <PageHeader title="Configurações" description="Nome, tags e regras desta campanha." />
 
       {campaign && <CampaignDetailsForm campaign={campaign} onSaved={(saved) => setCampaign({ ...campaign, ...saved })} />}
@@ -135,6 +135,6 @@ export default function ConfiguracoesPage() {
       {campaign?.system === 'CUSTOM' && <CustomSystemBuilder campaignId={campaignId} />}
 
       {campaign && <CampaignLifecycle campaign={campaign} onChanged={(saved) => setCampaign({ ...campaign, ...saved })} />}
-    </main>
+    </div>
   );
 }

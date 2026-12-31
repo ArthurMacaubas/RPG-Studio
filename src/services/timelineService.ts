@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma';
 import { Prisma } from '@prisma/client';
 import { assertCampaignRole, assertFileAccess } from '@/lib/access';
 import { recordAudit } from '@/services/auditService';
+import { DomainError } from '@/lib/apiErrors';
 
 const timelineEventSelect = {
   id: true,
@@ -42,7 +43,7 @@ export const timelineService = {
 
   async update(id: string, input: Partial<{ title: string; happenedAt: Date; fileId: string | null; isPublished: boolean }>) {
     const event = await prisma.timelineEvent.findUnique({ where: { id }, select: { campaignId: true } });
-    if (!event) throw Object.assign(new Error('Evento da timeline não encontrado.'), { status: 404 });
+    if (!event) throw new DomainError('Evento da timeline não encontrado.', 404);
     const access = await assertCampaignRole(event.campaignId, 'OWNER');
     if (input.fileId) await assertFileAccess(input.fileId, { campaignId: event.campaignId, write: true });
     const updated = await prisma.timelineEvent.update({ where: { id }, data: input, select: timelineEventSelect });
@@ -61,7 +62,7 @@ export const timelineService = {
 
   async remove(id: string) {
     const event = await prisma.timelineEvent.findUnique({ where: { id }, select: { campaignId: true } });
-    if (!event) throw Object.assign(new Error('Evento da timeline não encontrado.'), { status: 404 });
+    if (!event) throw new DomainError('Evento da timeline não encontrado.', 404);
     await assertCampaignRole(event.campaignId, 'OWNER');
     return prisma.timelineEvent.delete({ where: { id } });
   }

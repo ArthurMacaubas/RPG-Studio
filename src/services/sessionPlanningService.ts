@@ -4,6 +4,7 @@ import { assertCampaignRole, assertOwnedCampaignForWrite } from '@/lib/access';
 import { requireUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import type { ChecklistItem, SessionPlanItem, SessionPlanning, SessionPlanningStatus } from '@/types';
+import { DomainError } from '@/lib/apiErrors';
 
 const MAX_NAME = 160;
 const MAX_DESCRIPTION = 4000;
@@ -18,15 +19,7 @@ const MAX_ORDER = 100000;
 
 const SESSION_STATUSES: SessionPlanningStatus[] = ['PLANNED', 'COMPLETED'];
 
-export class SessionPlanningIntegrityError extends Error {
-  status: number;
-
-  constructor(message: string, status = 422) {
-    super(message);
-    this.name = 'SessionPlanningIntegrityError';
-    this.status = status;
-  }
-}
+export class SessionPlanningIntegrityError extends DomainError {}
 
 type PlanItem = ChecklistItem | SessionPlanItem;
 type LinkInput = { fileIds?: string[]; hypothesisIds?: string[]; viewIds?: string[] };
@@ -139,9 +132,10 @@ function normalizedInput(input: SessionInput, options: { partial?: boolean } = {
   };
 }
 
-async function assertLinks(campaignId: string, links: LinkInput, tx: Tx) {
+async function assertLinks(campaignId: string, links: LinkInput, tx: Tx, sessionId?: string) {
   if (links.fileIds !== undefined) {
-    const files = await tx.campaignFile.findMany({ where: { campaignId, id: { in: links.fileIds }, isTrashed: false }, select: { id: true } });
+    // Uma ficha que já estava vinculada e foi para a lixeira não pode impedir o salvamento.
+    const files = await tx.campaignFile.findMany({ where: { campaignId, id: { in: links.fileIds }, OR: [{ isTrashed: false }, ...(sessionId ? [{ sessionLinks: { some: { sessionId } } }] : [])] }, select: { id: true } });
     if (files.length !== links.fileIds.length) throw new SessionPlanningIntegrityError('Uma ou mais fichas não pertencem à campanha ou estão na lixeira.', 422);
   }
   if (links.hypothesisIds !== undefined) {
@@ -154,8 +148,7 @@ async function assertLinks(campaignId: string, links: LinkInput, tx: Tx) {
   }
 }
 
-async function syncLinks(sessionId: string, campaignId: string, links: LinkInput, tx: Tx) {
-  await assertLinks(campaignId, links, tx);
+async function syncLinks(sessionId: string, links: LinkInput, tx: Tx) {
   if (links.fileIds !== undefined) {
     await tx.sessionFile.deleteMany({ where: { sessionId } });
     if (links.fileIds.length > 0) await tx.sessionFile.createMany({ data: links.fileIds.map((fileId) => ({ sessionId, fileId })) });
@@ -241,7 +234,7 @@ export const sessionPlanningService = {
           order: normalized.order ?? ((latest?.order ?? -1) + 1)
         }
       });
-      await syncLinks(session.id, campaignId, normalized, tx);
+      await syncLinks(session.id, normalized, tx);
       return tx.session.findUnique({ where: { id: session.id }, include: sessionInclude });
     });
     if (!created) throw new SessionPlanningIntegrityError('O planejamento não pôde ser criado.', 500);
@@ -254,7 +247,7 @@ export const sessionPlanningService = {
     const updated = await prisma.$transaction(async (tx) => {
       const existing = await tx.session.findFirst({ where: { id: sessionId, campaignId }, select: { status: true, completedAt: true } });
       if (!existing) throw new SessionPlanningIntegrityError('Planejamento de sessão não encontrado.', 404);
-      await assertLinks(campaignId, normalized, tx);
+      await assertLinks(campaignId, normalized, tx, sessionId);
       const nextStatus = normalized.status ?? existing.status;
       const completedAt = nextStatus === 'COMPLETED' ? existing.completedAt ?? new Date() : null;
       const session = await tx.session.update({
@@ -272,7 +265,7 @@ export const sessionPlanningService = {
           order: normalized.order
         }
       });
-      await syncLinks(sessionId, campaignId, normalized, tx);
+      await syncLinks(sessionId, normalized, tx);
       return tx.session.findUnique({ where: { id: session.id }, include: sessionInclude });
     });
     if (!updated) throw new SessionPlanningIntegrityError('O planejamento não pôde ser atualizado.', 500);

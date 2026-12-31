@@ -20,7 +20,7 @@ export default async function CampaignDashboardPage({ params }: { params: { id: 
   const maxTypeCount = Math.max(1, ...types.map((t) => t._count._all));
 
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <div className={styles.header}>
         <span className={styles.eyebrow}>{SYSTEM_LABELS[campaign.system]}</span>
         <h1 className={styles.title}>{campaign.name}</h1>
@@ -74,6 +74,6 @@ export default async function CampaignDashboardPage({ params }: { params: { id: 
 
         <CampaignHealthWidget campaignId={campaign.id} health={health} />
       </div>
-    </main>
+    </div>
   );
 }

@@ -24,13 +24,9 @@ interface GraphEdgeInput {
   label?: string | null;
 }
 
-interface GraphTraversalResult {
-  paths: GraphPath[];
-  reachableFinals: string[];
-  deadEnds: string[];
-  blockedNodes: string[];
-  issues: GraphSimulationIssue[];
-}
+/** Bastam alguns exemplos na tela; o total cresce sem limite em campanhas muito conectadas. */
+const MAX_PATHS = 100;
+const MAX_PATH_STEPS = 20_000;
 
 function asRecord(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -69,61 +65,85 @@ function makeIssue(
   return { id, severity, message, fileIds };
 }
 
-function traverseFromStart(
-  startId: string,
-  nodeById: Map<string, GraphNodeInput>,
-  outgoing: Map<string, string[]>,
-  finalIds: Set<string>,
-  blockedIds: Set<string>
-): GraphTraversalResult {
-  const paths: GraphPath[] = [];
-  const reachableFinals = new Set<string>();
-  const deadEnds = new Set<string>();
+type Graph = {
+  nodeById: Map<string, GraphNodeInput>;
+  outgoing: Map<string, string[]>;
+  incoming: Map<string, string[]>;
+  finalIds: Set<string>;
+  blockedIds: Set<string>;
+};
+
+/** Visita cada ficha uma única vez a partir dos inícios e anota finais, becos, bloqueios e ciclos. */
+function exploreGraph(starts: string[], graph: Graph) {
+  const reachableFinals: string[] = [];
+  const deadEnds: string[] = [];
   const issues: GraphSimulationIssue[] = [];
-  const seenStates = new Set<string>();
-  const maxDepth = Math.max(nodeById.size + 1, 2);
+  const nameOf = (id: string) => graph.nodeById.get(id)?.name ?? id;
+  const state = new Map<string, 'open' | 'done'>();
 
-  function walk(currentId: string, path: string[], depth: number) {
-    const state = `${currentId}:${path.join('>')}`;
-    const node = nodeById.get(currentId);
-    if (!node) {
-      issues.push(makeIssue(`missing-node-${currentId}`, 'error', `O caminho referencia a entidade inexistente "${currentId}".`, path));
-      return;
+  for (const start of starts) {
+    const trail: Array<{ id: string; next: string[] }> = [];
+    const enter = (id: string) => {
+      const path = () => [...trail.map((step) => step.id), id];
+      if (graph.blockedIds.has(id)) {
+        issues.push(makeIssue(`blocked-node-${id}`, 'error', `O caminho é bloqueado por "${nameOf(id)}".`, path()));
+      } else if (state.get(id) === 'open') {
+        issues.push(makeIssue(`cycle-${trail.at(-1)?.id}-${id}`, 'error', `O caminho entra em um ciclo em "${nameOf(id)}".`, trail.map((step) => step.id).slice(trail.findIndex((step) => step.id === id)).concat(id)));
+      } else if (!state.has(id)) {
+        const next = graph.outgoing.get(id) ?? [];
+        if (graph.finalIds.has(id)) reachableFinals.push(id);
+        else if (next.length === 0) {
+          deadEnds.push(id);
+          issues.push(makeIssue(`dead-end-${id}`, 'error', `O caminho termina sem final em "${nameOf(id)}".`, path()));
+        }
+        state.set(id, 'open');
+        trail.push({ id, next: graph.finalIds.has(id) ? [] : [...next] });
+      }
+    };
+    enter(start);
+    while (trail.length > 0) {
+      const step = trail[trail.length - 1]!;
+      const next = step.next.shift();
+      if (next !== undefined) enter(next);
+      else {
+        state.set(step.id, 'done');
+        trail.pop();
+      }
     }
-    if (blockedIds.has(currentId)) {
-      issues.push(makeIssue(`blocked-node-${currentId}`, 'error', `O caminho é bloqueado por "${node.name}".`, [...path, currentId]));
-      return;
-    }
-    if (path.includes(currentId)) {
-      issues.push(makeIssue(`cycle-${path.join('-')}`, 'error', `O caminho entra em um ciclo em "${node.name}".`, [...path, currentId]));
-      return;
-    }
-    if (depth > maxDepth || seenStates.has(state)) {
-      issues.push(makeIssue(`depth-${currentId}`, 'error', `O caminho excede o limite de simulação próximo a "${node.name}".`, [...path, currentId]));
-      return;
-    }
-    seenStates.add(state);
-    const nextPath = [...path, currentId];
-    const nextIds = (outgoing.get(currentId) ?? []).filter((id) => nodeById.has(id));
+  }
+  return { reachableFinals, deadEnds, issues };
+}
 
-    if (finalIds.has(currentId)) {
-      reachableFinals.add(currentId);
-      paths.push({
-        fileIds: nextPath,
-        fileNames: nextPath.map((id) => nodeById.get(id)?.name ?? id)
-      });
-      return;
-    }
-    if (nextIds.length === 0) {
-      deadEnds.add(currentId);
-      issues.push(makeIssue(`dead-end-${currentId}`, 'error', `O caminho termina sem final em "${node.name}".`, nextPath));
-      return;
-    }
-    for (const nextId of nextIds) walk(nextId, nextPath, depth + 1);
+/** Lista exemplos de caminhos até um final, seguindo só por fichas que ainda chegam a algum. */
+function listPaths(starts: string[], graph: Graph) {
+  const leadsToFinal = new Set<string>();
+  const queue = [...graph.finalIds].filter((id) => !graph.blockedIds.has(id));
+  while (queue.length > 0) {
+    const id = queue.pop()!;
+    if (leadsToFinal.has(id)) continue;
+    leadsToFinal.add(id);
+    queue.push(...(graph.incoming.get(id) ?? []).filter((previous) => !graph.blockedIds.has(previous) && !graph.finalIds.has(previous)));
   }
 
-  walk(startId, [], 0);
-  return { paths, reachableFinals: [...reachableFinals], deadEnds: [...deadEnds], blockedNodes: [...blockedIds], issues };
+  const paths: GraphPath[] = [];
+  let steps = 0;
+  let truncated = false;
+  function walk(id: string, path: string[]) {
+    if (!leadsToFinal.has(id) || path.includes(id)) return;
+    if (paths.length >= MAX_PATHS || steps >= MAX_PATH_STEPS) {
+      truncated = true;
+      return;
+    }
+    steps += 1;
+    const fileIds = [...path, id];
+    if (graph.finalIds.has(id)) paths.push({ fileIds, fileNames: fileIds.map((fileId) => graph.nodeById.get(fileId)?.name ?? fileId) });
+    else for (const next of graph.outgoing.get(id) ?? []) {
+      walk(next, fileIds);
+      if (truncated) return;
+    }
+  }
+  for (const start of starts) walk(start, []);
+  return { paths, truncated };
 }
 
 export function simulateCampaignGraph(nodes: GraphNodeInput[], edges: GraphEdgeInput[]): GraphSimulationBranch {
@@ -166,12 +186,10 @@ export function simulateCampaignGraph(nodes: GraphNodeInput[], edges: GraphEdgeI
     issues.push(makeIssue('no-final', 'error', 'Não foi possível encontrar um final para a campanha.', []));
   }
 
-  const traversalResults = starts.map((startId) => traverseFromStart(startId, nodeById, outgoing, new Set(finals), blockedIds));
-  const paths = traversalResults.flatMap((result) => result.paths);
-  const reachableFinals = [...new Set(traversalResults.flatMap((result) => result.reachableFinals))];
-  const deadEnds = [...new Set(traversalResults.flatMap((result) => result.deadEnds))];
-  const allTraversalIssues = traversalResults.flatMap((result) => result.issues);
-  const uniqueIssues = [...new Map([...issues, ...allTraversalIssues].map((issue) => [issue.id, issue])).values()];
+  const graph: Graph = { nodeById, outgoing, incoming, finalIds: new Set(finals), blockedIds };
+  const { reachableFinals, deadEnds, issues: traversalIssues } = exploreGraph(starts, graph);
+  const { paths, truncated } = listPaths(starts, graph);
+  const uniqueIssues = [...new Map([...issues, ...traversalIssues].map((issue) => [issue.id, issue])).values()];
   const valid = nodes.length === 0 || (starts.length > 0 && finals.length > 0 && paths.length > 0 && !uniqueIssues.some((issue) => issue.severity === 'error'));
 
   return {
@@ -182,6 +200,7 @@ export function simulateCampaignGraph(nodes: GraphNodeInput[], edges: GraphEdgeI
     deadEnds,
     blockedNodes: [...blockedIds],
     paths,
+    pathsTruncated: truncated,
     issues: uniqueIssues
   };
 }
@@ -263,6 +282,7 @@ export async function computeCampaignHealth(campaignId: string): Promise<Campaig
 
   const fileIds = new Set(files.map((file) => file.id));
   const fileById = new Map(files.map((file) => [file.id, file]));
+  const knownFiles = new Map(allFiles.map((file) => [file.id, file]));
   const relationships = files.flatMap((file) => file.relationshipsFrom.map((relationship) => ({
     id: relationship.id,
     fromId: relationship.fromId,
@@ -273,7 +293,15 @@ export async function computeCampaignHealth(campaignId: string): Promise<Campaig
   })));
 
   for (const relationship of relationships) {
-    if (!fileIds.has(relationship.toId) || relationship.to.campaignId !== campaignId) {
+    const target = knownFiles.get(relationship.toId);
+    if (target && !fileIds.has(relationship.toId)) {
+      addIssue(warnings, {
+        id: `hidden-relationship-${relationship.id}`,
+        severity: 'warning',
+        message: `"${fileById.get(relationship.fromId)?.name ?? relationship.fromId}" está ligado a "${target.name}", que está ${target.isTrashed ? 'na lixeira' : 'arquivado'}.`,
+        fileId: relationship.fromId
+      });
+    } else if (!target || relationship.to.campaignId !== campaignId) {
       addIssue(errors, {
         id: `broken-relationship-${relationship.id}`,
         severity: 'error',
@@ -306,7 +334,7 @@ export async function computeCampaignHealth(campaignId: string): Promise<Campaig
       warnings.push({ id: `location-empty-${file.id}`, severity: 'warning', message: `O local "${file.name}" não possui conexões na campanha.`, fileId: file.id });
     }
     for (const referenceId of collectReferenceValues(file.data)) {
-      if (!fileIds.has(referenceId)) {
+      if (!knownFiles.has(referenceId)) {
         errors.push({ id: `data-reference-${file.id}-${referenceId}`, severity: 'error', message: `"${file.name}" referencia a entidade inexistente "${referenceId}" em seus dados.`, fileId: file.id });
       }
     }

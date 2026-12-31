@@ -6,11 +6,14 @@ import type { FileType, SortField } from '@/types';
 
 const fileTypeSchema = z.enum(['CAMPAIGN', 'NPC', 'CHARACTER', 'THREAT', 'PUZZLE', 'DOCUMENT', 'CLUE', 'OBJECT', 'EVENT', 'SESSION', 'MAP', 'IMAGE', 'AUDIO', 'VIDEO', 'NOTE', 'LOCATION']);
 
+/** Cerca de 80 mil palavras: folga para qualquer ficha, sem aceitar envio sem limite. */
+const MAX_CONTENT = 500_000;
+
 const createSchema = z.object({
   type: fileTypeSchema,
-  name: z.string().min(1).max(160),
+  name: z.string().trim().min(1).max(160),
   description: z.string().max(4000).optional(),
-  content: z.string().optional(),
+  content: z.string().max(MAX_CONTENT).optional(),
   data: z.record(z.unknown()).optional(),
   tagIds: z.array(z.string().min(1)).optional()
 });
@@ -20,6 +23,7 @@ const querySchema = z.object({
   type: fileTypeSchema.optional(),
   tags: z.string().optional(),
   favorites: z.enum(['true', 'false']).optional(),
+  include: z.enum(['data']).optional(),
   search: z.string().max(240).optional(),
   sort: z.enum(['name', 'updatedAt', 'createdAt', 'type']).default('updatedAt'),
   dir: z.enum(['asc', 'desc']).default('desc')
@@ -38,7 +42,8 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
       favoritesOnly: sp.favorites === 'true',
       search: sp.search || undefined,
       sort: sp.sort,
-      direction: sp.dir
+      direction: sp.dir,
+      withData: sp.include === 'data'
     });
     return NextResponse.json(files);
   } catch (error) {

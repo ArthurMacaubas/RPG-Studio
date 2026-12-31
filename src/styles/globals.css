@@ -15,7 +15,7 @@
   --color-text: var(--color-text-primary);
   --color-text-secondary: #a8b9b4;
   --color-text-muted: var(--color-text-secondary);
-  --color-text-faint: #70837e;
+  --color-text-faint: #82958f;
 
   --color-accent: #c8a66a;
   --color-accent-hover: #dfc282;
@@ -101,9 +101,9 @@
   --color-text: var(--color-text-primary);
   --color-text-secondary: #52625d;
   --color-text-muted: var(--color-text-secondary);
-  --color-text-faint: #667670;
+  --color-text-faint: #55645e;
 
-  --color-accent: #846330;
+  --color-accent: #77582a;
   --color-accent-hover: #6b4e1d;
   --color-accent-muted: rgba(148, 114, 58, 0.12);
   --color-accent-secondary: #3f6b61;
@@ -165,6 +165,11 @@ input::placeholder, textarea::placeholder { color: var(--color-text-faint); opac
 ::selection { background: rgba(200, 166, 106, 0.28); color: var(--color-text); }
 
 :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; border: 0; clip-path: inset(50%); white-space: nowrap; }
+
+.skip-link { position: fixed; top: 10px; left: 10px; z-index: 1000; padding: 10px 14px; border-radius: var(--radius-md); background: var(--color-accent); color: var(--color-on-accent); font-weight: var(--font-weight-semibold); transform: translateY(-200%); }
+.skip-link:focus { transform: none; }
 
 :root[data-theme='light'] body { background: var(--color-background); }
 

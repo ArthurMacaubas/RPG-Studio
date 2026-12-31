@@ -1,16 +1,9 @@
 import { prisma } from '@/lib/prisma';
 import { assertCampaignRole, getCampaignAccess } from '@/lib/access';
 import { recordAudit } from '@/services/auditService';
+import { DomainError } from '@/lib/apiErrors';
 
-export class CampaignMemberError extends Error {
-  status: number;
-
-  constructor(message: string, status = 422) {
-    super(message);
-    this.name = 'CampaignMemberError';
-    this.status = status;
-  }
-}
+export class CampaignMemberError extends DomainError {}
 
 export const campaignMemberService = {
   async listForCampaign(campaignId: string) {

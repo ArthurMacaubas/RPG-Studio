@@ -95,7 +95,7 @@ export default function CampaignInvitesPage() {
   }
 
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <PageHeader title="Convites e membros" description={`Convide jogadores e controle quem tem acesso.${pendingCount > 0 ? ` ${plural(pendingCount, 'convite aguarda', 'convites aguardam')} resposta.` : ''}`} />
       <section className={styles.panel}>
         <h2>Enviar convite</h2>
@@ -115,6 +115,6 @@ export default function CampaignInvitesPage() {
         <h2>Convites enviados</h2>
         {loading ? <p>Carregando...</p> : invites.length === 0 ? <p>Nenhum convite enviado.</p> : <div className={styles.list}>{invites.map((invite) => <article key={invite.id} className={styles.invite}><div><strong>{invite.inviteeEmail}</strong><span>Enviado em {new Date(invite.createdAt).toLocaleDateString('pt-BR')} · expira em {new Date(invite.expiresAt).toLocaleDateString('pt-BR')}</span></div><div className={styles.row}><span className={`${styles.status} ${styles[invite.status.toLowerCase()]}`}>{STATUS_LABELS[invite.status]}</span>{invite.status === 'PENDING' && <button type="button" className={styles.dangerButton} onClick={() => void revoke(invite.id)}>Revogar</button>}</div></article>)}</div>}
       </section>
-    </main>
+    </div>
   );
 }

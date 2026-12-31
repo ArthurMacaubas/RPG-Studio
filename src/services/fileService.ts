@@ -10,6 +10,7 @@ import { favoriteFolderService } from './favoriteFolderService';
 import { requireUser } from '@/lib/auth';
 import { recordAudit } from '@/services/auditService';
 import { getViewerContext, publishedFileWhere, publicationSelect } from '@/lib/publicationPolicy';
+import { DomainError } from '@/lib/apiErrors';
 
 export interface ListFilesParams {
   campaignId: string;
@@ -20,6 +21,8 @@ export interface ListFilesParams {
   search?: string;
   sort?: SortField;
   direction?: 'asc' | 'desc';
+  /** Ficha completa (atributos, checklist). Fica de fora das listas comuns, que só mostram nome e resumo. */
+  withData?: boolean;
 }
 
 export interface CreateFileInput {
@@ -65,27 +68,35 @@ export const fileService = {
     favoritesOnly,
     search,
     sort = 'updatedAt',
-    direction = 'desc'
+    direction = 'desc',
+    withData = false
   }: ListFilesParams) {
     const viewer = await getViewerContext(campaignId, { requirePlayerMode: true });
     return prisma.campaignFile.findMany({
+      // Em AND, e não espalhado: o OR da busca apagaria o OR que esconde do jogador os arquivos restritos.
       where: {
-        ...publishedFileWhere(viewer),
-        type,
-        isTrashed: viewer.kind === 'OWNER' ? scope === 'trash' : false,
-        isArchived: viewer.kind === 'OWNER' ? scope === 'archived' ? true : scope === 'active' ? false : undefined : false,
-        isFavorite: favoritesOnly ? true : undefined,
-        tags: tagIds?.length ? { some: { tagId: { in: tagIds } } } : undefined,
-        OR: search
-          ? [
-              { name: { contains: search, mode: 'insensitive' } },
-              { description: { contains: search, mode: 'insensitive' } },
-              { content: { contains: search, mode: 'insensitive' } },
-              { id: { equals: search } }
-            ]
-          : undefined
+        AND: [
+          publishedFileWhere(viewer),
+          {
+            type,
+            isTrashed: viewer.kind === 'OWNER' ? scope === 'trash' : false,
+            isArchived: viewer.kind === 'OWNER' ? scope === 'archived' ? true : scope === 'active' ? false : undefined : false,
+            isFavorite: favoritesOnly ? true : undefined,
+            tags: tagIds?.length ? { some: { tagId: { in: tagIds } } } : undefined
+          },
+          search
+            ? {
+                OR: [
+                  { name: { contains: search, mode: 'insensitive' } },
+                  { description: { contains: search, mode: 'insensitive' } },
+                  { content: { contains: search, mode: 'insensitive' } },
+                  { id: { equals: search } }
+                ]
+              }
+            : {}
+        ]
       },
-      select: fileSummarySelect,
+      select: withData ? { ...fileSummarySelect, data: true } : fileSummarySelect,
       orderBy: { [sort]: direction }
     });
   },
@@ -127,13 +138,13 @@ export const fileService = {
     await assertCampaignAccess(input.campaignId, { write: true });
     const tagIds = [...new Set(input.tagIds ?? [])];
     if (tagIds.length !== (input.tagIds?.length ?? 0)) {
-      throw Object.assign(new Error('A criação do arquivo contém IDs de tag duplicados.'), { status: 422 });
+      throw new DomainError('A criação do arquivo contém IDs de tag duplicados.', 422);
     }
     const file = await prisma.$transaction(async (tx) => {
       if (tagIds.length) {
         const tags = await tx.tag.findMany({ where: { id: { in: tagIds } }, select: { id: true, campaignId: true } });
         if (tags.length !== tagIds.length || tags.some((tag) => tag.campaignId !== input.campaignId)) {
-          throw Object.assign(new Error('Todas as tags precisam existir e pertencer à mesma campanha do arquivo.'), { status: 422 });
+          throw new DomainError('Todas as tags precisam existir e pertencer à mesma campanha do arquivo.', 422);
         }
       }
       return tx.campaignFile.create({
@@ -225,23 +236,23 @@ export const fileService = {
   },
 
   async setFavorite(id: string, isFavorite: boolean, folderId?: string, authorId?: string) {
-    await assertFileAccess(id, { write: true });
-    const file = await prisma.campaignFile.update({ where: { id }, data: { isFavorite } });
-    if (isFavorite) {
-      const targetFolderId = folderId ?? await getOrCreateDefaultFavoriteFolderId(file.campaignId);
-      await favoriteFolderService.addFile(targetFolderId, id);
-    } else {
-      await prisma.favoriteEntry.deleteMany({ where: { fileId: id } });
+    const file = await assertFileAccess(id, { write: true });
+    if (isFavorite) await favoriteFolderService.addFile(folderId ?? await getOrCreateDefaultFavoriteFolderId(file.campaignId), id);
+    else {
+      await prisma.$transaction([
+        prisma.favoriteEntry.deleteMany({ where: { fileId: id } }),
+        prisma.campaignFile.update({ where: { id }, data: { isFavorite: false }, select: { id: true } })
+      ]);
     }
     await logHistory(id, isFavorite ? 'favorited' : 'unfavorited', undefined, authorId);
-    return file;
+    return { ...file, isFavorite };
   },
 
   // Bulk actions power multi-select in the explorer toolbar.
   async bulk(ids: string[], action: 'archive' | 'restore' | 'trash' | 'restoreFromTrash' | 'permanentDelete', authorId?: string) {
     const uniqueIds = [...new Set(ids)];
     const checkedFiles = await prisma.campaignFile.findMany({ where: { id: { in: uniqueIds } }, select: { id: true, campaignId: true } });
-    if (checkedFiles.length !== uniqueIds.length) throw Object.assign(new Error('Um ou mais arquivos não foram encontrados.'), { status: 404 });
+    if (checkedFiles.length !== uniqueIds.length) throw new DomainError('Um ou mais arquivos não foram encontrados.', 404);
     await Promise.all([...new Set(checkedFiles.map((file) => file.campaignId))].map((campaignId) => assertCampaignAccess(campaignId, { write: true })));
     const actorId = authorId ?? (await requireUser()).id;
     switch (action) {
@@ -265,7 +276,7 @@ export const fileService = {
         break;
       case 'permanentDelete':
         await prisma.campaignFile.deleteMany({ where: { id: { in: uniqueIds } } });
-        await Promise.all(checkedFiles.map((file) => recordAudit({ campaignId: file.campaignId, actorId, action: 'FILE_PERMANENTLY_DELETED', entityType: 'CampaignFile', entityId: file.id }).catch(() => undefined)));
+        await prisma.auditEvent.createMany({ data: checkedFiles.map((file) => ({ campaignId: file.campaignId, actorId, action: 'FILE_PERMANENTLY_DELETED', entityType: 'CampaignFile', entityId: file.id })) }).catch(() => undefined);
         break;
     }
     const historyAction =
@@ -288,12 +299,12 @@ export const fileService = {
 
   async addComment(fileId: string, body: string) {
     const identity = await prisma.campaignFile.findUnique({ where: { id: fileId }, select: { campaignId: true } });
-    if (!identity) throw Object.assign(new Error('Arquivo não encontrado.'), { status: 404 });
+    if (!identity) throw new DomainError('Arquivo não encontrado.', 404);
     const viewer = await getViewerContext(identity.campaignId, { requirePlayerMode: true });
     const file = await prisma.campaignFile.findFirst({ where: { id: fileId, ...publishedFileWhere(viewer) }, select: { id: true, campaignId: true } });
-    if (!file) throw Object.assign(new Error('Arquivo não encontrado.'), { status: 404 });
+    if (!file) throw new DomainError('Arquivo não encontrado.', 404);
     const authorId = viewer.kind === 'PUBLIC' ? undefined : viewer.userId;
-    if (!authorId) throw Object.assign(new Error('Autenticação obrigatória.'), { status: 401 });
+    if (!authorId) throw new DomainError('Autenticação obrigatória.', 401);
     const comment = await prisma.comment.create({ data: { fileId, body, authorId } });
     void recordAudit({ campaignId: file.campaignId, actorId: authorId, action: 'FILE_COMMENT_CREATED', entityType: 'Comment', entityId: comment.id, metadata: { fileId } }).catch(() => undefined);
     return comment;

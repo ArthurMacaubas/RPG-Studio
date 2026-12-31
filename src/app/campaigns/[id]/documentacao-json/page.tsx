@@ -53,7 +53,7 @@ const example = `{
 
 export default function JsonDocumentationPage({ params }: { params: { id: string } }) {
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <PageHeader title="Formato do arquivo" description="Referência técnica do JSON usado para backups, integrações e campanhas geradas por IA." actions={<Link href={`/campaigns/${params.id}/importar-exportar`} className={styles.backLink}>Importar e exportar</Link>} />
 
       <section className={styles.panel}>
@@ -86,8 +86,8 @@ export default function JsonDocumentationPage({ params }: { params: { id: string
 
       <section className={styles.panel}>
         <h2>Exemplo mínimo completo</h2>
-        <pre className={styles.code}>{example}</pre>
+        <pre className={styles.code} tabIndex={0} role="region" aria-label="Exemplo em JSON">{example}</pre>
       </section>
-    </main>
+    </div>
   );
 }

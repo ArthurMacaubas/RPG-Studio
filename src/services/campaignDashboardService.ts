@@ -1,11 +1,12 @@
 import { prisma } from '@/lib/prisma';
 import { computeCampaignHealth } from '@/services/campaignHealthService';
 import { getCampaignAccess } from '@/lib/access';
+import { DomainError } from '@/lib/apiErrors';
 
 export const campaignDashboardService = {
   async get(campaignId: string) {
     const access = await getCampaignAccess(campaignId);
-    if (access.role !== 'OWNER') throw Object.assign(new Error('Dashboard administrativo indisponível para jogador.'), { status: 404 });
+    if (access.role !== 'OWNER') throw new DomainError('Dashboard administrativo indisponível para jogador.', 404);
     const campaign = await prisma.campaign.findUnique({ where: { id: campaignId } });
     if (!campaign) return null;
     const [fileCount, recentFiles, byType, nextSession, health] = await Promise.all([

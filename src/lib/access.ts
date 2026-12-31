@@ -1,3 +1,4 @@
+import { DomainError } from '@/lib/apiErrors';
 import { prisma } from '@/lib/prisma';
 import { requireUser, type PublicUser } from '@/lib/auth';
 import { oncePerRequest } from '@/lib/requestCache';
@@ -84,6 +85,6 @@ export async function assertFileAccess(
 
 export async function assertOwnedCampaignForWrite(campaignId: string) {
   const access = await assertCampaignRole(campaignId, 'OWNER');
-  if (access.campaign.isArchived) throw new AccessDeniedError('A campanha está arquivada.', 409);
+  if (access.campaign.isArchived) throw new DomainError('A campanha está arquivada. Restaure-a em Configurações para editar.', 409);
   return access.campaign;
 }

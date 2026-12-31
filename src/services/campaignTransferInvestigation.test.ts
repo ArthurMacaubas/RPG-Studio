@@ -1,15 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import type { CampaignExportDocument } from '@/types';
 
-const mocks = vi.hoisted(() => ({
-  transaction: vi.fn(),
-  globalRelationshipTypes: vi.fn(),
-  userUpsert: vi.fn(),
-  campaignCreate: vi.fn(),
-  fileCreate: vi.fn(),
-  hypothesisCreate: vi.fn(),
-  playerModeCreate: vi.fn()
-}));
+const mocks = vi.hoisted(() => ({ transaction: vi.fn() }));
 
 vi.mock('@/lib/prisma', () => ({
   prisma: { $transaction: mocks.transaction }
@@ -86,85 +79,55 @@ function documentWithSessionPlanning(): CampaignExportDocument {
   return document;
 }
 
+function transactionTables() {
+  const table = () => ({ findMany: vi.fn().mockResolvedValue([]), create: vi.fn().mockResolvedValue({ id: 'campanha-importada' }), createMany: vi.fn() });
+  return new Proxy({} as Record<string, ReturnType<typeof table>>, { get: (tables, name: string) => (tables[name] ??= table()) });
+}
+
+const rowsOf = (tx: ReturnType<typeof transactionTables>, name: string) => tx[name]!.createMany.mock.calls.flatMap(([{ data }]) => data);
+
 describe('importCampaign com investigação', () => {
   it('remapeia a ficha e persiste a hipótese com evidência no mesmo transaction', async () => {
-    const tx = {
-      relationshipType: { findMany: mocks.globalRelationshipTypes },
-      user: { upsert: mocks.userUpsert },
-      campaign: { create: mocks.campaignCreate },
-      campaignAttribute: {},
-      campaignSkill: {},
-      campaignClass: {},
-      campaignRace: {},
-      tag: {},
-      campaignFile: { create: mocks.fileCreate },
-      relationship: {},
-      investigationHypothesis: { create: mocks.hypothesisCreate },
-      hypothesisEvidence: {},
-      investigationBoardView: { create: vi.fn().mockResolvedValue({ id: 'imported-view' }) },
-      favoriteFolder: {},
-      favoriteEntry: {},
-      session: { create: vi.fn().mockResolvedValue({ id: 'imported-session' }) },
-      sessionFile: { create: vi.fn() },
-      sessionHypothesis: { createMany: vi.fn() },
-      sessionBoardView: { createMany: vi.fn() },
-      timelineEvent: {},
-      boardNode: {},
-      boardEdge: {},
-      playerVisibility: {},
-      playerModeConfig: { create: mocks.playerModeCreate }
-    };
-    mocks.globalRelationshipTypes.mockResolvedValue([]);
-    mocks.userUpsert.mockResolvedValue({ id: 'owner-1' });
-    mocks.campaignCreate.mockResolvedValue({ id: 'imported-campaign' });
-    mocks.fileCreate.mockResolvedValue({ id: 'imported-file' });
-    mocks.hypothesisCreate.mockResolvedValue({ id: 'imported-hypothesis' });
-    mocks.playerModeCreate.mockResolvedValue({ id: 'player-mode' });
+    const tx = transactionTables();
     mocks.transaction.mockImplementation(async (callback: (value: typeof tx) => unknown) => callback(tx));
 
     const result = await importCampaign('owner-1', documentWithInvestigation());
 
-    expect(result.campaign).toEqual({ id: 'imported-campaign' });
-    expect(mocks.hypothesisCreate).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        campaignId: 'imported-campaign',
-        title: 'O zelador esconde a chave',
-        evidence: {
-          create: [expect.objectContaining({ fileId: 'imported-file', stance: 'SUPPORTS', note: 'A pista cita o armário.', order: 0 })]
-        }
-      })
-    });
+    expect(result.campaign).toEqual({ id: 'campanha-importada' });
+    const [file] = rowsOf(tx, 'campaignFile');
+    const [hypothesis] = rowsOf(tx, 'investigationHypothesis');
+    // As rotas só aceitam cuid; um id em outro formato deixaria a ficha inutilizável no combate.
+    expect(z.string().cuid().safeParse(file.id).success).toBe(true);
+    expect(hypothesis).toMatchObject({ campaignId: file.campaignId, title: 'O zelador esconde a chave' });
+    expect(rowsOf(tx, 'hypothesisEvidence')).toEqual([
+      expect.objectContaining({ hypothesisId: hypothesis.id, fileId: file.id, stance: 'SUPPORTS', note: 'A pista cita o armário.', order: 0 })
+    ]);
   });
 
   it('cria sessão antes dos joins e remapeia hipóteses e vistas importadas', async () => {
-    const tx = {
-      relationshipType: { findMany: mocks.globalRelationshipTypes },
-      user: { upsert: mocks.userUpsert },
-      campaign: { create: mocks.campaignCreate },
-      campaignAttribute: {}, campaignSkill: {}, campaignClass: {}, campaignRace: {}, tag: {},
-      campaignFile: { create: mocks.fileCreate }, relationship: {},
-      investigationHypothesis: { create: mocks.hypothesisCreate }, hypothesisEvidence: {},
-      investigationBoardView: { create: vi.fn().mockResolvedValue({ id: 'imported-view' }) },
-      favoriteFolder: {}, favoriteEntry: {},
-      session: { create: vi.fn().mockResolvedValue({ id: 'imported-session' }) },
-      sessionFile: { create: vi.fn() },
-      sessionHypothesis: { createMany: vi.fn() },
-      sessionBoardView: { createMany: vi.fn() },
-      timelineEvent: {}, boardNode: {}, boardEdge: {}, playerVisibility: {}, playerModeConfig: { create: mocks.playerModeCreate }
-    };
-    mocks.globalRelationshipTypes.mockResolvedValue([]);
-    mocks.userUpsert.mockResolvedValue({ id: 'owner-1' });
-    mocks.campaignCreate.mockResolvedValue({ id: 'imported-campaign' });
-    mocks.fileCreate.mockResolvedValue({ id: 'imported-file' });
-    mocks.hypothesisCreate.mockResolvedValue({ id: 'imported-hypothesis' });
-    mocks.playerModeCreate.mockResolvedValue({ id: 'player-mode' });
+    const tx = transactionTables();
     mocks.transaction.mockImplementation(async (callback: (value: typeof tx) => unknown) => callback(tx));
 
     await importCampaign('owner-1', documentWithSessionPlanning());
 
-    expect(tx.session.create).toHaveBeenCalledWith({ data: expect.objectContaining({ name: 'Sessão de teste', objectives: [{ id: 'objective-1', label: 'Encontrar a chave', done: false }], status: 'PLANNED' }) });
-    expect(tx.sessionFile.create).toHaveBeenCalledWith({ data: { sessionId: 'imported-session', fileId: 'imported-file' } });
-    expect(tx.sessionHypothesis.createMany).toHaveBeenCalledWith({ data: [{ sessionId: 'imported-session', hypothesisId: 'imported-hypothesis' }] });
-    expect(tx.sessionBoardView.createMany).toHaveBeenCalledWith({ data: [{ sessionId: 'imported-session', viewId: 'imported-view' }] });
+    const [session] = rowsOf(tx, 'session');
+    expect(session).toMatchObject({ name: 'Sessão de teste', objectives: [{ id: 'objective-1', label: 'Encontrar a chave', done: false }], status: 'PLANNED' });
+    expect(rowsOf(tx, 'sessionFile')).toEqual([{ sessionId: session.id, fileId: rowsOf(tx, 'campaignFile')[0].id }]);
+    expect(rowsOf(tx, 'sessionHypothesis')).toEqual([{ sessionId: session.id, hypothesisId: rowsOf(tx, 'investigationHypothesis')[0].id }]);
+    expect(rowsOf(tx, 'sessionBoardView')).toEqual([{ sessionId: session.id, viewId: rowsOf(tx, 'investigationBoardView')[0].id }]);
+    expect(tx.session!.createMany.mock.invocationCallOrder[0]).toBeLessThan(tx.sessionFile!.createMany.mock.invocationCallOrder[0]!);
+  });
+
+  it('grava uma campanha grande com um comando por tabela', async () => {
+    const tx = transactionTables();
+    mocks.transaction.mockImplementation(async (callback: (value: typeof tx) => unknown) => callback(tx));
+    const document = documentWithInvestigation();
+    const [base] = document.files;
+    document.files.push(...Array.from({ length: 500 }, (_, index) => ({ ...base!, id: `extra-${index}` })));
+
+    await importCampaign('owner-1', document);
+
+    expect(tx.campaignFile!.createMany).toHaveBeenCalledTimes(1);
+    expect(rowsOf(tx, 'campaignFile')).toHaveLength(501);
   });
 });

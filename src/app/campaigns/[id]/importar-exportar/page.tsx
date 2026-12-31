@@ -98,7 +98,7 @@ export default function ImportarExportarPage() {
   }
 
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <PageHeader title="Importar e exportar" description="Baixe uma cópia da campanha ou crie outra a partir de um arquivo." />
 
       <section className={styles.panel}>
@@ -190,6 +190,6 @@ export default function ImportarExportarPage() {
           </div>
         )}
       </section>
-    </main>
+    </div>
   );
 }

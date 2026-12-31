@@ -45,5 +45,5 @@
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (max-width: 1100px) { .exportGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 720px) { .headerRow { align-items: stretch; flex-direction: column; } .docsLink { justify-content: center; } .exportGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .summaryGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .issueBlock > div { grid-template-columns: 1fr; } .issueBlock small { grid-column: 1; } }
+@media (max-width: 720px) { .exportGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .summaryGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .issueBlock > div { grid-template-columns: 1fr; } .issueBlock small { grid-column: 1; } }
 @media (max-width: 420px) { .panel { padding: var(--space-4); border-radius: var(--radius-lg); } .exportGrid, .summaryGrid { grid-template-columns: 1fr; } }

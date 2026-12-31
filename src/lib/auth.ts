@@ -160,7 +160,3 @@ export async function changePassword(currentPassword: string, newPassword: strin
   ]);
   void recordAudit({ actorId: id, action: 'PASSWORD_CHANGED', entityType: 'User', entityId: id }).catch(() => undefined);
 }
-
-export function normalizeUserEmail(email: string) {
-  return normalizeEmail(email);
-}

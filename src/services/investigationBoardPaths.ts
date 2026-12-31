@@ -3,6 +3,8 @@ import type { EvidenceStance, InvestigationHypothesis } from '@/types';
 export const MAX_PATH_DEPTH = 12;
 export const MAX_PATHS = 12;
 
+const MAX_QUEUE = 20_000;
+
 export type PathSource = 'RELATIONSHIP' | 'HYPOTHESIS_EVIDENCE';
 export type PathMode = 'OFFICIAL' | 'EVIDENCE' | 'COMBINED';
 
@@ -114,6 +116,23 @@ function mergeAdjacency(...maps: Array<Map<string, PathEdge[]>>) {
   return adjacency;
 }
 
+/** Passos que faltam de cada ficha até o destino. Quem não chega lá nem entra na busca. */
+function distancesTo(targetId: string, adjacency: Map<string, PathEdge[]>) {
+  const incoming = new Map<string, string[]>();
+  for (const [fromId, edges] of adjacency) for (const edge of edges) incoming.set(edge.neighborId, [...(incoming.get(edge.neighborId) ?? []), fromId]);
+  const distances = new Map([[targetId, 0]]);
+  const queue = [targetId];
+  for (let index = 0; index < queue.length; index += 1) {
+    const id = queue[index]!;
+    for (const previous of incoming.get(id) ?? []) {
+      if (distances.has(previous)) continue;
+      distances.set(previous, distances.get(id)! + 1);
+      queue.push(previous);
+    }
+  }
+  return distances;
+}
+
 /** Finds simple, bounded, deterministic paths without mutating graph data. */
 export function findInvestigationPaths(input: {
   nodeFileIds: string[];
@@ -138,6 +157,7 @@ export function findInvestigationPaths(input: {
   const adjacency = input.mode === 'OFFICIAL' ? official : input.mode === 'EVIDENCE' ? evidence : mergeAdjacency(official, evidence);
   const maxDepth = Math.max(1, Math.min(MAX_PATH_DEPTH, input.maxDepth ?? MAX_PATH_DEPTH));
   const maxPaths = Math.max(1, Math.min(MAX_PATHS, input.maxPaths ?? MAX_PATHS));
+  const remaining = distancesTo(input.targetFileId, adjacency);
   const paths: InvestigationPath[] = [];
   const queue: Array<{ fileIds: string[]; segments: InvestigationPathSegment[] }> = [{ fileIds: [input.sourceFileId], segments: [] }];
   let truncated = false;
@@ -156,6 +176,12 @@ export function findInvestigationPaths(input: {
     }
     for (const edge of adjacency.get(currentId) ?? []) {
       if (current.fileIds.includes(edge.neighborId)) continue;
+      const distance = remaining.get(edge.neighborId);
+      if (distance === undefined) continue;
+      if (current.segments.length + 1 + distance > maxDepth || queue.length >= MAX_QUEUE) {
+        truncated = true;
+        continue;
+      }
       queue.push({ fileIds: [...current.fileIds, edge.neighborId], segments: [...current.segments, { source: edge.source, fromFileId: edge.fromFileId, toFileId: edge.toFileId, relationshipId: edge.relationshipId, hypothesisId: edge.hypothesisId, evidenceId: edge.evidenceId, stance: edge.stance, label: edge.label }] });
     }
   }

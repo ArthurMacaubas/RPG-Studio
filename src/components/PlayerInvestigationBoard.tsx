@@ -59,9 +59,9 @@ export function PlayerInvestigationBoard({ campaignId }: Props) {
     return { from, to, controlX, controlY, labelX: (from.x + 2 * controlX + to.x) / 4, labelY: (from.y + 2 * controlY + to.y) / 4, path: `M ${from.x} ${from.y} Q ${controlX} ${controlY} ${to.x} ${to.y}` };
   }
 
-  if (loading) return <main className={styles.page}><div className={styles.loading}>Carregando o quadro compartilhado...</div></main>;
+  if (loading) return <div className={styles.page}><div className={styles.loading}>Carregando o quadro compartilhado...</div></div>;
 
-  return <main className={styles.page}>
+  return <div className={styles.page}>
     <header className={styles.header}><div><div className={styles.eyebrow}>Área do jogador · leitura compartilhada</div><h1>Quadro de Investigação</h1><p>Conexões liberadas pelo Mestre para orientar sua investigação. Arraste o espaço para navegar e clique em um cartão para abrir o conteúdo.</p></div><div className={styles.headerBadge}><BookOpen size={14} /> Somente leitura</div></header>
     <div className={styles.toolbar}><span>{plural(nodes.length, 'cartão', 'cartões')} · {plural(edges.length, 'conexão', 'conexões')}</span><div className={styles.toolbarActions}><button type="button" onClick={() => zoomBy(-0.1)} aria-label="Diminuir zoom"><ZoomOut size={14} /></button><strong>{Math.round(zoom * 100)}%</strong><button type="button" onClick={() => zoomBy(0.1)} aria-label="Aumentar zoom"><ZoomIn size={14} /></button><button type="button" onClick={() => fit(nodes, { width: NODE_WIDTH, height: NODE_HEIGHT })} aria-label="Ver todos os cartões"><Maximize size={14} /></button></div></div>
     <div ref={attach} className={styles.canvas} onPointerDownCapture={onPointerDownCapture}>
@@ -75,5 +75,5 @@ export function PlayerInvestigationBoard({ campaignId }: Props) {
       </div>
     </div>
     {selectedFile && <div className={styles.modalBackdrop} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedFile(null); }}><article ref={dialogRef} tabIndex={-1} className={styles.modal} role="dialog" aria-modal="true" aria-label={`Informações de ${selectedFile.name}`}><button type="button" className={styles.modalClose} onClick={() => setSelectedFile(null)} aria-label="Fechar informações"><X size={17} /></button><div className={styles.modalMeta}><FileTypeIcon type={selectedFile.type} size={14} /> {FILE_TYPE_LABELS[selectedFile.type]}</div><h2>{selectedFile.name}</h2>{selectedFile.description && <p className={styles.modalDescription}>{selectedFile.description}</p>}{(selectedFile.tags ?? []).length > 0 && <div className={styles.modalTags}>{selectedFile.tags?.map(({ tag }) => <span key={tag.id} style={{ borderColor: tag.color, color: tag.color }}>#{tag.name}</span>)}</div>}{(selectedFile.attachments ?? []).filter((attachment) => attachment.mimeType?.startsWith('image/') || /^(?:data:image\/|.*\.(png|jpe?g|gif|webp|svg)(?:\?|$))/i.test(attachment.url)).map((attachment) => <img key={attachment.id} className={styles.modalImage} src={attachment.url} alt={attachment.label ?? selectedFile.name} />)}<div className={styles.modalDivider} />{selectedFile.content ? <div className={styles.modalContent}>{selectedFile.content}</div> : <p className={styles.modalEmpty}>Este arquivo não possui texto adicional.</p>}</article></div>}
-  </main>;
+  </div>;
 }

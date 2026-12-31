@@ -37,7 +37,7 @@
 .statusBadge { flex: 0 0 auto; padding: 4px 7px; border-radius: 999px; background: color-mix(in srgb, currentColor 14%, transparent); font-size: 11px; font-weight: var(--font-weight-semibold); }
 .detailFields { display: grid; gap: 10px; margin: var(--space-4) 0; }
 .detailFields label, .detailFields label:last-of-type { margin-bottom: 0; }
-.primaryButton, .secondaryButton { min-height: 34px; padding: 0 12px; border: 1px solid var(--color-accent); background: var(--color-accent); color: #171515; }
+.primaryButton, .secondaryButton { min-height: 34px; padding: 0 12px; border: 1px solid var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); }
 .primaryButton:hover, .secondaryButton:hover { background: var(--color-accent-secondary); }
 .secondaryButton { border-color: var(--color-border-strong); background: var(--color-surface); color: var(--color-accent); }
 .evidenceHeader { align-items: center; margin: var(--space-4) 0 var(--space-2); }

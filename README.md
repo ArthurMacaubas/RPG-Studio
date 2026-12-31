@@ -52,14 +52,22 @@ ficam em `/conta`.
   `src/services`, onde ficam o Prisma e as permissões. Mensagens que o usuário
   pode ler usam `PublicApiError`; as demais são ocultadas.
 - **Listas** não carregam o texto dos arquivos nem o conteúdo dos anexos. Use os
-  selects de `src/lib/fileSelects.ts`; anexos são servidos por
+  selects de `src/lib/fileSelects.ts`, ou `include=data` na rota quando a tela
+  precisa da ficha; anexos são servidos por
   `/api/attachments/[id]`, com checagem de acesso.
+- **Visibilidade:** junte `publishedFileWhere` a outros filtros dentro de `AND`.
+  Espalhado com `...`, um `OR` da busca apaga a regra que esconde do jogador os
+  arquivos restritos.
+- **Gravações em massa** usam `createMany`; uma por item estoura o tempo da
+  transação. Dentro dela, use sempre o `tx`, nunca o `prisma` global.
 - **Telas:** `PageHeader`, `Button`, `Panel` e `EmptyState` (`src/components/ui`).
   Ações que podem falhar passam por `useAction`; as que apagam algo pedem
   confirmação com `useConfirm`; campos com salvamento automático usam
   `useAutosave`; os quadros navegam com `useBoardCanvas` (mouse, toque e pinça).
 - **Cores** vêm das variáveis de `src/styles/globals.css`, que têm versão clara e
   escura. Não fixe cores nos componentes.
+- **Acessibilidade:** botões só com ícone dizem sobre o que agem
+  (`Tirar dos favoritos: Bento`); o que abre algo é `Link` ou `button`.
 
 ## Estrutura de pastas
 

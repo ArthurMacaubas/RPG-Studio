@@ -153,6 +153,14 @@ export default function FileEditorPage() {
         ]}
       />
 
+      {file.isTrashed && (
+        <div className={styles.trashNotice} role="status">
+          <span>Este arquivo está na lixeira e não aparece na Biblioteca.</span>
+          <Button size="sm" variant="secondary" icon={<RotateCcw size={13} />} onClick={() => void change(() => filesApi.restoreFromTrash(fileId), 'Não foi possível restaurar', 'Arquivo restaurado')}>Tirar da lixeira</Button>
+        </div>
+      )}
+
+      <h1 className="visually-hidden">{file.name}</h1>
       <div className={styles.headerRow}>
         <div className={styles.titleRow}>
           <span className={styles.typeBadge}>
@@ -181,10 +189,12 @@ export default function FileEditorPage() {
             {file.isArchived ? <RotateCcw size={13} /> : <Archive size={13} />}
             {file.isArchived ? 'Restaurar' : 'Arquivar'}
           </button>
-          <button className={`${styles.toolbarButton} ${styles.toolbarButtonDanger}`} onClick={handleTrash}>
-            <Trash2 size={13} />
-            Excluir
-          </button>
+          {!file.isTrashed && (
+            <button className={`${styles.toolbarButton} ${styles.toolbarButtonDanger}`} onClick={handleTrash}>
+              <Trash2 size={13} />
+              Mover para a lixeira
+            </button>
+          )}
         </div>
       </div>
 
@@ -258,7 +268,7 @@ export default function FileEditorPage() {
                           ))}
                       </div>
                     </div>
-                    <FileAccessPanel fileId={fileId} />
+                    {!file.isTrashed && <FileAccessPanel fileId={fileId} />}
                     <AttachmentsPanel fileId={fileId} attachments={file.attachments ?? []} onChanged={load} />
                   </>
                 )

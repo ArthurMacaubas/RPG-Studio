@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { assertOwnedCampaignForWrite, assertFileAccess } from '@/lib/access';
+import { DomainError } from '@/lib/apiErrors';
 
 export const fileAccessService = {
   async get(fileId: string) {
@@ -16,7 +17,7 @@ export const fileAccessService = {
     const file = await assertFileAccess(fileId, { write: true });
     await assertOwnedCampaignForWrite(file.campaignId);
     const memberIds = new Set((await prisma.campaignMember.findMany({ where: { campaignId: file.campaignId, role: 'PLAYER' }, select: { userId: true } })).map((member) => member.userId));
-    if (grants.some((grant) => !memberIds.has(grant.userId))) throw Object.assign(new Error('Todos os jogadores precisam pertencer à campanha.'), { status: 422 });
+    if (grants.some((grant) => !memberIds.has(grant.userId))) throw new DomainError('Todos os jogadores precisam pertencer à campanha.', 422);
     await prisma.$transaction([
       prisma.campaignFile.update({ where: { id: fileId }, data: { restrictToGrants } }),
       ...grants.map((grant) => prisma.campaignFileGrant.upsert({ where: { fileId_userId: { fileId, userId: grant.userId } }, update: { canView: grant.canView }, create: { fileId, userId: grant.userId, canView: grant.canView } }))

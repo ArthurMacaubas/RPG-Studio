@@ -1,10 +1,11 @@
-import { CombatEncounterStatus, CombatParticipantKind, Prisma } from '@prisma/client';
+import { CombatEncounterStatus, CombatParticipantKind, FileType, Prisma } from '@prisma/client';
 import { assertCampaignRole, getCampaignAccess } from '@/lib/access';
-import { applyHitPointDelta, canRevealOwnCombatStatus, nextCombatTurn, orderInitiative } from '@/lib/combatRules';
+import { applyHitPointDelta, canRevealOwnCombatStatus, firstCombatTurn, nextCombatTurn, orderInitiative, previousCombatTurn, turnAfterReorder, uniqueParticipantNames } from '@/lib/combatRules';
 import { prisma } from '@/lib/prisma';
 import { playerVisibleWhere } from '@/services/playerModeService';
 import { recordAudit } from '@/services/auditService';
 import { logHistory } from '@/services/historyService';
+import { DomainError } from '@/lib/apiErrors';
 
 type CombatParticipantInput = {
   sourceFileId?: string;
@@ -17,6 +18,8 @@ type CombatParticipantInput = {
   conditions?: string[];
   isVisibleToPlayers?: boolean;
 };
+
+type ParticipantPatch = { hitPointDelta?: number; initiative?: number; isDefeated?: boolean; conditions?: string[]; isVisibleToPlayers?: boolean };
 
 type EncounterInput = {
   name: string;
@@ -32,18 +35,80 @@ const encounterInclude = {
   }
 } satisfies Prisma.CombatEncounterInclude;
 
-function combatError(message: string, status: number) {
-  return Object.assign(new Error(message), { status });
-}
+/** NPCs lutam ao lado dos personagens; a ameaça é uma ficha própria. */
+const KIND_BY_TYPE: Partial<Record<FileType, CombatParticipantKind>> = { CHARACTER: 'CHARACTER', NPC: 'CHARACTER', THREAT: 'THREAT' };
+
+const MAX_PARTICIPANTS = 40;
 
 function normalizedConditions(value: string[] | undefined) {
   return [...new Set((value ?? []).map((item) => item.trim()).filter(Boolean))].slice(0, 12);
 }
 
-async function findEncounter(campaignId: string, encounterId: string) {
-  const encounter = await prisma.combatEncounter.findFirst({ where: { id: encounterId, campaignId }, include: encounterInclude });
-  if (!encounter) throw combatError('Encontro não encontrado nesta campanha.', 404);
+type Tx = Prisma.TransactionClient;
+type Encounter = Prisma.CombatEncounterGetPayload<{ include: typeof encounterInclude }>;
+
+async function findEncounter(campaignId: string, encounterId: string, db: Tx = prisma) {
+  const encounter = await db.combatEncounter.findFirst({ where: { id: encounterId, campaignId }, include: encounterInclude });
+  if (!encounter) throw new DomainError('Encontro não encontrado nesta campanha.', 404);
   return encounter;
+}
+
+/** Trava o encontro durante a mudança: dois cliques seguidos valem como duas ações, não uma. */
+function changeEncounter(campaignId: string, encounterId: string, work: (tx: Tx, encounter: Encounter) => Promise<unknown>) {
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "CombatEncounter" WHERE "id" = ${encounterId} FOR UPDATE`;
+    await work(tx, await findEncounter(campaignId, encounterId, tx));
+    return findEncounter(campaignId, encounterId, tx);
+  });
+}
+
+async function saveOrder(tx: Tx, encounter: Encounter, participants: Array<{ id: string; name: string; initiative: number; initiativeBonus: number; turnOrder: number }>, current: { turnOrder: number; round: number }) {
+  const ordered = orderInitiative(participants);
+  for (const participant of ordered) {
+    if (participant.turnOrder === participants.find((item) => item.id === participant.id)?.turnOrder) continue;
+    await tx.combatParticipant.update({ where: { id: participant.id }, data: { turnOrder: participant.turnOrder } });
+  }
+  await tx.combatEncounter.update({
+    where: { id: encounter.id },
+    data: { turnIndex: turnAfterReorder(encounter.participants, ordered, current.turnOrder), round: current.round }
+  });
+}
+
+function assertOpen(encounter: Encounter) {
+  if (encounter.status === 'ENDED') throw new DomainError('Este combate já foi encerrado.', 409);
+}
+
+/** Confere as fichas de origem e completa nome, pontos de vida e condições. */
+async function prepareParticipants(campaignId: string, input: CombatParticipantInput[], takenNames: string[] = [], db: Tx = prisma) {
+  const sourceIds = [...new Set(input.flatMap((participant) => participant.sourceFileId ? [participant.sourceFileId] : []))];
+  const sourceFiles = sourceIds.length
+    ? await db.campaignFile.findMany({ where: { id: { in: sourceIds }, campaignId, isTrashed: false }, select: { id: true, type: true, name: true } })
+    : [];
+  const sourceById = new Map(sourceFiles.map((file) => [file.id, file]));
+
+  const participants = input.map((participant) => {
+    const source = participant.sourceFileId ? sourceById.get(participant.sourceFileId) : undefined;
+    if (participant.sourceFileId && !source) throw new DomainError('Um participante não pertence à campanha ou está na lixeira.');
+    if (source && KIND_BY_TYPE[source.type] !== participant.kind) throw new DomainError('O tipo do participante não corresponde ao arquivo selecionado.');
+    const name = participant.name.trim() || source?.name;
+    if (!name) throw new DomainError('Todo participante precisa de um nome.');
+    const maxHp = participant.maxHp ?? null;
+    const currentHp = participant.currentHp ?? maxHp;
+    return {
+      sourceFileId: participant.sourceFileId || null,
+      name,
+      kind: participant.kind,
+      initiative: Math.trunc(participant.initiative),
+      initiativeBonus: Math.trunc(participant.initiativeBonus ?? 0),
+      currentHp,
+      maxHp,
+      conditions: normalizedConditions(participant.conditions),
+      isDefeated: currentHp === 0,
+      isVisibleToPlayers: participant.isVisibleToPlayers ?? true
+    };
+  });
+  const names = uniqueParticipantNames(participants.map((participant) => participant.name), takenNames);
+  return participants.map((participant, index) => ({ ...participant, name: names[index] ?? participant.name }));
 }
 
 export const combatService = {
@@ -64,63 +129,22 @@ export const combatService = {
   async create(campaignId: string, input: EncounterInput) {
     const access = await assertCampaignRole(campaignId, 'OWNER');
     const name = input.name.trim();
-    if (!name) throw combatError('Informe o nome do encontro.', 422);
-    if (input.participants.length === 0) throw combatError('Adicione ao menos um participante.', 422);
+    if (!name) throw new DomainError('Informe o nome do encontro.', 422);
+    if (input.participants.length === 0) throw new DomainError('Adicione ao menos um participante.', 422);
 
     if (input.sessionId) {
       const session = await prisma.session.findFirst({ where: { id: input.sessionId, campaignId }, select: { id: true } });
-      if (!session) throw combatError('A sessão informada não pertence a esta campanha.', 422);
+      if (!session) throw new DomainError('A sessão informada não pertence a esta campanha.', 422);
     }
 
-    const sourceIds = input.participants.flatMap((participant) => participant.sourceFileId ? [participant.sourceFileId] : []);
-    const sourceFiles = sourceIds.length
-      ? await prisma.campaignFile.findMany({ where: { id: { in: sourceIds }, campaignId, isTrashed: false }, select: { id: true, type: true, name: true } })
-      : [];
-    const sourceById = new Map(sourceFiles.map((file) => [file.id, file]));
-
-    const ordered = orderInitiative(input.participants.map((participant) => {
-      const source = participant.sourceFileId ? sourceById.get(participant.sourceFileId) : undefined;
-      if (participant.sourceFileId && !source) throw combatError('Um participante não pertence à campanha ou está indisponível.', 422);
-      if (source && ((participant.kind === 'THREAT' && source.type !== 'THREAT') || (participant.kind === 'CHARACTER' && source.type !== 'CHARACTER'))) {
-        throw combatError('O tipo do participante não corresponde ao arquivo selecionado.', 422);
-      }
-      const participantName = participant.name.trim() || source?.name;
-      if (!participantName) throw combatError('Todo participante precisa de um nome.', 422);
-      const maxHp = participant.maxHp ?? null;
-      const currentHp = participant.currentHp ?? maxHp;
-      if (maxHp !== null && maxHp < 0) throw combatError('HP máximo não pode ser negativo.', 422);
-      if (currentHp !== null && currentHp < 0) throw combatError('HP atual não pode ser negativo.', 422);
-      return {
-        ...participant,
-        name: participantName,
-        initiative: Math.trunc(participant.initiative),
-        initiativeBonus: Math.trunc(participant.initiativeBonus ?? 0),
-        currentHp,
-        maxHp,
-        conditions: normalizedConditions(participant.conditions)
-      };
-    }));
+    const participants = orderInitiative(await prepareParticipants(campaignId, input.participants));
 
     const encounter = await prisma.combatEncounter.create({
       data: {
         campaignId,
         sessionId: input.sessionId || null,
         name,
-        participants: {
-          create: ordered.map((participant) => ({
-            sourceFileId: participant.sourceFileId || null,
-            name: participant.name,
-            kind: participant.kind,
-            initiative: participant.initiative,
-            initiativeBonus: participant.initiativeBonus,
-            turnOrder: participant.turnOrder,
-            currentHp: participant.currentHp,
-            maxHp: participant.maxHp,
-            conditions: participant.conditions,
-            isDefeated: participant.currentHp === 0,
-            isVisibleToPlayers: participant.isVisibleToPlayers ?? true
-          }))
-        }
+        participants: { create: participants }
       },
       include: encounterInclude
     });
@@ -130,13 +154,16 @@ export const combatService = {
 
   async start(campaignId: string, encounterId: string) {
     const access = await assertCampaignRole(campaignId, 'OWNER');
-    const encounter = await findEncounter(campaignId, encounterId);
-    if (encounter.status === 'ENDED') throw combatError('Um encontro encerrado não pode ser reiniciado.', 409);
-    if (encounter.participants.length === 0) throw combatError('O encontro não possui participantes.', 422);
-    const updated = await prisma.combatEncounter.update({
-      where: { id: encounterId },
-      data: { status: CombatEncounterStatus.IN_PROGRESS, round: Math.max(1, encounter.round), turnIndex: encounter.participants[0]?.turnOrder ?? 0, startedAt: encounter.startedAt ?? new Date(), endedAt: null },
-      include: encounterInclude
+    const updated = await changeEncounter(campaignId, encounterId, async (tx, encounter) => {
+      assertOpen(encounter);
+      if (encounter.status === 'IN_PROGRESS') return;
+      // Jogadores acompanham um combate por vez.
+      await tx.$queryRaw`SELECT "id" FROM "Campaign" WHERE "id" = ${campaignId} FOR NO KEY UPDATE`;
+      const running = await tx.combatEncounter.findFirst({ where: { campaignId, status: 'IN_PROGRESS' }, select: { name: true } });
+      if (running) throw new DomainError(`Encerre o combate “${running.name}” antes de começar outro.`, 409);
+      const turnIndex = firstCombatTurn(encounter.participants);
+      if (turnIndex === null) throw new DomainError('Nenhum participante está de pé para começar o combate.');
+      await tx.combatEncounter.update({ where: { id: encounterId }, data: { status: CombatEncounterStatus.IN_PROGRESS, round: 1, turnIndex, startedAt: new Date(), endedAt: null } });
     });
     void recordAudit({ campaignId, actorId: access.user.id, action: 'COMBAT_STARTED', entityType: 'CombatEncounter', entityId: encounterId }).catch(() => undefined);
     return updated;
@@ -144,40 +171,101 @@ export const combatService = {
 
   async advance(campaignId: string, encounterId: string) {
     const access = await assertCampaignRole(campaignId, 'OWNER');
-    const encounter = await findEncounter(campaignId, encounterId);
-    if (encounter.status !== 'IN_PROGRESS') throw combatError('Inicie o encontro antes de avançar o turno.', 409);
-    const next = nextCombatTurn(encounter.participants, encounter.turnIndex, encounter.round);
-    if (!next.hasActiveParticipant) throw combatError('Não há participantes ativos para avançar o turno.', 422);
-    const updated = await prisma.combatEncounter.update({ where: { id: encounterId }, data: { turnIndex: next.turnOrder, round: next.round }, include: encounterInclude });
-    void recordAudit({ campaignId, actorId: access.user.id, action: 'COMBAT_TURN_ADVANCED', entityType: 'CombatEncounter', entityId: encounterId, metadata: { round: next.round, turnOrder: next.turnOrder } }).catch(() => undefined);
+    const updated = await changeEncounter(campaignId, encounterId, async (tx, encounter) => {
+      if (encounter.status !== 'IN_PROGRESS') throw new DomainError('Inicie o combate antes de avançar o turno.', 409);
+      const next = nextCombatTurn(encounter.participants, encounter.turnIndex, encounter.round);
+      if (!next.hasActiveParticipant) throw new DomainError('Não há participantes de pé para avançar o turno.');
+      await tx.combatEncounter.update({ where: { id: encounterId }, data: { turnIndex: next.turnOrder, round: next.round } });
+    });
+    void recordAudit({ campaignId, actorId: access.user.id, action: 'COMBAT_TURN_ADVANCED', entityType: 'CombatEncounter', entityId: encounterId, metadata: { round: updated.round, turnOrder: updated.turnIndex } }).catch(() => undefined);
     return updated;
+  },
+
+  async goBack(campaignId: string, encounterId: string) {
+    await assertCampaignRole(campaignId, 'OWNER');
+    return changeEncounter(campaignId, encounterId, async (tx, encounter) => {
+      if (encounter.status !== 'IN_PROGRESS') throw new DomainError('Este combate não está em andamento.', 409);
+      const previous = previousCombatTurn(encounter.participants, encounter.turnIndex, encounter.round);
+      if (!previous) throw new DomainError('O combate já está no primeiro turno.', 409);
+      await tx.combatEncounter.update({ where: { id: encounterId }, data: { turnIndex: previous.turnOrder, round: previous.round } });
+    });
   },
 
   async end(campaignId: string, encounterId: string) {
     const access = await assertCampaignRole(campaignId, 'OWNER');
-    await findEncounter(campaignId, encounterId);
-    const updated = await prisma.combatEncounter.update({ where: { id: encounterId }, data: { status: CombatEncounterStatus.ENDED, endedAt: new Date() }, include: encounterInclude });
+    const updated = await changeEncounter(campaignId, encounterId, async (tx, encounter) => {
+      assertOpen(encounter);
+      await tx.combatEncounter.update({ where: { id: encounterId }, data: { status: CombatEncounterStatus.ENDED, endedAt: new Date() } });
+    });
     void recordAudit({ campaignId, actorId: access.user.id, action: 'COMBAT_ENDED', entityType: 'CombatEncounter', entityId: encounterId, metadata: { round: updated.round } }).catch(() => undefined);
     return updated;
   },
 
-  async updateParticipant(campaignId: string, encounterId: string, participantId: string, input: { hitPointDelta?: number; conditions?: string[]; isVisibleToPlayers?: boolean }) {
+  async remove(campaignId: string, encounterId: string) {
     const access = await assertCampaignRole(campaignId, 'OWNER');
-    const participant = await prisma.combatParticipant.findFirst({ where: { id: participantId, encounterId, encounter: { campaignId } }, include: { sourceFile: { select: { id: true } } } });
-    if (!participant) throw combatError('Participante não encontrado neste encontro.', 404);
+    const { count } = await prisma.combatEncounter.deleteMany({ where: { id: encounterId, campaignId, status: { not: 'IN_PROGRESS' } } });
+    if (count === 0) {
+      await findEncounter(campaignId, encounterId);
+      throw new DomainError('Encerre o combate antes de apagar.', 409);
+    }
+    void recordAudit({ campaignId, actorId: access.user.id, action: 'COMBAT_REMOVED', entityType: 'CombatEncounter', entityId: encounterId }).catch(() => undefined);
+  },
 
-    const hitPoints = input.hitPointDelta === undefined ? undefined : applyHitPointDelta(participant.currentHp, participant.maxHp, Math.trunc(input.hitPointDelta));
-    const updated = await prisma.combatParticipant.update({
-      where: { id: participantId },
-      data: {
-        currentHp: hitPoints?.currentHp,
-        isDefeated: hitPoints?.isDefeated,
-        conditions: input.conditions === undefined ? undefined : normalizedConditions(input.conditions),
-        isVisibleToPlayers: input.isVisibleToPlayers
+  async addParticipants(campaignId: string, encounterId: string, input: CombatParticipantInput[]) {
+    await assertCampaignRole(campaignId, 'OWNER');
+    return changeEncounter(campaignId, encounterId, async (tx, encounter) => {
+      assertOpen(encounter);
+      if (encounter.participants.length + input.length > MAX_PARTICIPANTS) throw new DomainError(`Um combate pode ter até ${MAX_PARTICIPANTS} participantes.`);
+      const prepared = await prepareParticipants(campaignId, input, encounter.participants.map((participant) => participant.name), tx);
+      const last = Math.max(-1, ...encounter.participants.map((participant) => participant.turnOrder));
+      await tx.combatParticipant.createMany({ data: prepared.map((participant, index) => ({ ...participant, encounterId, turnOrder: last + 1 + index })) });
+      const participants = await tx.combatParticipant.findMany({ where: { encounterId } });
+      await saveOrder(tx, encounter, participants, { turnOrder: encounter.turnIndex, round: encounter.round });
+    });
+  },
+
+  async removeParticipant(campaignId: string, encounterId: string, participantId: string) {
+    await assertCampaignRole(campaignId, 'OWNER');
+    return changeEncounter(campaignId, encounterId, async (tx, encounter) => {
+      assertOpen(encounter);
+      const leaving = encounter.participants.find((participant) => participant.id === participantId);
+      if (!leaving) throw new DomainError('Participante não encontrado neste combate.', 404);
+      const remaining = encounter.participants.filter((participant) => participant.id !== participantId);
+      if (remaining.length === 0) throw new DomainError('O combate precisa de ao menos um participante.');
+      await tx.combatParticipant.delete({ where: { id: participantId } });
+      const hadTurn = encounter.status === 'IN_PROGRESS' && leaving.turnOrder === encounter.turnIndex;
+      const current = hadTurn ? nextCombatTurn(remaining, encounter.turnIndex, encounter.round) : { turnOrder: encounter.turnIndex, round: encounter.round };
+      await saveOrder(tx, encounter, remaining, current);
+    });
+  },
+
+  async updateParticipant(campaignId: string, encounterId: string, participantId: string, input: ParticipantPatch) {
+    const access = await assertCampaignRole(campaignId, 'OWNER');
+    let sourceFileId: string | null = null;
+    const updated = await changeEncounter(campaignId, encounterId, async (tx, encounter) => {
+      assertOpen(encounter);
+      const participant = encounter.participants.find((item) => item.id === participantId);
+      if (!participant) throw new DomainError('Participante não encontrado neste combate.', 404);
+      sourceFileId = participant.sourceFileId;
+      const hitPoints = input.hitPointDelta === undefined ? undefined : applyHitPointDelta(participant.currentHp, participant.maxHp, Math.trunc(input.hitPointDelta));
+      await tx.combatParticipant.update({
+        where: { id: participantId },
+        data: {
+          currentHp: hitPoints?.currentHp,
+          isDefeated: input.isDefeated ?? hitPoints?.isDefeated,
+          initiative: input.initiative,
+          conditions: input.conditions === undefined ? undefined : normalizedConditions(input.conditions),
+          isVisibleToPlayers: input.isVisibleToPlayers
+        }
+      });
+      if (input.initiative !== undefined && input.initiative !== participant.initiative) {
+        const participants = encounter.participants.map((item) => item.id === participantId ? { ...item, initiative: input.initiative! } : item);
+        await saveOrder(tx, encounter, participants, { turnOrder: encounter.turnIndex, round: encounter.round });
       }
     });
-    if (participant.sourceFileId && input.hitPointDelta !== undefined) void logHistory(participant.sourceFileId, 'combat_hp_changed', `HP alterado em ${input.hitPointDelta > 0 ? '+' : ''}${input.hitPointDelta}`, access.user.id).catch(() => undefined);
-    void recordAudit({ campaignId, actorId: access.user.id, action: input.hitPointDelta === undefined ? 'COMBAT_PARTICIPANT_UPDATED' : 'COMBAT_HP_CHANGED', entityType: 'CombatParticipant', entityId: participantId, metadata: { encounterId, hitPointDelta: input.hitPointDelta ?? null, isDefeated: updated.isDefeated } }).catch(() => undefined);
+    const isDefeated = updated.participants.find((participant) => participant.id === participantId)?.isDefeated ?? false;
+    if (sourceFileId && input.hitPointDelta !== undefined) void logHistory(sourceFileId, 'combat_hp_changed', `HP alterado em ${input.hitPointDelta > 0 ? '+' : ''}${input.hitPointDelta}`, access.user.id).catch(() => undefined);
+    void recordAudit({ campaignId, actorId: access.user.id, action: input.hitPointDelta === undefined ? 'COMBAT_PARTICIPANT_UPDATED' : 'COMBAT_HP_CHANGED', entityType: 'CombatParticipant', entityId: participantId, metadata: { encounterId, hitPointDelta: input.hitPointDelta ?? null, isDefeated } }).catch(() => undefined);
     return updated;
   },
 

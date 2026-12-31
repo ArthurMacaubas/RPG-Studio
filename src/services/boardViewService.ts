@@ -7,6 +7,7 @@ import type {
   InvestigationBoardViewKind,
   InvestigationBoardViewSnapshot
 } from '@/types';
+import { DomainError } from '@/lib/apiErrors';
 
 const MAX_NAME = 120;
 const MAX_DESCRIPTION = 1000;
@@ -22,15 +23,7 @@ const LAYERS = ['files', 'officialRelationships', 'visualEdges', 'evidence', 'hy
 
 type JsonRecord = Record<string, unknown>;
 
-export class BoardViewIntegrityError extends Error {
-  status: number;
-
-  constructor(message: string, status = 422) {
-    super(message);
-    this.name = 'BoardViewIntegrityError';
-    this.status = status;
-  }
-}
+export class BoardViewIntegrityError extends DomainError {}
 
 function record(value: unknown): value is JsonRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

@@ -4,9 +4,9 @@ import { z } from 'zod';
 import { fileService } from '@/services/fileService';
 
 const updateSchema = z.object({
-  name: z.string().min(1).max(160).optional(),
+  name: z.string().trim().min(1).max(160).optional(),
   description: z.string().max(4000).optional(),
-  content: z.string().optional(),
+  content: z.string().max(500_000).optional(),
   data: z.record(z.unknown()).optional()
 });
 

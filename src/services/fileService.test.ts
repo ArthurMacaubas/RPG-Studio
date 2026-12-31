@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   campaignFileFindUnique: vi.fn(),
   campaignFileFindFirst: vi.fn(),
+  campaignFileFindMany: vi.fn(),
   commentCreate: vi.fn(),
   getViewerContext: vi.fn(),
   publishedFileWhere: vi.fn(),
@@ -16,7 +17,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/prisma', () => ({
   prisma: {
-    campaignFile: { findUnique: mocks.campaignFileFindUnique, findFirst: mocks.campaignFileFindFirst, create: mocks.campaignFileCreate },
+    campaignFile: { findUnique: mocks.campaignFileFindUnique, findFirst: mocks.campaignFileFindFirst, findMany: mocks.campaignFileFindMany, create: mocks.campaignFileCreate },
     comment: { create: mocks.commentCreate },
     tag: { findMany: mocks.tagFindMany },
     $transaction: mocks.transaction,
@@ -48,6 +49,19 @@ describe('fileService publication boundary', () => {
       tag: { findMany: mocks.tagFindMany },
       campaignFile: { create: mocks.campaignFileCreate }
     }));
+  });
+
+  it.each([undefined, 'carta'])('lista com a política de publicação intacta, com ou sem busca (%s)', async (search) => {
+    const policy = { campaignId: 'campaign-1', OR: [{ restrictToGrants: false }, { grants: { some: { userId: 'player-1', canView: true } } }] };
+    mocks.publishedFileWhere.mockReturnValue(policy);
+    mocks.campaignFileFindMany.mockResolvedValue([]);
+
+    await fileService.list({ campaignId: 'campaign-1', search });
+
+    const { where, select } = mocks.campaignFileFindMany.mock.calls[0]![0];
+    expect(where.AND[0]).toEqual(policy);
+    expect(where.OR).toBeUndefined();
+    expect(select.data).toBeUndefined();
   });
 
   it('nega leitura direta de arquivo que não pertence à projeção publicada do jogador', async () => {
