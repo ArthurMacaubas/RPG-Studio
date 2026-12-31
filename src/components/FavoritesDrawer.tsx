@@ -47,7 +47,7 @@ export function FavoritesDrawer({ campaignId, initialFolders }: { campaignId: st
 
   return (
     <>
-      <button ref={buttonRef} type="button" className={`${barStyles.tool} ${open ? barStyles.toolActive : ''}`} onClick={() => setOpen((current) => !current)} aria-expanded={open} aria-controls="favoritos" aria-label="Favoritos">
+      <button ref={buttonRef} type="button" className={`${barStyles.tool} ${open ? barStyles.toolActive : ''}`} onClick={() => setOpen((current) => !current)} aria-expanded={open} aria-controls="favoritos" aria-label="Favoritos" title="Favoritos">
         <Star size={18} aria-hidden="true" /><span className={barStyles.toolText}>Favoritos</span>
       </button>
       <aside id="favoritos" className={styles.drawer} hidden={!open} aria-label="Favoritos" onKeyDown={(event) => { if (event.key === 'Escape' && !event.defaultPrevented) close(); }}>

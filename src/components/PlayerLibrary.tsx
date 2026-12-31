@@ -1,7 +1,7 @@
 'use client';
 /* eslint-disable @next/next/no-img-element -- anexos podem ser URLs externas ou imagens servidas pela API. */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal } from '@/components/Modal';
 import { RichText } from '@/components/RichText';
 import { TagChip } from '@/components/TagChip';
@@ -34,23 +34,29 @@ export function PlayerFileDialog({ file, onClose }: { file: ReadableFile; onClos
 }
 
 /** Tudo o que o Mestre liberou, com busca e filtro por tipo. */
-export function PlayerLibrary({ files, initialFileId }: { files: CampaignFile[]; initialFileId?: string }) {
+export function PlayerLibrary({ files, initialFileId, freshIds = [], onOpen }: { files: CampaignFile[]; initialFileId?: string; freshIds?: string[]; onOpen?: (id: string) => void }) {
   const [query, setQuery] = useState('');
   const [type, setType] = useState<FileType | 'ALL'>('ALL');
   const [selected, setSelected] = useState<CampaignFile | null>(null);
+  const opened = useRef(false);
   const types = useMemo(() => Array.from(new Set(files.map((file) => file.type))), [files]);
   const shown = useMemo(() => {
     const term = query.trim().toLocaleLowerCase('pt-BR');
+    const fresh = (file: CampaignFile) => Number(freshIds.includes(file.id));
     return files.filter((file) => {
       const sheet = sheetOf(file);
       const text = [file.name, file.description, file.content, sheet.concept, sheet.playerName, ...(file.tags ?? []).map(({ tag }) => tag.name)].join(' ').toLocaleLowerCase('pt-BR');
       return (type === 'ALL' || file.type === type) && text.includes(term);
-    });
-  }, [files, query, type]);
+    }).sort((a, b) => fresh(b) - fresh(a));
+  }, [files, query, type, freshIds]);
 
   useEffect(() => {
-    if (initialFileId) setSelected(files.find((file) => file.id === initialFileId) ?? null);
-  }, [files, initialFileId]);
+    const file = initialFileId ? files.find((item) => item.id === initialFileId) : undefined;
+    if (!file || opened.current) return;
+    opened.current = true;
+    setSelected(file);
+    onOpen?.(file.id);
+  }, [files, initialFileId, onOpen]);
 
   if (files.length === 0) return <p className={styles.empty}>O Mestre ainda não liberou nenhum arquivo.</p>;
 
@@ -66,10 +72,10 @@ export function PlayerLibrary({ files, initialFileId }: { files: CampaignFile[];
         {shown.map((file) => {
           const image = file.attachments?.find(isImage);
           return (
-            <button type="button" key={file.id} className={styles.card} onClick={() => setSelected(file)}>
+            <button type="button" key={file.id} className={styles.card} onClick={() => { setSelected(file); onOpen?.(file.id); }}>
               {image && <img src={image.url} alt="" loading="lazy" />}
               <TypeLabel type={file.type} />
-              <strong>{file.name}</strong>
+              <strong>{file.name}{freshIds.includes(file.id) && <em>Novo</em>}</strong>
               {file.description && <span>{file.description}</span>}
             </button>
           );

@@ -19,6 +19,9 @@ import { useToast } from '@/components/ui/ToastProvider';
 import { useAutosave } from '@/hooks/useAutosave';
 import { useShortcuts } from '@/hooks/useShortcuts';
 import { useTableTimer } from '@/hooks/useTableTimer';
+import { PartyPanel } from '@/components/PartyPanel';
+import { RollList } from '@/components/Rolls';
+import { useTable } from '@/components/TableProvider';
 import { CombatEncounterPanel } from '@/components/CombatEncounterPanel';
 import styles from './SessionCommandCenter.module.css';
 
@@ -48,6 +51,7 @@ export function SessionCommandCenter({ campaignId, initialPlanId }: { campaignId
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
   const confirm = useConfirm();
+  const { setTrayOpen } = useTable();
   // Marcações rápidas partem sempre do estado mais recente e são gravadas em ordem.
   const latest = useRef<{ plans: SessionPlanning[]; sessions: CampaignFile[] }>({ plans: [], sessions: [] });
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
@@ -121,7 +125,7 @@ export function SessionCommandCenter({ campaignId, initialPlanId }: { campaignId
     const data = { ...(current.data ?? {}), checklist: toggleItem(checklistOf(current), index) };
     latest.current.sessions = latest.current.sessions.map((item) => item.id === fileId ? { ...item, data } : item);
     setSessions(latest.current.sessions);
-    enqueueSave(() => filesApi.update(fileId, { data }));
+    enqueueSave(() => filesApi.update(fileId, { dataPatch: { checklist: data.checklist } }));
   }
 
   const nextScene = () => { if (plan && clock.current >= 0) togglePlanItem(plan.id, 'agenda', clock.current); };
@@ -202,6 +206,11 @@ export function SessionCommandCenter({ campaignId, initialPlanId }: { campaignId
         </div>
 
         <div className={styles.column}>
+          <PartyPanel campaignId={campaignId} className={styles.box!} />
+          <section className={styles.box} aria-labelledby="rolls-title">
+            <h2 id="rolls-title">Rolagens <button type="button" onClick={() => setTrayOpen(true)}>Rolar dados</button></h2>
+            <RollList limit={12} />
+          </section>
           <Reveal campaignId={campaignId} files={files} linkedIds={linkedIds} onChanged={(id, patch) => setFiles((current) => current.map((item) => item.id === id ? { ...item, ...patch } : item))} />
           <section className={styles.box} aria-labelledby="log-title">
             <h2 id="log-title">Registro</h2>
@@ -213,7 +222,7 @@ export function SessionCommandCenter({ campaignId, initialPlanId }: { campaignId
 
       <StatusItems>
         <span>{running ? 'Mesa em andamento' : 'Relógio parado'}</span>
-        <span><kbd>Espaço</kbd> próxima cena</span><span><kbd>T</kbd> próximo turno</span><span><kbd>P</kbd> pausar</span>
+        <span><kbd>Espaço</kbd> próxima cena</span><span><kbd>T</kbd> próximo turno</span><span><kbd>R</kbd> dados</span><span><kbd>P</kbd> pausar</span>
       </StatusItems>
     </div>
   );

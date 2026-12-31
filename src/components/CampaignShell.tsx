@@ -4,11 +4,13 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { BrandMark } from '@/components/BrandMark';
+import { DiceButton, DiceTray } from '@/components/Rolls';
 import { FavoritesDrawer } from '@/components/FavoritesDrawer';
 import { NavIcon, type NavIconName } from '@/components/NavIcon';
 import { PlayersProvider } from '@/components/PlayerAccess';
 import { SectionTabsAllowed } from '@/components/SectionTabs';
 import { StatusProvider } from '@/components/StatusBar';
+import { TableProvider, useTable } from '@/components/TableProvider';
 import { ThemeButton } from '@/components/ThemeButton';
 import { TypeLabel } from '@/components/TypeLabel';
 import { setPaletteCommands } from '@/components/ui/CommandPalette';
@@ -18,7 +20,7 @@ import { campaignsApi, SAVED } from '@/lib/api';
 import type { CampaignRole } from '@/lib/access';
 import { CAMPAIGN_MENU, LIBRARY_TYPES, libraryHref, OTHER_LIBRARY_TYPES, resolveMenu } from '@/lib/campaignNavigation';
 import { plural } from '@/lib/plural';
-import type { CampaignCounts, CampaignPlayer, FavoriteFolder } from '@/types';
+import type { CampaignCounts, CampaignPlayer, FavoriteFolder, SystemType } from '@/types';
 import styles from './CampaignShell.module.css';
 
 type Item = { id: string; icon: NavIconName; label: string; short?: string; href: string; count?: number };
@@ -27,13 +29,14 @@ const PLAYER_ITEMS: Item[] = [
   { id: 'overview', icon: 'overview', label: 'Minha área', href: '/jogador' },
   { id: 'investigation', icon: 'investigation', label: 'Quadro compartilhado', short: 'Quadro', href: '/jogador/investigacao' }
 ];
-const PHONE_ITEMS = ['overview', 'library', 'investigation', 'sessions', 'players'];
+const PHONE_ITEMS = ['overview', 'library', 'investigation', 'sessions'];
 const NO_PLAYERS: CampaignPlayer[] = [];
 const SECONDARY = 'transfer';
 
 const SHORTCUTS: [keys: string[], action: string][] = [
   [['Ctrl', 'K'], 'Buscar ou executar um comando'],
   [['N'], 'Novo arquivo'],
+  [['R'], 'Abrir os dados'],
   ...CAMPAIGN_MENU.flatMap(({ key, label }): [string[], string][] => key ? [[['G', key.toUpperCase()], `Ir para ${label}`]] : []),
   [['?'], 'Mostrar estes atalhos']
 ];
@@ -46,6 +49,7 @@ const SCREEN_SHORTCUTS: [keys: string[], action: string][] = [
   [['C'], 'Conectar fichas no quadro'],
   [['F'], 'Mostrar o quadro inteiro'],
   [['T'], 'Próximo turno do combate'],
+  [['D'], 'Dar dano ou cura no combate'],
   [['Espaço'], 'Próxima cena da sessão']
 ];
 
@@ -53,15 +57,23 @@ function Keys({ keys }: { keys: string[] }) {
   return <span className={styles.keys}>{keys.map((key) => <kbd key={key}>{key}</kbd>)}</span>;
 }
 
-export function CampaignShell({ campaignId, campaignName, cover, role, favoriteFolders = [], initialCounts, children }: {
+type Props = {
   campaignId: string;
   campaignName: string;
+  system: SystemType;
   cover: { thumb: string; focus: number };
   role: CampaignRole;
   favoriteFolders?: FavoriteFolder[];
   initialCounts: CampaignCounts | null;
   children: ReactNode;
-}) {
+};
+
+export function CampaignShell(props: Props) {
+  return <TableProvider campaignId={props.campaignId} system={props.system} isOwner={props.role !== 'PLAYER'}><Shell {...props} /></TableProvider>;
+}
+
+function Shell({ campaignId, campaignName, cover, role, favoriteFolders = [], initialCounts, children }: Props) {
+  const { trayOpen, setTrayOpen } = useTable();
   const pathname = usePathname() ?? '';
   const router = useRouter();
   const openType = useSearchParams()?.get('tipo') ?? null;
@@ -79,7 +91,7 @@ export function CampaignShell({ campaignId, campaignName, cover, role, favoriteF
     if (isOwner) campaignsApi.counts(campaignId).then(setCounts).catch(() => undefined);
   }, [campaignId, isOwner]);
 
-  useEffect(() => setMenuOpen(false), [pathname]);
+  useEffect(() => { setMenuOpen(false); setTrayOpen(false); }, [pathname, setTrayOpen]);
 
   // O salvamento automático grava várias vezes seguidas: conta uma vez, depois que ele sossega.
   useEffect(() => {
@@ -127,11 +139,13 @@ export function CampaignShell({ campaignId, campaignName, cover, role, favoriteF
     return () => window.removeEventListener('keydown', onKeyDown, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [go, isOwner]);
+  const openDice = () => { setMenuOpen(false); setTrayOpen(!trayOpen); };
   useShortcuts(isOwner ? {
+    r: openDice,
     g: () => { going.current = Date.now() + 1200; },
     n: () => go('/arquivos?novo=1'),
     '?': () => setHelpOpen(true)
-  } : {});
+  } : { r: openDice });
 
   const totals: Partial<Record<string, number>> = counts ? { library: counts.files, investigation: counts.board, sessions: counts.sessions, timeline: counts.events, players: counts.players.length, trash: counts.trashed } : {};
   const items: Item[] = isOwner ? CAMPAIGN_MENU.map((item) => ({ id: item.id, icon: item.id, label: item.label, short: item.id === 'investigation' ? 'Quadro' : undefined, href: item.href, count: totals[item.id] })) : PLAYER_ITEMS;
@@ -171,10 +185,12 @@ export function CampaignShell({ campaignId, campaignName, cover, role, favoriteF
             })}
           </nav>
           <div className={styles.tools}>
+            <DiceButton />
             {isOwner && <FavoritesDrawer campaignId={campaignId} initialFolders={favoriteFolders} />}
             <ThemeButton />
           </div>
         </aside>
+        <DiceTray />
         {menuOpen && <button type="button" className={styles.veil} onClick={() => setMenuOpen(false)} aria-label="Fechar o menu" />}
 
         {children}
@@ -192,6 +208,7 @@ export function CampaignShell({ campaignId, campaignName, cover, role, favoriteF
           {(isOwner ? items.filter(({ id }) => PHONE_ITEMS.includes(id)) : items).map((item) => (
             <Link key={item.id} href={`${base}${item.href}` as never} className={isActive(item) ? styles.phoneActive : ''} aria-current={isActive(item) ? 'true' : undefined}><NavIcon name={item.icon} />{item.short ?? item.label}</Link>
           ))}
+          <button type="button" className={trayOpen ? styles.phoneActive : ''} onClick={openDice} aria-expanded={trayOpen} aria-controls="dados"><NavIcon name="dice" />Dados</button>
           <button type="button" className={activeItem && isOwner && !PHONE_ITEMS.includes(activeItem.id) ? styles.phoneActive : ''} onClick={() => setMenuOpen((open) => !open)} aria-expanded={menuOpen} aria-controls="menu-da-campanha"><NavIcon name="more" />Mais</button>
         </nav>
       </div>

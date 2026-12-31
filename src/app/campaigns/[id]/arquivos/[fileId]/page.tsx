@@ -24,7 +24,8 @@ import { linksOf } from '@/lib/fileLinks';
 import { plural } from '@/lib/plural';
 import { parseSections, toggleSecretSection } from '@/lib/textSections';
 import { libraryHref } from '@/lib/campaignNavigation';
-import { filesApi, tagsApi, campaignsApi } from '@/lib/api';
+import { filesApi, sheetPatch, tagsApi, campaignsApi } from '@/lib/api';
+import { useTable } from '@/components/TableProvider';
 import { useAction } from '@/hooks/useAction';
 import { useAutosave } from '@/hooks/useAutosave';
 import { PageSkeleton } from '@/components/PageSkeleton';
@@ -35,7 +36,17 @@ import { FILE_TYPE_LABELS } from '@/types';
 import { FileText, sectionAnchor } from './FileText';
 import styles from './page.module.css';
 
-type FilePatch = Partial<Pick<CampaignFile, 'name' | 'data'>> & { description?: string; content?: string };
+type FilePatch = Partial<Pick<CampaignFile, 'name'>> & { description?: string; content?: string };
+// Cada parte da ficha espera na fila com nome próprio (“data.vitals”), para que só ela vá ao servidor.
+type SheetPatch = Record<`data.${string}`, unknown>;
+
+function splitPatch(patch: FilePatch & SheetPatch) {
+  const entries = Object.entries(patch);
+  return {
+    fields: Object.fromEntries(entries.filter(([key]) => !key.startsWith('data.'))) as FilePatch,
+    data: Object.fromEntries(entries.filter(([key]) => key.startsWith('data.')).map(([key, value]) => [key.slice(5), value]))
+  };
+}
 
 export default function FileEditorPage() {
   const params = useParams<{ id: string; fileId: string }>();
@@ -56,8 +67,9 @@ export default function FileEditorPage() {
   const { audience, saving: savingAccess, change: changeAccess } = useFileAudience(fileId, file ? audienceOf(file) : []);
   const opened = useRef('');
   const run = useAction();
-  const { saver, status: saveStatus } = useAutosave<FilePatch>(async (patch) => {
-    await filesApi.update(fileId, patch);
+  const { saver, status: saveStatus } = useAutosave<FilePatch & SheetPatch>(async (patch) => {
+    const { fields, data } = splitPatch(patch);
+    await filesApi.update(fileId, { ...fields, ...(Object.keys(data).length ? { dataPatch: sheetPatch(data) } : {}) });
     setLastSavedAt(new Date());
   });
 
@@ -67,7 +79,8 @@ export default function FileEditorPage() {
     try {
       await saver.flush();
       const [loaded, tags, campaign] = await Promise.all([filesApi.get(fileId), tagsApi.list(campaignId), campaignsApi.get(campaignId)]);
-      const next = { ...loaded, ...saver.pending() };
+      const waiting = splitPatch(saver.pending() ?? {});
+      const next = { ...loaded, ...waiting.fields, data: { ...loaded.data, ...waiting.data } };
       setFile(next);
       setName(next.name);
       setAllTags(tags);
@@ -85,6 +98,16 @@ export default function FileEditorPage() {
   }, [fileId, campaignId, saver]);
 
   useEffect(() => { void load(); }, [load]);
+
+  // O jogador ou o combate mexeu na ficha aberta: traz só os dados, sem tocar no texto em edição.
+  const sheetStamp = useTable().pulse?.sheetStamp;
+  const isCharacter = file?.type === 'CHARACTER';
+  useEffect(() => {
+    if (!isCharacter || !sheetStamp) return;
+    let current = true;
+    filesApi.get(fileId).then((loaded) => { if (current && !saver.isDirty()) setFile((open) => open && { ...open, data: loaded.data }); }).catch(() => undefined);
+    return () => { current = false; };
+  }, [sheetStamp, isCharacter, fileId, saver]);
 
   useShortcuts({ e: () => setEditing(true), l: () => setDialog('links'), h: () => setDialog('history') });
 
@@ -147,12 +170,9 @@ export default function FileEditorPage() {
     }, 'Não foi possível enviar o comentário');
   }
 
-  function updateSheetData(next: SheetData) {
-    edit({ data: { ...(file!.data as Record<string, unknown>), ...next } });
-  }
-
-  function updateChecklist(items: ChecklistItem[]) {
-    edit({ data: { ...(file!.data as Record<string, unknown>), checklist: items } });
+  function updateData(patch: Partial<SheetData> & { checklist?: ChecklistItem[] }) {
+    setFile((current) => (current ? { ...current, data: { ...current.data, ...patch } } : current));
+    saver.queue(Object.fromEntries(Object.entries(patch).map(([key, value]) => [`data.${key}`, value])));
   }
 
   const content = file.content ?? '';
@@ -232,7 +252,7 @@ export default function FileEditorPage() {
               campaignId={campaignId}
               system={campaignSystem}
               data={(file.data ?? {}) as SheetData}
-              onChange={updateSheetData}
+              onChange={updateData}
               variant={file.type === 'THREAT' ? 'THREAT' : 'CHARACTER'}
             />
           )}
@@ -240,7 +260,7 @@ export default function FileEditorPage() {
           {file.type === 'SESSION' && (
             <ChecklistEditor
               items={((file.data as { checklist?: ChecklistItem[] })?.checklist ?? []) as ChecklistItem[]}
-              onChange={updateChecklist}
+              onChange={(checklist) => updateData({ checklist })}
             />
           )}
         </article>

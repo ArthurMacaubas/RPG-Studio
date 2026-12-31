@@ -4,7 +4,6 @@ import { apiErrorResponse } from '@/lib/apiErrors';
 import { combatService } from '@/services/combatService';
 
 const schema = z.object({
-  hitPointDelta: z.number().int().min(-100000).max(100000).optional(),
   initiative: z.number().int().min(-100).max(1000).optional(),
   isDefeated: z.boolean().optional(),
   conditions: z.array(z.string().trim().min(1).max(80)).max(12).optional(),

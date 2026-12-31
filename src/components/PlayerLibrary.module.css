@@ -10,6 +10,7 @@
 .card strong { font-size: 1rem; overflow-wrap: anywhere; }
 .card > span:last-child:not(:nth-child(1)) { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .card strong + span { color: var(--color-text-muted); }
+.card em { margin-left: 8px; color: var(--color-accent); font-size: var(--font-size-caption); font-style: normal; }
 .empty { padding: 11px 0; color: var(--color-text-muted); }
 .read { display: grid; grid-template-columns: minmax(0, 1fr); gap: 13px; }
 .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }

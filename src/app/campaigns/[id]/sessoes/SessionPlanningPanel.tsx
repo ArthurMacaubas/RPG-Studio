@@ -1,5 +1,7 @@
 'use client';
 
+import { leftovers } from '@/lib/sessionRoom';
+import { plural } from '@/lib/plural';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -71,6 +73,7 @@ export default function SessionPlanningPanel({ campaignId, initialPlanId = '', s
   const [hypotheses, setHypotheses] = useState<InvestigationHypothesis[]>([]);
   const [views, setViews] = useState<InvestigationBoardViewItem[]>([]);
   const [newName, setNewName] = useState('');
+  const [carry, setCarry] = useState(true);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [linksChanged, setLinksChanged] = useState(false);
@@ -82,6 +85,7 @@ export default function SessionPlanningPanel({ campaignId, initialPlanId = '', s
   useEffect(() => { if (startNew && !loading) newNameRef.current?.focus(); }, [startNew, loading]);
 
   const selectedPlan = useMemo(() => plans.find((plan) => plan.id === selectedId) ?? null, [plans, selectedId]);
+  const pending = useMemo(() => leftovers(plans), [plans]);
   const previousPlan = useMemo(() => findPreviousSession(plans, selectedId), [plans, selectedId]);
 
   const unsaved = Boolean(draft && selectedPlan) && (linksChanged || JSON.stringify(draft) !== JSON.stringify(toDraft(selectedPlan!)));
@@ -160,7 +164,7 @@ export default function SessionPlanningPanel({ campaignId, initialPlanId = '', s
     setBusy(true);
     setError('');
     try {
-      const plan = await sessionPlansApi.create(campaignId, { name: newName.trim(), checklist: [], objectives: [], agenda: [], fileIds: [], hypothesisIds: [], viewIds: [] });
+      const plan = await sessionPlansApi.create(campaignId, { name: newName.trim(), checklist: [], objectives: (carry && pending?.objectives) || [], agenda: (carry && pending?.agenda) || [], fileIds: [], hypothesisIds: [], viewIds: [] });
       setPlans((current) => orderSessionPlans([...current, plan]));
       setSelectedId(plan.id);
       setDraft(toDraft(plan));
@@ -291,6 +295,7 @@ export default function SessionPlanningPanel({ campaignId, initialPlanId = '', s
             <input ref={newNameRef} value={newName} onChange={(event) => setNewName(event.target.value)} maxLength={160} placeholder="Nome da nova sessão" aria-label="Nome da nova sessão" />
             <Button type="submit" variant="secondary" disabled={busy || !newName.trim()}>Criar</Button>
           </form>
+          {pending && newName.trim() && <label className={styles.carry}><input type="checkbox" checked={carry} onChange={(event) => setCarry(event.target.checked)} />Trazer {plural(pending.count, 'pendência', 'pendências')} de {pending.from}</label>}
           {plans.length === 0 && <p className={styles.muted}>Nenhuma sessão ainda.</p>}
           {plans.map((plan) => <button type="button" key={plan.id} className={`${styles.plan} ${selectedId === plan.id ? styles.planOn : ''}`} aria-current={selectedId === plan.id ? 'true' : undefined} onClick={() => void selectPlan(plan.id)}><b>{plan.name}</b><span>{plan.status === 'COMPLETED' ? 'Concluída' : plan.date ? <ShortDate iso={plan.date} /> : 'Sem data'}</span></button>)}
         </aside>

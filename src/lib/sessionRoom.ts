@@ -22,6 +22,19 @@ export function countDone(items: { done: boolean }[]) {
   return items.filter((item) => item.done).length;
 }
 
+type Item = { id: string; label: string; done: boolean; minutes?: number };
+type Played = { name: string; order: number; status: SessionPlanningStatus; agenda: Item[]; objectives: Item[] };
+
+/** O que a última sessão jogada deixou por fazer. Vale só enquanto não existe outra depois dela. */
+export function leftovers(plans: Played[]) {
+  const last = [...plans].sort((a, b) => a.order - b.order).at(-1);
+  if (last?.status !== 'COMPLETED') return null;
+  const open = (items: Item[]) => items.filter((item) => !item.done).map(({ id, label, minutes }) => ({ id, label, done: false, ...(minutes ? { minutes } : {}) }));
+  const agenda = open(last.agenda);
+  const objectives = open(last.objectives);
+  return agenda.length + objectives.length ? { from: last.name, agenda, objectives, count: agenda.length + objectives.length } : null;
+}
+
 type Scene = { done: boolean; minutes?: number; seconds?: number };
 
 /** Tempo já gasto nas cenas concluídas. */

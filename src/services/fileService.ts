@@ -11,6 +11,7 @@ import { requireUser } from '@/lib/auth';
 import { recordAudit } from '@/services/auditService';
 import { contentMatchWhere, getViewerContext, publishedFileWhere, publicationSelect } from '@/lib/publicationPolicy';
 import { DomainError } from '@/lib/apiErrors';
+import { changeSheet } from '@/services/sheetService';
 import { publicText } from '@/lib/textSections';
 
 export interface ListFilesParams {
@@ -42,6 +43,8 @@ export interface UpdateFileInput {
   description?: string;
   content?: string;
   data?: Record<string, unknown>;
+  /** Só as partes da ficha que mudaram; `null` remove. */
+  dataPatch?: Record<string, unknown>;
 }
 
 async function getOrCreateDefaultFavoriteFolderId(campaignId: string): Promise<string> {
@@ -175,9 +178,9 @@ export const fileService = {
     return file;
   },
 
-  async update(id: string, input: UpdateFileInput, authorId?: string) {
+  async update(id: string, { dataPatch, ...input }: UpdateFileInput, authorId?: string) {
     await assertFileAccess(id, { includeTrashed: true, write: true });
-    const file = await prisma.campaignFile.update({
+    const file = dataPatch ? await changeSheet(id, () => dataPatch, () => input as Prisma.CampaignFileUpdateInput) : await prisma.campaignFile.update({
       where: { id },
       data: {
         ...input,

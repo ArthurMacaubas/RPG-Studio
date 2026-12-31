@@ -182,7 +182,7 @@ export function remapCustomSystemData(value: unknown, maps: {
   }
   const result: Record<string, unknown> = {};
   for (const [childKey, childValue] of Object.entries(value)) {
-    const keyMap = childKey === 'attributes' ? maps.attributeIds : childKey === 'skills' ? maps.skillIds : undefined;
+    const keyMap = childKey === 'attributes' ? maps.attributeIds : childKey === 'skills' || childKey === 'training' ? maps.skillIds : undefined;
     if (keyMap && isRecord(childValue)) {
       result[childKey] = Object.fromEntries(Object.entries(childValue).map(([id, nestedValue]) => {
         const remapped = keyMap.get(id);
@@ -214,8 +214,8 @@ function validateCustomSystemDataReferences(
       addValidationIssue(errors, issues, `${path}.${key}`, child, `reference.customSystem.${targetKind}`, `${path}.${key} referencia um ID inexistente em customSystem.${targetKind}.`);
       continue;
     }
-    if ((key === 'attributes' || key === 'skills') && isRecord(child)) {
-      const targetIds = customIds.get(key);
+    if ((key === 'attributes' || key === 'skills' || key === 'training') && isRecord(child)) {
+      const targetIds = customIds.get(key === 'training' ? 'skills' : key);
       for (const [referenceId, nested] of Object.entries(child)) {
         if (!targetIds?.has(referenceId)) {
           addValidationIssue(errors, issues, `${path}.${key}.${referenceId}`, referenceId, `reference.customSystem.${key}`, `${path}.${key}.${referenceId} referencia um ID inexistente em customSystem.${key}.`);

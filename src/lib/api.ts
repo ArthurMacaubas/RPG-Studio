@@ -1,48 +1,53 @@
 import type {
-  CampaignFile,
   Attachment,
+  BoardEdgeItem,
+  BoardNodeItem,
+  Campaign,
+  CampaignAttributeDef,
+  CampaignClassDef,
+  CampaignCounts,
+  CampaignDetail,
+  CampaignExportDocument,
+  CampaignFile,
+  CampaignHealth,
+  CampaignImportDryRun,
+  CampaignImportIdentityMode,
+  CampaignRaceDef,
+  CampaignSkillDef,
+  CampaignTransferValidation,
+  CombatEncounter,
+  CombatParticipantInput,
+  EvidenceStance,
   ExplorerScope,
-  FileType,
-  SortField,
-  Tag,
   FavoriteFolder,
+  FileType,
+  HitPointSnapshot,
+  HypothesisEvidence,
+  HypothesisStatus,
+  InvestigationBoardGroup,
+  InvestigationBoardPinItem,
+  InvestigationBoardViewItem,
+  InvestigationBoardViewKind,
+  InvestigationBoardViewSnapshot,
+  InvestigationHypothesis,
+  PartyMember,
+  PlayerAccessPreviewData,
+  PlayerCombatView,
+  PlayerModeConfigData,
+  PlayerVisibilityRow,
+  PublicCampaignData,
   Relationship,
   RelationshipImportance,
   RelationshipKind,
   RelationshipType,
   RelationshipVisibility,
-  CampaignDetail,
-  CampaignAttributeDef,
-  CampaignSkillDef,
-  CampaignClassDef,
-  CampaignRaceDef,
-  TimelineEventItem,
-  BoardNodeItem,
-  BoardEdgeItem,
-  InvestigationBoardPinItem,
-  InvestigationBoardGroup,
-  InvestigationBoardViewItem,
-  InvestigationBoardViewKind,
-  InvestigationBoardViewSnapshot,
-  PlayerModeConfigData,
-  PlayerAccessPreviewData,
-  PlayerVisibilityRow,
-  PublicCampaignData,
-  Campaign,
-  CampaignCounts,
-  CampaignHealth,
   SessionPlanning,
-  CampaignExportDocument,
-  CampaignImportDryRun,
-  CampaignImportIdentityMode,
-  CampaignTransferValidation,
-  HypothesisStatus,
-  EvidenceStance,
-  InvestigationHypothesis,
-  HypothesisEvidence,
-  CombatEncounter,
-  CombatParticipantInput,
-  PlayerCombatView
+  SheetData,
+  SortField,
+  TablePulse,
+  TableRoll,
+  Tag,
+  TimelineEventItem
 } from '@/types';
 import type { FileAudience } from '@/lib/fileAccess';
 
@@ -90,7 +95,7 @@ export interface CampaignMemberItem {
 /** Avisa a tela que algo foi gravado: o menu refaz as contagens e a barra de status mostra a hora. */
 export const SAVED = 'rpg:gravado';
 /** Usam POST, mas só consultam. */
-const READ_ONLY = /\/(simulate|validate|dry-run|auth\/\w+)(\?|$)/;
+const READ_ONLY = /\/(simulate|validate|dry-run|auth\/\w+|mesa)(\?|$)/;
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const isMultipart = typeof FormData !== 'undefined' && init?.body instanceof FormData;
@@ -166,6 +171,33 @@ export interface ListFilesQuery {
   withData?: boolean;
 }
 
+/** O servidor junta a parte enviada à ficha. Apagar um campo vai como `null`, porque o JSON descarta `undefined`. */
+export const sheetPatch = (patch: Record<string, unknown>) => Object.fromEntries(Object.entries(patch).map(([key, value]) => [key, value ?? null]));
+
+export const tableApi = {
+  pulse(campaignId: string) {
+    return request<TablePulse>(`/api/campaigns/${campaignId}/mesa`);
+  },
+  party(campaignId: string) {
+    return request<PartyMember[]>(`/api/campaigns/${campaignId}/mesa?ver=grupo`);
+  },
+  roll(campaignId: string, input: { expression: string; label?: string; secret?: boolean }) {
+    return request<TableRoll>(`/api/campaigns/${campaignId}/mesa`, { method: 'POST', body: JSON.stringify({ action: 'ROLL', ...input }) });
+  },
+  rollInitiative(campaignId: string) {
+    return request<TableRoll>(`/api/campaigns/${campaignId}/mesa`, { method: 'POST', body: JSON.stringify({ action: 'INITIATIVE' }) });
+  },
+  passTurn(campaignId: string) {
+    return request<{ ok: true }>(`/api/campaigns/${campaignId}/mesa`, { method: 'POST', body: JSON.stringify({ action: 'PASS_TURN' }) });
+  },
+  rest(campaignId: string, kind: 'short' | 'long') {
+    return request<{ count: number }>(`/api/campaigns/${campaignId}/mesa`, { method: 'POST', body: JSON.stringify({ action: 'REST', kind }) });
+  },
+  changeHitPoints(campaignId: string, fileId: string, delta: number) {
+    return request<{ ok: true }>(`/api/campaigns/${campaignId}/mesa`, { method: 'POST', body: JSON.stringify({ action: 'HP', fileId, delta }) });
+  }
+};
+
 export const playerCharacterApi = {
   get(campaignId: string) {
     return request<{ character: CampaignFile | null }>(`/api/campaigns/${campaignId}/player-character`);
@@ -174,7 +206,7 @@ export const playerCharacterApi = {
     return request<{ character: CampaignFile }>(`/api/campaigns/${campaignId}/player-character`, { method: 'POST', body: JSON.stringify({ name }) });
   },
   update(fileId: string, data: Record<string, unknown>) {
-    return request<CampaignFile>(`/api/player-character/${fileId}`, { method: 'PATCH', body: JSON.stringify({ data }) });
+    return request<{ data: SheetData }>(`/api/player-character/${fileId}`, { method: 'PATCH', body: JSON.stringify({ data: sheetPatch(data) }) });
   }
 };
 
@@ -185,11 +217,14 @@ export const combatApi = {
   create(campaignId: string, input: { name: string; sessionId?: string; participants: CombatParticipantInput[] }) {
     return request<CombatEncounter>(`/api/campaigns/${campaignId}/combat`, { method: 'POST', body: JSON.stringify(input) });
   },
-  action(campaignId: string, encounterId: string, action: 'START' | 'ADVANCE' | 'BACK' | 'END') {
+  action(campaignId: string, encounterId: string, action: 'START' | 'ADVANCE' | 'BACK' | 'END' | 'ROLL') {
     return request<CombatEncounter>(`/api/campaigns/${campaignId}/combat/${encounterId}/action`, { method: 'POST', body: JSON.stringify({ action }) });
   },
-  updateParticipant(campaignId: string, encounterId: string, participantId: string, input: { hitPointDelta?: number; initiative?: number; isDefeated?: boolean; conditions?: string[]; isVisibleToPlayers?: boolean }) {
+  updateParticipant(campaignId: string, encounterId: string, participantId: string, input: { initiative?: number; isDefeated?: boolean; conditions?: string[]; isVisibleToPlayers?: boolean }) {
     return request<CombatEncounter>(`/api/campaigns/${campaignId}/combat/${encounterId}/participants/${participantId}`, { method: 'PATCH', body: JSON.stringify(input) });
+  },
+  changeHitPoints(campaignId: string, encounterId: string, input: { changes: { participantId: string; hitPointDelta: number }[] } | { restore: HitPointSnapshot[] }) {
+    return request<{ encounter: CombatEncounter; undo: HitPointSnapshot[] }>(`/api/campaigns/${campaignId}/combat/${encounterId}/vida`, { method: 'POST', body: JSON.stringify(input) });
   },
   addParticipants(campaignId: string, encounterId: string, participants: CombatParticipantInput[]) {
     return request<CombatEncounter>(`/api/campaigns/${campaignId}/combat/${encounterId}/participants`, { method: 'POST', body: JSON.stringify({ participants }) });
@@ -246,7 +281,7 @@ export const filesApi = {
     });
   },
 
-  update(fileId: string, input: Partial<Pick<CampaignFile, 'name' | 'description' | 'content' | 'data'>>) {
+  update(fileId: string, input: Partial<Pick<CampaignFile, 'name' | 'description' | 'content' | 'data'>> & { dataPatch?: Record<string, unknown> }) {
     return request<CampaignFile>(`/api/files/${fileId}`, { method: 'PATCH', body: JSON.stringify(input) });
   },
 

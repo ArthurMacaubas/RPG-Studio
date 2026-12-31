@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countDone, pickInitialSession, toggleItem, sceneClock, spentSeconds, toggleScene } from './sessionRoom';
+import { leftovers, countDone, pickInitialSession, toggleItem, sceneClock, spentSeconds, toggleScene } from './sessionRoom';
 
 const plan = (id: string, order: number, status: 'PLANNED' | 'COMPLETED') => ({ id, order, status });
 
@@ -51,5 +51,18 @@ describe('spentSeconds', () => {
     const agenda = [{ done: true, seconds: 1440 }, { done: true }, { done: false, seconds: 99 }];
     expect(spentSeconds(agenda)).toBe(1440);
     expect(sceneClock(agenda, spentSeconds(agenda) + 5).seconds).toBe(5);
+  });
+});
+
+describe('leftovers', () => {
+  const item = (id: string, done: boolean, extra = {}) => ({ id, label: id, done, ...extra });
+  const played = { name: 'Sessão 1', order: 1, status: 'COMPLETED' as const, agenda: [item('a', true), item('b', false, { minutes: 20, seconds: 90 })], objectives: [item('c', false)] };
+  it('leva o que ficou por fazer, sem o tempo gasto', () => {
+    expect(leftovers([played])).toEqual({ from: 'Sessão 1', count: 2, agenda: [{ id: 'b', label: 'b', done: false, minutes: 20 }], objectives: [{ id: 'c', label: 'c', done: false }] });
+  });
+  it('não repete quando já existe uma sessão depois, nem sem pendências', () => {
+    expect(leftovers([played, { ...played, order: 2, status: 'PLANNED' }])).toBeNull();
+    expect(leftovers([{ ...played, agenda: [], objectives: [] }])).toBeNull();
+    expect(leftovers([])).toBeNull();
   });
 });

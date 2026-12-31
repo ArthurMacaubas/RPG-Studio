@@ -4,6 +4,9 @@ import { campaignShellService } from '@/services/campaignShellService';
 import { getCampaignAccess } from '@/lib/access';
 import { DomainError } from '@/lib/apiErrors';
 import { audienceOf, canSee } from '@/lib/fileAccess';
+import { hitPointsOf } from '@/lib/sheetRules';
+import { sheetData } from '@/services/sheetService';
+import { tableService } from '@/services/tableService';
 import type { SessionPlanItem } from '@/types';
 
 const RECENT = 12;
@@ -13,7 +16,7 @@ export const campaignDashboardService = {
   async get(campaignId: string) {
     const access = await getCampaignAccess(campaignId);
     if (access.role !== 'OWNER') throw new DomainError('Dashboard administrativo indisponível para jogador.', 404);
-    const [files, history, session, hypotheses, players, encounter, health] = await Promise.all([
+    const [files, history, session, hypotheses, players, encounter, health, last, party] = await Promise.all([
       prisma.campaignFile.findMany({
         where: { campaignId, isTrashed: false, isArchived: false },
         select: { type: true, restrictToGrants: true, playerVisibility: { select: { isVisible: true } }, grants: { select: { userId: true, canView: true } }, _count: { select: { relationshipsFrom: true, relationshipsTo: true } } }
@@ -43,7 +46,9 @@ export const campaignDashboardService = {
         orderBy: { updatedAt: 'desc' },
         select: { name: true, status: true, _count: { select: { participants: true } } }
       }),
-      computeCampaignHealth(campaignId)
+      computeCampaignHealth(campaignId),
+      prisma.session.findFirst({ where: { campaignId, status: 'COMPLETED' }, orderBy: [{ order: 'desc' }, { id: 'desc' }], select: { id: true, name: true, postSummary: true, agenda: true, objectives: true } }),
+      tableService.party(campaignId)
     ]);
 
     const seen = new Set<string>();
@@ -57,6 +62,8 @@ export const campaignDashboardService = {
       fileCount: files.length,
       clueCount: clues.length,
       recent,
+      last: last && { id: last.id, name: last.name, summary: last.postSummary?.trim() || null, pending: [...planItems(last.agenda), ...planItems(last.objectives)].filter((item) => !item.done).map((item) => item.label) },
+      party: party.map(({ id, name, data }) => ({ id, name, life: hitPointsOf(sheetData(data)) })),
       session: session && {
         id: session.id,
         name: session.name,

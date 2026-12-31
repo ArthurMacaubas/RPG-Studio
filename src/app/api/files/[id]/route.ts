@@ -7,8 +7,9 @@ const updateSchema = z.object({
   name: z.string().trim().min(1).max(160).optional(),
   description: z.string().max(4000).optional(),
   content: z.string().max(500_000).optional(),
-  data: z.record(z.unknown()).optional()
-});
+  data: z.record(z.unknown()).optional(),
+  dataPatch: z.record(z.unknown()).optional()
+}).refine((input) => !(input.data && input.dataPatch));
 
 export async function GET(_req: NextRequest, { params }: { params: { id: string } }) {
   try {

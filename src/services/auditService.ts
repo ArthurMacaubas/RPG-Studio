@@ -29,7 +29,8 @@ export const auditService = {
   async listForCampaign(campaignId: string, take = 80) {
     await assertCampaignRole(campaignId, 'OWNER');
     return prisma.auditEvent.findMany({
-      where: { campaignId },
+      // As rolagens têm lista própria na mesa e encheriam o registro.
+      where: { campaignId, action: { not: 'DICE_ROLLED' } },
       include: { actor: { select: { id: true, name: true, email: true } } },
       orderBy: { createdAt: 'desc' },
       take: Math.min(Math.max(take, 1), 200)

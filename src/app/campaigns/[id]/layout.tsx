@@ -19,7 +19,7 @@ export default async function CampaignLayout({ children, params }: { children: R
       {/* Na raiz do documento, para que janelas e avisos também usem a cor da campanha. */}
       <style>{`html:root{--hb:${hues[0]};--ha:${hues[1]}}`}</style>
       <a className="skip-link" href="#conteudo">Ir para o conteúdo</a>
-      <CampaignShell campaignId={campaign.id} campaignName={campaign.name} cover={{ thumb, focus }} role={access.role} favoriteFolders={campaign.favoriteFolders} initialCounts={counts}>
+      <CampaignShell campaignId={campaign.id} campaignName={campaign.name} system={campaign.system} cover={{ thumb, focus }} role={access.role} favoriteFolders={campaign.favoriteFolders} initialCounts={counts}>
         <main className={styles.workspace} id="conteudo" tabIndex={-1}>
           {isOwner ? children : <PlayerRouteGuard campaignId={campaign.id}>{children}</PlayerRouteGuard>}
         </main>

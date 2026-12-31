@@ -27,6 +27,8 @@ const LABELS: Record<string, string> = {
   MEMBER_AUDIENCE_UPDATED: 'Grupo de segredos alterado',
   MEMBER_LEFT: 'Jogador saiu da campanha',
   MEMBER_REMOVED: 'Jogador removido',
+  PARTY_LONG_REST: 'Descanso longo do grupo',
+  PARTY_SHORT_REST: 'Descanso curto do grupo',
   PLAYER_CHARACTER_CREATED: 'Personagem criado por jogador',
   PLAYER_CHARACTER_UPDATED: 'Ficha alterada por jogador',
   PLAYER_MODE_ENABLED: 'Área do jogador ativada',

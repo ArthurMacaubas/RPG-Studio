@@ -6,6 +6,7 @@ import { CharacterSheet } from '@/components/CharacterSheet';
 import { Button } from '@/components/ui/Button';
 import { useAutosave } from '@/hooks/useAutosave';
 import type { CampaignFile, SheetData, SystemType } from '@/types';
+import { useTable } from '@/components/TableProvider';
 import { StatusItems } from '@/components/StatusBar';
 import { Panel } from '@/components/ui/Panel';
 import rows from '@/components/ui/Rows.module.css';
@@ -25,8 +26,17 @@ export function PlayerCharacterPanel({ campaignId, system }: Props) {
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // A ficha é gravada inteira a cada vez; o que falhou continua na tela e vai na próxima tentativa.
-  const { saver, status: saveState } = useAutosave<SheetData>((next) => playerCharacterApi.update(character!.id, next as Record<string, unknown>));
+  // Só vai o que mudou; o que falhou continua na tela e segue na próxima tentativa.
+  const { saver, status: saveState } = useAutosave<Partial<SheetData>>((patch) => playerCharacterApi.update(character!.id, patch as Record<string, unknown>));
+  const live = useTable().pulse?.sheet;
+
+  // O Mestre deu dano ou o grupo descansou: a ficha aberta acompanha, sem desfazer o que está sendo digitado.
+  useEffect(() => {
+    if (!live) return;
+    const waiting = saver.pending() ?? {};
+    if (saver.isDirty() && Object.keys(waiting).length === 0) return;
+    setSheet((current) => current && { ...current, ...Object.fromEntries(Object.entries(live).filter(([key, value]) => value !== null && !(key in waiting))) });
+  }, [live, saver]);
 
   const load = useCallback(async () => {
     try {
@@ -59,9 +69,9 @@ export function PlayerCharacterPanel({ campaignId, system }: Props) {
     }
   }
 
-  function changeSheet(next: SheetData) {
-    setSheet(next);
-    saver.queue(next);
+  function changeSheet(patch: Partial<SheetData>) {
+    setSheet((current) => ({ ...current, ...patch }));
+    saver.queue(patch);
   }
 
   const saveLabel = { idle: 'Tudo salvo', saving: 'Salvando', saved: 'Tudo salvo', error: 'Não salvo' }[saveState];

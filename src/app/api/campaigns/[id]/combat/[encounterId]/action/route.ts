@@ -3,13 +3,14 @@ import { z } from 'zod';
 import { apiErrorResponse } from '@/lib/apiErrors';
 import { combatService } from '@/services/combatService';
 
-const schema = z.object({ action: z.enum(['START', 'ADVANCE', 'BACK', 'END']) });
+const schema = z.object({ action: z.enum(['START', 'ADVANCE', 'BACK', 'END', 'ROLL']) });
 
 const RUN = {
   START: combatService.start,
   ADVANCE: combatService.advance,
   BACK: combatService.goBack,
-  END: combatService.end
+  END: combatService.end,
+  ROLL: combatService.rollMissing
 };
 
 export async function POST(request: Request, { params }: { params: { id: string; encounterId: string } }) {

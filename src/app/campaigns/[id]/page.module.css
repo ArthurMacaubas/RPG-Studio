@@ -6,6 +6,7 @@
 .box > h2 a { text-decoration: none; }
 .box > h2 a:not(:first-child) { color: var(--color-text-muted); font-weight: 500; }
 .box a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.recap { display: -webkit-box; margin: 11px 13px; overflow: hidden; white-space: pre-line; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 6; }
 .empty { padding: 11px 13px; color: var(--color-text-muted); }
 .empty a { color: var(--color-accent); font-weight: 600; }
 .cells { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; }

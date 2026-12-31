@@ -1,0 +1,18 @@
+.empty { padding: 11px 13px; color: var(--color-text-muted); }
+.member { display: grid; gap: 5px; padding: 8px 13px; }
+.member + .member { border-top: 1px solid var(--color-border); }
+.member > div { display: flex; min-height: 22px; align-items: center; justify-content: space-between; gap: 10px; }
+.member a { min-width: 0; font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.member a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.member > div > b { flex: none; }
+.member .down { color: var(--color-danger); }
+.member > i { display: block; height: 6px; overflow: hidden; border-radius: 3px; background: var(--color-canvas-deep); }
+.member > i b { display: block; height: 100%; background: var(--color-success); transition: width var(--transition-base); }
+.member > i .low { background: var(--color-danger); }
+.member small { color: var(--color-text-muted); font-size: var(--font-size-caption); }
+.member span { display: flex; flex: none; gap: 4px; }
+.member span button { min-width: 36px; min-height: 26px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: var(--color-surface-hover); color: var(--color-text); font-weight: 600; cursor: pointer; }
+.member span button:hover:not(:disabled) { border-color: var(--color-accent); }
+.foot { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 8px 9px; border-top: 1px solid var(--color-border); }
+.foot input { width: 58px; min-height: 29px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: transparent; text-align: center; }
+@media (max-width: 760px) { .member span button { min-width: 48px; min-height: 40px; } .foot input { min-height: 42px; } }

@@ -1,11 +1,17 @@
 import { CombatEncounterStatus, CombatParticipantKind, FileType, Prisma } from '@prisma/client';
 import { assertCampaignRole, getCampaignAccess } from '@/lib/access';
-import { applyHitPointDelta, canRevealOwnCombatStatus, firstCombatTurn, nextCombatTurn, orderInitiative, previousCombatTurn, turnAfterReorder, uniqueParticipantNames } from '@/lib/combatRules';
+import { canRevealOwnCombatStatus, firstCombatTurn, nextCombatTurn, orderInitiative, previousCombatTurn, turnAfterReorder, uniqueParticipantNames } from '@/lib/combatRules';
 import { prisma } from '@/lib/prisma';
 import { playerVisibleWhere } from '@/services/playerModeService';
 import { recordAudit } from '@/services/auditService';
 import { logHistory } from '@/services/historyService';
 import { DomainError } from '@/lib/apiErrors';
+import { damageVitals, hitPointPatch, hitPointsOf, initiativeBonus, initiativeRoll, tickConditions, untickConditions, type HitPoints } from '@/lib/sheetRules';
+import { lockSheet, sheetData } from '@/services/sheetService';
+import { rollService } from '@/services/rollService';
+import { plus, rollDice } from '@/lib/dice';
+import { randomInt } from 'crypto';
+import type { HitPointSnapshot } from '@/types';
 
 type CombatParticipantInput = {
   sourceFileId?: string;
@@ -19,7 +25,8 @@ type CombatParticipantInput = {
   isVisibleToPlayers?: boolean;
 };
 
-type ParticipantPatch = { hitPointDelta?: number; initiative?: number; isDefeated?: boolean; conditions?: string[]; isVisibleToPlayers?: boolean };
+type HitPointChange = { participantId: string; hitPointDelta: number };
+type ParticipantPatch = { initiative?: number; isDefeated?: boolean; conditions?: string[]; isVisibleToPlayers?: boolean };
 
 type EncounterInput = {
   name: string;
@@ -103,12 +110,38 @@ async function prepareParticipants(campaignId: string, input: CombatParticipantI
       currentHp,
       maxHp,
       conditions: normalizedConditions(participant.conditions),
-      isDefeated: currentHp === 0,
+      // Personagem a zero ainda joga a vez: é quando ele luta contra a morte.
+      isDefeated: currentHp === 0 && source?.type !== 'CHARACTER',
       isVisibleToPlayers: participant.isVisibleToPlayers ?? true
     };
   });
   const names = uniqueParticipantNames(participants.map((participant) => participant.name), takenNames);
   return participants.map((participant, index) => ({ ...participant, name: names[index] ?? participant.name }));
+}
+
+async function saveHitPoints(tx: Tx, participant: Encounter['participants'][number], life: HitPoints, isDefeated: boolean) {
+  await tx.combatParticipant.update({ where: { id: participant.id }, data: { currentHp: life.current, isDefeated } });
+  if (participant.sourceFile?.type !== 'CHARACTER') return;
+  const sheet = await lockSheet(tx, participant.sourceFile.id);
+  if (sheet) await tx.campaignFile.update({ where: { id: participant.sourceFile.id }, data: { data: { ...sheet.data, ...hitPointPatch(sheet.data, life) } as unknown as Prisma.InputJsonValue } });
+}
+
+async function changeConditions(tx: Tx, participant: Encounter['participants'][number] | undefined, change: (conditions: string[]) => string[]) {
+  const before = (participant?.conditions ?? []) as string[];
+  const after = change(before);
+  if (participant && after.join() !== before.join()) await tx.combatParticipant.update({ where: { id: participant.id }, data: { conditions: after } });
+}
+
+function auditTurn(campaignId: string, actorId: string, encounter: Encounter) {
+  void recordAudit({ campaignId, actorId, action: 'COMBAT_TURN_ADVANCED', entityType: 'CombatEncounter', entityId: encounter.id, metadata: { round: encounter.round, turnOrder: encounter.turnIndex, name: encounter.participants.find((participant) => participant.turnOrder === encounter.turnIndex)?.name ?? null } }).catch(() => undefined);
+}
+
+function findWaiting(campaignId: string, userId: string) {
+  return prisma.combatParticipant.findFirst({
+    where: { initiative: 0, encounter: { campaignId, status: { not: 'ENDED' } }, sourceFile: { type: 'CHARACTER', authorId: userId, isTrashed: false } },
+    orderBy: { encounter: { status: 'desc' } },
+    include: { encounter: { select: { name: true } }, sourceFile: { select: { data: true } } }
+  });
 }
 
 export const combatService = {
@@ -161,6 +194,12 @@ export const combatService = {
       await tx.$queryRaw`SELECT "id" FROM "Campaign" WHERE "id" = ${campaignId} FOR NO KEY UPDATE`;
       const running = await tx.combatEncounter.findFirst({ where: { campaignId, status: 'IN_PROGRESS' }, select: { name: true } });
       if (running) throw new DomainError(`Encerre o combate “${running.name}” antes de começar outro.`, 409);
+      // O combate pode ter sido preparado dias antes: a vida é a da ficha de hoje.
+      for (const participant of encounter.participants) {
+        if (participant.sourceFile?.type !== 'CHARACTER') continue;
+        const { current, max } = hitPointsOf(sheetData((await lockSheet(tx, participant.sourceFile.id))?.data));
+        if (current !== null) await tx.combatParticipant.update({ where: { id: participant.id }, data: { currentHp: current, maxHp: max } });
+      }
       const turnIndex = firstCombatTurn(encounter.participants);
       if (turnIndex === null) throw new DomainError('Nenhum participante está de pé para começar o combate.');
       await tx.combatEncounter.update({ where: { id: encounterId }, data: { status: CombatEncounterStatus.IN_PROGRESS, round: 1, turnIndex, startedAt: new Date(), endedAt: null } });
@@ -169,15 +208,73 @@ export const combatService = {
     return updated;
   },
 
+  /** Sorteia a iniciativa de quem ainda não tem, com o teste do sistema da campanha. */
+  async rollMissing(campaignId: string, encounterId: string) {
+    await assertCampaignRole(campaignId, 'OWNER');
+    const { system } = await prisma.campaign.findUniqueOrThrow({ where: { id: campaignId }, select: { system: true } });
+    return changeEncounter(campaignId, encounterId, async (tx, encounter) => {
+      assertOpen(encounter);
+      const files = await tx.campaignFile.findMany({ where: { id: { in: encounter.participants.flatMap((item) => item.sourceFileId ?? []) } }, select: { id: true, data: true } });
+      const rolled = encounter.participants.map((participant) => {
+        if (participant.initiative !== 0) return participant;
+        const file = files.find((item) => item.id === participant.sourceFileId);
+        const expression = file ? initiativeRoll(system, sheetData(file.data)) : plus('1d20', participant.initiativeBonus);
+        return { ...participant, initiative: rollDice(expression, (sides) => randomInt(1, sides + 1))!.total };
+      });
+      for (const [index, participant] of rolled.entries()) {
+        if (participant.initiative !== encounter.participants[index]!.initiative) await tx.combatParticipant.update({ where: { id: participant.id }, data: { initiative: participant.initiative } });
+      }
+      await saveOrder(tx, encounter, rolled, { turnOrder: encounter.turnIndex, round: encounter.round });
+    });
+  },
+
+  /** Combate montado ou em andamento em que o personagem do jogador ainda não tem iniciativa. */
+  async waitingInitiative(campaignId: string, userId: string) {
+    const participant = await findWaiting(campaignId, userId);
+    return participant ? { combat: participant.encounter.name, name: participant.name } : null;
+  },
+
+  async rollOwnInitiative(campaignId: string) {
+    const access = await getCampaignAccess(campaignId);
+    const waiting = await findWaiting(campaignId, access.user.id);
+    if (!waiting?.sourceFile) throw new DomainError('Sua iniciativa já foi rolada, ou não há combate esperando por ela.', 409);
+    const { system } = await prisma.campaign.findUniqueOrThrow({ where: { id: campaignId }, select: { system: true } });
+    const data = sheetData(waiting.sourceFile.data);
+    const result = await rollService.roll(campaignId, { expression: initiativeRoll(system, data), label: `Iniciativa de ${waiting.name}` });
+    await changeEncounter(campaignId, waiting.encounterId, async (tx, encounter) => {
+      const { count } = await tx.combatParticipant.updateMany({ where: { id: waiting.id, initiative: 0 }, data: { initiative: result.total, initiativeBonus: initiativeBonus(system, data) } });
+      if (!count) return;
+      const participants = await tx.combatParticipant.findMany({ where: { encounterId: encounter.id } });
+      await saveOrder(tx, encounter, participants, { turnOrder: encounter.turnIndex, round: encounter.round });
+    });
+    return result;
+  },
+
+  /** O jogador encerra a própria vez sem esperar o Mestre clicar. */
+  async passOwnTurn(campaignId: string) {
+    const access = await getCampaignAccess(campaignId);
+    const running = await prisma.combatEncounter.findFirst({ where: { campaignId, status: 'IN_PROGRESS' }, select: { id: true } });
+    if (!running) throw new DomainError('Não há combate em andamento.', 409);
+    const updated = await changeEncounter(campaignId, running.id, async (tx, encounter) => {
+      const mine = encounter.participants.find((participant) => participant.turnOrder === encounter.turnIndex);
+      if (encounter.status !== 'IN_PROGRESS' || mine?.sourceFile?.type !== 'CHARACTER' || mine.sourceFile.authorId !== access.user.id) throw new DomainError('Ainda não é a sua vez.', 409);
+      const next = nextCombatTurn(encounter.participants, encounter.turnIndex, encounter.round);
+      await changeConditions(tx, mine, tickConditions);
+      await tx.combatEncounter.update({ where: { id: encounter.id }, data: { turnIndex: next.turnOrder, round: next.round } });
+    });
+    auditTurn(campaignId, access.user.id, updated);
+  },
+
   async advance(campaignId: string, encounterId: string) {
     const access = await assertCampaignRole(campaignId, 'OWNER');
     const updated = await changeEncounter(campaignId, encounterId, async (tx, encounter) => {
       if (encounter.status !== 'IN_PROGRESS') throw new DomainError('Inicie o combate antes de avançar o turno.', 409);
       const next = nextCombatTurn(encounter.participants, encounter.turnIndex, encounter.round);
       if (!next.hasActiveParticipant) throw new DomainError('Não há participantes de pé para avançar o turno.');
+      await changeConditions(tx, encounter.participants.find((participant) => participant.turnOrder === encounter.turnIndex), tickConditions);
       await tx.combatEncounter.update({ where: { id: encounterId }, data: { turnIndex: next.turnOrder, round: next.round } });
     });
-    void recordAudit({ campaignId, actorId: access.user.id, action: 'COMBAT_TURN_ADVANCED', entityType: 'CombatEncounter', entityId: encounterId, metadata: { round: updated.round, turnOrder: updated.turnIndex, name: updated.participants.find((participant) => participant.turnOrder === updated.turnIndex)?.name ?? null } }).catch(() => undefined);
+    auditTurn(campaignId, access.user.id, updated);
     return updated;
   },
 
@@ -187,6 +284,7 @@ export const combatService = {
       if (encounter.status !== 'IN_PROGRESS') throw new DomainError('Este combate não está em andamento.', 409);
       const previous = previousCombatTurn(encounter.participants, encounter.turnIndex, encounter.round);
       if (!previous) throw new DomainError('O combate já está no primeiro turno.', 409);
+      await changeConditions(tx, encounter.participants.find((participant) => participant.turnOrder === previous.turnOrder), untickConditions);
       await tx.combatEncounter.update({ where: { id: encounterId }, data: { turnIndex: previous.turnOrder, round: previous.round } });
     });
   },
@@ -239,20 +337,56 @@ export const combatService = {
     });
   },
 
+  /**
+   * Dano e cura em um ou vários alvos de uma vez. A vida do personagem muda também na ficha;
+   * a de uma ameaça não, porque a mesma ficha serve a vários inimigos.
+   */
+  async changeHitPoints(campaignId: string, encounterId: string, changes: HitPointChange[]) {
+    const access = await assertCampaignRole(campaignId, 'OWNER');
+    const undo: HitPointSnapshot[] = [];
+    const encounter = await changeEncounter(campaignId, encounterId, async (tx, current) => {
+      assertOpen(current);
+      for (const change of changes) {
+        const participant = current.participants.find((item) => item.id === change.participantId);
+        if (!participant) throw new DomainError('Participante não encontrado neste combate.', 404);
+        if (participant.currentHp === null) throw new DomainError(`${participant.name} está sem vida definida.`, 422);
+        const sheet = participant.sourceFile?.type === 'CHARACTER' ? await lockSheet(tx, participant.sourceFile.id) : null;
+        const before = { current: participant.currentHp, max: participant.maxHp, temp: sheet ? hitPointsOf(sheet.data).temp : 0 };
+        const after = damageVitals(before, Math.trunc(change.hitPointDelta));
+        undo.push({ participantId: participant.id, currentHp: before.current, temp: before.temp, isDefeated: participant.isDefeated });
+        await saveHitPoints(tx, participant, after, after.current! > 0 ? false : sheet ? participant.isDefeated : true);
+      }
+    });
+    for (const { participantId, hitPointDelta } of changes) {
+      const participant = encounter.participants.find((item) => item.id === participantId);
+      if (participant?.sourceFileId) void logHistory(participant.sourceFileId, 'combat_hp_changed', `HP alterado em ${hitPointDelta > 0 ? '+' : ''}${hitPointDelta}`, access.user.id).catch(() => undefined);
+      void recordAudit({ campaignId, actorId: access.user.id, action: 'COMBAT_HP_CHANGED', entityType: 'CombatParticipant', entityId: participantId, metadata: { encounterId, name: participant?.name ?? null, hitPointDelta, isDefeated: participant?.isDefeated ?? false } }).catch(() => undefined);
+    }
+    return { encounter, undo };
+  },
+
+  async restoreHitPoints(campaignId: string, encounterId: string, snapshots: HitPointSnapshot[]) {
+    await assertCampaignRole(campaignId, 'OWNER');
+    const encounter = await changeEncounter(campaignId, encounterId, async (tx, current) => {
+      assertOpen(current);
+      for (const { participantId, currentHp, temp, isDefeated } of snapshots) {
+        const participant = current.participants.find((item) => item.id === participantId);
+        if (participant) await saveHitPoints(tx, participant, { current: Math.min(currentHp, participant.maxHp ?? currentHp), max: participant.maxHp, temp }, isDefeated);
+      }
+    });
+    return { encounter, undo: [] as HitPointSnapshot[] };
+  },
+
   async updateParticipant(campaignId: string, encounterId: string, participantId: string, input: ParticipantPatch) {
     const access = await assertCampaignRole(campaignId, 'OWNER');
-    let sourceFileId: string | null = null;
     const updated = await changeEncounter(campaignId, encounterId, async (tx, encounter) => {
       assertOpen(encounter);
       const participant = encounter.participants.find((item) => item.id === participantId);
       if (!participant) throw new DomainError('Participante não encontrado neste combate.', 404);
-      sourceFileId = participant.sourceFileId;
-      const hitPoints = input.hitPointDelta === undefined ? undefined : applyHitPointDelta(participant.currentHp, participant.maxHp, Math.trunc(input.hitPointDelta));
       await tx.combatParticipant.update({
         where: { id: participantId },
         data: {
-          currentHp: hitPoints?.currentHp,
-          isDefeated: input.isDefeated ?? hitPoints?.isDefeated,
+          isDefeated: input.isDefeated,
           initiative: input.initiative,
           conditions: input.conditions === undefined ? undefined : normalizedConditions(input.conditions),
           isVisibleToPlayers: input.isVisibleToPlayers
@@ -264,8 +398,7 @@ export const combatService = {
       }
     });
     const participant = updated.participants.find((item) => item.id === participantId);
-    if (sourceFileId && input.hitPointDelta !== undefined) void logHistory(sourceFileId, 'combat_hp_changed', `HP alterado em ${input.hitPointDelta > 0 ? '+' : ''}${input.hitPointDelta}`, access.user.id).catch(() => undefined);
-    void recordAudit({ campaignId, actorId: access.user.id, action: input.hitPointDelta === undefined ? 'COMBAT_PARTICIPANT_UPDATED' : 'COMBAT_HP_CHANGED', entityType: 'CombatParticipant', entityId: participantId, metadata: { encounterId, name: participant?.name ?? null, hitPointDelta: input.hitPointDelta ?? null, isDefeated: participant?.isDefeated ?? false } }).catch(() => undefined);
+    void recordAudit({ campaignId, actorId: access.user.id, action: 'COMBAT_PARTICIPANT_UPDATED', entityType: 'CombatParticipant', entityId: participantId, metadata: { encounterId, name: participant?.name ?? null } }).catch(() => undefined);
     return updated;
   },
 
@@ -294,8 +427,10 @@ export const combatService = {
           initiative: participant.initiative,
           turnOrder: participant.turnOrder,
           isCurrentTurn: participant.turnOrder === encounter.turnIndex,
+          isDefeated: participant.isDefeated,
+          isOwn: participant.sourceFile?.type === 'CHARACTER' && participant.sourceFile.authorId === access.user.id,
           ownHp: isOwnCharacter ? { currentHp: participant.currentHp, maxHp: participant.maxHp } : null,
-          conditions: isOwnCharacter ? participant.conditions : []
+          conditions: (isOwnCharacter ? participant.conditions : []) as string[]
         };
       })
     };

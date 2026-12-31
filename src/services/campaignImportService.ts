@@ -168,7 +168,8 @@ export async function importCampaign(ownerId: string, input: unknown, options: {
       name: file.name,
       description: file.description,
       content: file.content,
-      data: remapCustomSystemData(file.data, { attributeIds, skillIds, classIds, raceIds }) as Prisma.InputJsonValue,
+      // Nos sistemas prontos, atributos e perícias são fixos: não há o que renumerar.
+      data: (document.campaign.system === 'CUSTOM' ? remapCustomSystemData(file.data, { attributeIds, skillIds, classIds, raceIds }) : file.data) as Prisma.InputJsonValue,
       authorId: file.authorId ?? ownerId,
       isFavorite: file.isFavorite,
       isArchived: file.isArchived,

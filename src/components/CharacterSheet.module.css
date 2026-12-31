@@ -8,7 +8,7 @@
 .tab:focus-visible { outline-offset: -2px; }
 .tabActive { box-shadow: inset 0 -2px var(--color-accent); color: var(--color-text); }
 .tabContent { display: grid; grid-template-columns: minmax(0, 1fr); gap: 13px; padding: 13px; }
-.identityGrid, .combatGrid, .selectRow, .vitalsGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 10px; }
+.identityGrid, .selectRow, .vitalsGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 10px; }
 .field { display: grid; min-width: 0; align-content: start; gap: 5px; }
 .field > span, .vitalCard > span { color: var(--color-text-muted); }
 .field input, .field select, .vitalCard input, .addRow input, .itemInput, .itemTextarea, .notes, .itemMetaRow input { width: 100%; min-width: 0; min-height: 34px; padding: 6px 10px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: transparent; }
@@ -28,11 +28,15 @@
 .vitalCard > div { display: flex; align-items: center; gap: 7px; }
 .vitalCard input { font-weight: 600; }
 .vitalCard b { color: var(--color-text-muted); }
-.skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 0 16px; }
-.skillRow { display: flex; min-height: 34px; align-items: center; gap: 9px; border-bottom: 1px solid var(--color-border); color: var(--color-text-muted); cursor: pointer; }
+.skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 0 20px; }
+.skillRow { display: flex; min-height: 42px; align-items: center; gap: 8px; border-bottom: 1px solid var(--color-border); color: var(--color-text-muted); }
+.skillRow > span { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.skillRow select, .skillRow input[type='number'] { min-height: 30px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background-color: var(--color-surface); color: var(--color-text-muted); }
+.skillRow input[type='number'] { width: 58px; text-align: center; }
+.skillRow button { min-width: 44px; }
 .skillRow:hover, .skillRowChecked { color: var(--color-text); }
 .skillRowChecked { font-weight: 600; }
-.skillRow small { margin-left: auto; color: var(--color-text-muted); font-size: var(--font-size-caption); }
+.skillRow small { color: var(--color-text-muted); font-size: var(--font-size-caption); }
 .addRow { display: flex; gap: 8px; }
 .addRow button { min-height: 34px; }
 .itemList { display: grid; }
@@ -48,4 +52,18 @@
 .itemActions button:hover:not(:disabled) { background: var(--color-surface-hover); color: var(--color-text); }
 .itemActions button:disabled { opacity: .35; cursor: default; }
 .notes { min-height: 180px; padding: 10px; line-height: 1.6; resize: vertical; }
-@media (max-width: 760px) { .tab, .skillRow { min-height: 44px; } .field input, .field select, .vitalCard input, .addRow input, .addRow button { min-height: 42px; } .itemCard { flex-direction: column; } .itemEditor { width: 100%; } .itemActions button { width: 42px; height: 40px; } }
+.saves { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; border: 0; }
+.saves legend { margin-bottom: 6px; color: var(--color-text-muted); }
+.saves label { display: flex; min-height: 26px; align-items: center; gap: 7px; cursor: pointer; }
+.attack { display: grid; min-width: 0; flex: 1; grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr)); gap: 8px; }
+.attack label { display: grid; gap: 4px; color: var(--color-text-muted); }
+.attack input, .attack select, .itemMetaRow select { width: 100%; min-width: 0; min-height: 34px; padding: 5px 9px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: transparent; color: var(--color-text); }
+.attack select, .itemMetaRow select { background-color: var(--color-surface-hover); }
+.itemMetaRow select { width: auto; min-height: 30px; }
+.slots summary { color: var(--color-text-muted); cursor: pointer; }
+.slots > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 9px; }
+.slots label { display: flex; align-items: center; gap: 5px; color: var(--color-text-muted); }
+.slots input { width: 52px; min-height: 32px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: transparent; color: var(--color-text); text-align: center; }
+@media (max-width: 760px) { .tab, .skillRow { min-height: 48px; } .skillRow select, .skillRow input[type='number'], .attack input, .attack select, .slots input { min-height: 42px; } .itemMetaRow { flex-wrap: wrap; } .field input, .field select, .vitalCard input, .addRow input, .addRow button { min-height: 42px; } .itemCard { flex-direction: column; } .itemEditor { width: 100%; } .itemActions button { width: 42px; height: 40px; } }
+
+.hint { color: var(--color-text-muted); }

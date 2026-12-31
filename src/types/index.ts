@@ -232,6 +232,38 @@ export interface CombatEncounter {
   participants: CombatParticipant[];
 }
 
+export interface TableRoll {
+  id: string;
+  createdAt: string;
+  by: string;
+  byId: string | null;
+  label: string | null;
+  expression: string;
+  dice: { sides: number; value: number; kept: boolean }[];
+  modifier: number;
+  total: number;
+  natural: number | null;
+  /** Só o Mestre e quem rolou veem. */
+  secret: boolean;
+}
+
+/** Resposta da consulta periódica da mesa. O Mestre recebe os carimbos; o jogador, o que é dele. */
+export interface TablePulse {
+  rolls: TableRoll[];
+  inCombat: boolean;
+  combatStamp?: string;
+  sheetStamp?: string;
+  encounter?: PlayerCombatView | null;
+  waitingInitiative?: { combat: string; name: string } | null;
+  sheet?: { [Key in 'vitals' | 'abilities' | 'slots' | 'deathSaves']: SheetData[Key] | null } | null;
+  discoveries?: string | null;
+}
+
+export type PartyMember = Pick<CampaignFile, 'id' | 'name'> & { data: SheetData };
+
+/** Vida antes do último golpe, para desfazer. */
+export type HitPointSnapshot = { participantId: string; currentHp: number; temp: number; isDefeated: boolean };
+
 export interface PlayerCombatView {
   id: string;
   name: string;
@@ -243,6 +275,8 @@ export interface PlayerCombatView {
     initiative: number;
     turnOrder: number;
     isCurrentTurn: boolean;
+    isDefeated: boolean;
+    isOwn: boolean;
     ownHp: { currentHp: number | null; maxHp: number | null } | null;
     conditions: string[];
   }>;
@@ -366,11 +400,31 @@ export interface SheetAbilityItem {
   name: string;
   description?: string;
   uses?: number;
+  usesMax?: number;
+  /** Quando os usos voltam. Sem valor: no descanso longo. */
+  recharge?: 'short' | 'long';
+}
+
+export interface SheetAttackItem {
+  id: string;
+  name: string;
+  bonus?: number;
+  /** Perícia do teste, no Ordem Paranormal. */
+  test?: string;
+  damage?: string;
+  notes?: string;
 }
 
 export interface SheetData {
   attributes?: Record<string, number>;
   skills?: Record<string, boolean>;
+  /** D&D: 1 proficiente, 2 especialista. Ordem: 5, 10 ou 15. Sistema próprio: bônus livre. */
+  training?: Record<string, number>;
+  saves?: Record<string, boolean>;
+  attacks?: SheetAttackItem[];
+  /** Espaços de magia por círculo. */
+  slots?: Record<string, { used: number; max: number }>;
+  deathSaves?: { success: number; failure: number };
   classId?: string;
   raceId?: string;
   level?: number;
@@ -378,7 +432,8 @@ export interface SheetData {
   concept?: string;
   playerName?: string;
   pronouns?: string;
-  vitals?: { current?: number; max?: number; secondaryCurrent?: number; secondaryMax?: number };
+  /** `secondaryCurrent` é o esforço e `secondaryMax` a sanidade atual, no Ordem Paranormal. */
+  vitals?: { current?: number; max?: number; temp?: number; secondaryCurrent?: number; peMax?: number; secondaryMax?: number; sanMax?: number };
   combat?: { defense?: number; initiative?: number; movement?: number; proficiency?: number };
   inventory?: SheetInventoryItem[];
   abilities?: SheetAbilityItem[];

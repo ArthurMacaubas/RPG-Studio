@@ -16,7 +16,7 @@ import styles from './page.module.css';
 export default async function CampaignDashboardPage({ params }: { params: { id: string } }) {
   const access = await getPageAccess(params.id);
   if (access.role === 'PLAYER') redirect(`/campaigns/${params.id}/jogador`);
-  const { fileCount, clueCount, recent, session, encounter, hypotheses, players, unlinked, hiddenClues, health } = await campaignDashboardService.get(params.id);
+  const { fileCount, clueCount, recent, last, party, session, encounter, hypotheses, players, unlinked, hiddenClues, health } = await campaignDashboardService.get(params.id);
   const base = `/campaigns/${params.id}`;
   const warnings = [
     { label: plural(unlinked, 'arquivo sem ligação', 'arquivos sem ligação'), count: unlinked, href: `${base}/arquivos?ligacao=nenhuma` },
@@ -44,6 +44,12 @@ export default async function CampaignDashboardPage({ params }: { params: { id: 
             ) : <p className={styles.empty}>Nenhuma sessão planejada. <Link href={`${base}/sessoes?nova=1` as never}>Planejar a próxima</Link></p>}
           </section>
 
+          {last && (last.summary || last.pending.length > 0) && <section className={styles.box} aria-labelledby="last-title">
+            <h2 id="last-title">Onde paramos <Link href={`${base}/sessoes?plano=${last.id}` as never}>{last.name}</Link></h2>
+            {last.summary && <p className={styles.recap}>{last.summary}</p>}
+            {last.pending.length > 0 && <p className={styles.empty}>Ficou pendente: {last.pending.slice(0, 6).join('; ')}{last.pending.length > 6 && ` e mais ${last.pending.length - 6}`}</p>}
+          </section>}
+
           <section className={styles.box} aria-labelledby="recent-title">
             <h2 id="recent-title">Alterações recentes <Link href={`${base}/arquivos` as never}>Ver a Biblioteca</Link></h2>
             {recent.length === 0
@@ -70,6 +76,11 @@ export default async function CampaignDashboardPage({ params }: { params: { id: 
             {warnings.map((item) => <Link key={item.href} className={styles.row} href={item.href as never}>{item.label}<b className={styles.warn}>Ver</b></Link>)}
             <CampaignHealthWidget campaignId={params.id} health={health} />
           </section>
+
+          {party.length > 0 && <section className={styles.box} aria-labelledby="party-title">
+            <h2 id="party-title">Grupo <Link href={`${base}/arquivos?tipo=CHARACTER` as never}>Ver as fichas</Link></h2>
+            {party.map(({ id, name, life }) => <Link key={id} className={styles.row} href={`${base}/arquivos/${id}` as never}>{name}<b className={life.current === null ? '' : life.current === 0 ? styles.bad : life.max && life.current / life.max <= 0.5 ? styles.warn : styles.good}>{life.current === null ? 'vida não definida' : `${life.current}${life.max === null ? '' : `/${life.max}`} de vida`}</b></Link>)}
+          </section>}
 
           <section className={styles.box} aria-labelledby="hypotheses-title">
             <h2 id="hypotheses-title">Hipóteses abertas <Link href={`${base}/investigacao` as never}>Abrir o quadro</Link></h2>

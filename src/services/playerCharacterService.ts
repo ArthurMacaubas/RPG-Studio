@@ -7,6 +7,7 @@ import { logEdit } from '@/services/historyService';
 import { publicText } from '@/lib/textSections';
 import { withAttachments } from '@/services/attachmentService';
 import { DomainError } from '@/lib/apiErrors';
+import { changeSheet } from '@/services/sheetService';
 
 export class PlayerCharacterError extends DomainError {}
 
@@ -41,15 +42,18 @@ export const playerCharacterService = {
     return file ? (await withAttachments([{ ...file, content: publicText(file.content) }]))[0] : null;
   },
 
-  async updateMine(fileId: string, data: SheetData) {
+  async updateMine(fileId: string, patch: Record<string, unknown>) {
     const existing = await prisma.campaignFile.findUnique({ where: { id: fileId }, select: { id: true, campaignId: true, type: true, authorId: true } });
     if (!existing || existing.type !== 'CHARACTER') throw new PlayerCharacterError('Ficha não encontrada.', 404);
     const access = await getCampaignAccess(existing.campaignId);
     if (access.role !== 'PLAYER' || existing.authorId !== access.user.id) throw new PlayerCharacterError('Você só pode editar a própria ficha.', 403);
-    const file = await prisma.campaignFile.update({ where: { id: fileId }, data: { data: data as Prisma.InputJsonValue }, include: characterInclude });
+    // O nome na ficha é o nome do personagem em todo lugar: combate, biblioteca e quadro.
+    const name = typeof patch.concept === 'string' ? patch.concept.trim().slice(0, 160) : '';
+    const { data } = await changeSheet(fileId, () => patch, () => name ? { name } : {});
+    if (name) await prisma.combatParticipant.updateMany({ where: { sourceFileId: fileId, encounter: { status: { not: 'ENDED' } } }, data: { name } });
     const isNewEdit = await logEdit(fileId, 'Ficha atualizada pelo jogador', access.user.id);
     if (isNewEdit) void recordAudit({ campaignId: existing.campaignId, actorId: access.user.id, action: 'PLAYER_CHARACTER_UPDATED', entityType: 'CampaignFile', entityId: fileId }).catch(() => undefined);
-    return { ...file, content: publicText(file.content) };
+    return { data };
   },
 
   async create(campaignId: string, name: string) {
