@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { assertCampaignAccess, assertFileAccess, getCampaignAccess } from '@/lib/access';
+import { fileRefSelect } from '@/lib/fileSelects';
 
 export interface CreateFavoriteFolderInput {
   campaignId: string;
@@ -15,7 +16,7 @@ export const favoriteFolderService = {
     return prisma.favoriteFolder.findMany({
       where: { campaignId },
       orderBy: { order: 'asc' },
-      include: { entries: { include: { file: true }, orderBy: { order: 'asc' } } }
+      include: { entries: { where: { file: { isTrashed: false } }, include: { file: { select: fileRefSelect } }, orderBy: { order: 'asc' } } }
     });
   },
 
@@ -99,7 +100,6 @@ export const favoriteFolderService = {
     const folder = await prisma.favoriteFolder.findUnique({ where: { id: folderId }, select: { campaignId: true } });
     if (!folder) throw Object.assign(new Error('Pasta favorita não encontrada.'), { status: 404 });
     await assertCampaignAccess(folder.campaignId, { write: true });
-    await Promise.all(fileIdsInOrder.map((fileId) => assertFileAccess(fileId, { write: true })));
     return prisma.$transaction(
       fileIdsInOrder.map((fileId, order) =>
         prisma.favoriteEntry.update({

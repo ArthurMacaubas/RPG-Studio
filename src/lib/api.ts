@@ -677,6 +677,9 @@ export const playerModeApi = {
   setFileVisibility(fileId: string, isVisible: boolean) {
     return request(`/api/files/${fileId}/visibility`, { method: 'POST', body: JSON.stringify({ isVisible }) });
   },
+  setFilesVisibility(campaignId: string, fileIds: string[], isVisible: boolean) {
+    return request<{ count: number }>(`/api/campaigns/${campaignId}/player-mode/visibility`, { method: 'PUT', body: JSON.stringify({ fileIds, isVisible }) });
+  },
   getAuthenticated(campaignId: string) {
     return request<PublicCampaignData>(`/api/campaigns/${campaignId}/player-view`);
   },

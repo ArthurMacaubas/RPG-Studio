@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { assertCampaignAccess, assertOwnedCampaignForWrite, getCampaignAccess } from '@/lib/access';
 import { requireUser } from '@/lib/auth';
+import { fileRefSelect } from '@/lib/fileSelects';
 import type { SystemType } from '@/types';
 
 export interface CreateCampaignInput {
@@ -61,7 +62,7 @@ export const campaignService = {
           favoriteFolders: {
             where: { id: { in: [] } },
             orderBy: { order: 'asc' },
-            include: { entries: { include: { file: true }, orderBy: { order: 'asc' } } }
+            include: { entries: { where: { file: { isTrashed: false } }, include: { file: { select: fileRefSelect } }, orderBy: { order: 'asc' } } }
           }
         }
       });
@@ -76,7 +77,7 @@ export const campaignService = {
         races: true,
         favoriteFolders: {
           orderBy: { order: 'asc' },
-          include: { entries: { include: { file: true }, orderBy: { order: 'asc' } } }
+          include: { entries: { where: { file: { isTrashed: false } }, include: { file: { select: fileRefSelect } }, orderBy: { order: 'asc' } } }
         }
       }
     });

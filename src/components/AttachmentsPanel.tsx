@@ -52,7 +52,7 @@ export function AttachmentsPanel({ fileId, attachments, onChanged }: Attachments
       onChanged();
       toast({ tone: 'success', title: 'Imagem enviada', message: 'A imagem já pode ser visualizada na ficha.' });
     } catch (error) {
-      toast({ tone: 'error', title: 'Falha no upload', message: error instanceof Error ? error.message : 'Use uma imagem de até 5 MB.' });
+      toast({ tone: 'error', title: 'Falha no upload', message: error instanceof Error ? error.message : 'Use uma imagem de até 4 MB.' });
     } finally {
       setUploading(false);
     }

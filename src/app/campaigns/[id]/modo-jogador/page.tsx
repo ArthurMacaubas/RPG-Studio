@@ -89,14 +89,13 @@ export default function PlayerModePage({ params }: { params: { id: string } }) {
     const previous = files;
     setFiles((current) => current.map((file) => targetIds.includes(file.id) ? { ...file, isVisible: visible } : file));
     try {
-      await Promise.all(targetIds.map((fileId) => playerModeApi.setFileVisibility(fileId, visible)));
+      await playerModeApi.setFilesVisibility(campaignId, targetIds, visible);
       await refreshFiles();
       toast({ tone: 'success', title: visible ? 'Conteúdo publicado' : 'Conteúdo ocultado', message: `${targetIds.length} arquivo(s) atualizado(s).` });
     } catch (error) {
-      // Parte dos arquivos pode ter sido salva: mostra o estado real em vez de desfazer na tela.
       setFiles(previous);
       await refreshFiles();
-      toast({ tone: 'error', title: 'Nem todos os arquivos foram atualizados', message: error instanceof Error ? error.message : 'Confira a lista e tente novamente.' });
+      toast({ tone: 'error', title: 'Os arquivos não foram atualizados', message: error instanceof Error ? error.message : 'Confira a lista e tente novamente.' });
     }
   }
 

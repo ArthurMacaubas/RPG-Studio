@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { assertCampaignAccess, getCampaignAccess } from '@/lib/access';
+import { fileRefSelect } from '@/lib/fileSelects';
 import { visibleRelationshipAudiences, type RelationshipViewer } from '@/lib/relationshipVisibility';
 import { logHistory } from './historyService';
 import type { RelationshipImportance, RelationshipKind, RelationshipVisibility } from '@/types';
@@ -74,7 +75,7 @@ async function resolveType(campaignId: string, input: Pick<CreateRelationshipInp
 }
 
 function relationshipInclude() {
-  return { from: true, to: true, type: true };
+  return { from: { select: fileRefSelect }, to: { select: fileRefSelect }, type: true } satisfies Prisma.RelationshipInclude;
 }
 
 function relationshipNotFound() {

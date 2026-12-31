@@ -137,7 +137,7 @@ export interface FavoriteEntry {
   folderId: string;
   fileId: string;
   order: number;
-  file?: CampaignFile;
+  file?: Pick<CampaignFile, 'id' | 'campaignId' | 'name' | 'type' | 'isArchived' | 'isTrashed'>;
 }
 
 export interface CampaignFile {

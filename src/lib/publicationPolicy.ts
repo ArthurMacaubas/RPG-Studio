@@ -24,8 +24,7 @@ const publishedFileSelect = {
   trashedAt: true,
   createdAt: true,
   updatedAt: true,
-  tags: { select: { tag: { select: { id: true, campaignId: true, name: true, color: true, icon: true, description: true } } } },
-  attachments: { select: { id: true, fileId: true, url: true, label: true, mimeType: true, createdAt: true } }
+  tags: { select: { tag: { select: { id: true, campaignId: true, name: true, color: true, icon: true, description: true } } } }
 } satisfies Prisma.CampaignFileSelect;
 
 export const publicationSelect = {

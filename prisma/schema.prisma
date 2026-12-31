@@ -263,6 +263,7 @@ model CampaignFile {
   @@unique([campaignId, id], name: "CampaignFile_campaignId_id_key")
   @@index([campaignId, type])
   @@index([campaignId, isTrashed])
+  @@index([campaignId, isTrashed, isArchived, updatedAt])
 }
 
 model Attachment {
@@ -298,6 +299,7 @@ model FileHistoryEntry {
   createdAt DateTime     @default(now())
 
   @@index([fileId])
+  @@index([fileId, createdAt])
 }
 
 // ---------- Tags ----------
@@ -323,6 +325,7 @@ model FileTag {
   tag    Tag          @relation(fields: [tagId], references: [id], onDelete: Cascade)
 
   @@id([fileId, tagId])
+  @@index([tagId])
 }
 
 // ---------- Official relationships between any two files ----------
@@ -396,6 +399,7 @@ model FavoriteEntry {
   order    Int            @default(0)
 
   @@unique([folderId, fileId])
+  @@index([fileId])
 }
 
 // ---------- Sessions ----------
@@ -430,6 +434,7 @@ model SessionFile {
   file      CampaignFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
 
   @@id([sessionId, fileId])
+  @@index([fileId])
 }
 
 // ---------- Combat ----------
@@ -497,6 +502,7 @@ model TimelineEvent {
 
   @@index([campaignId])
   @@index([campaignId, isPublished])
+  @@index([fileId])
 }
 
 model CampaignBriefing {

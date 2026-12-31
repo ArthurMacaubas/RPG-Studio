@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { assertCampaignRole } from '@/lib/access';
+import { keepAlive } from '@/lib/background';
 
 export type AuditInput = {
   campaignId?: string;
@@ -12,7 +13,7 @@ export type AuditInput = {
 };
 
 export function recordAudit(input: AuditInput) {
-  return prisma.auditEvent.create({
+  return keepAlive(Promise.resolve(prisma.auditEvent.create({
     data: {
       campaignId: input.campaignId,
       actorId: input.actorId,
@@ -21,7 +22,7 @@ export function recordAudit(input: AuditInput) {
       entityId: input.entityId,
       metadata: (input.metadata ?? {}) as Prisma.InputJsonValue
     }
-  });
+  })));
 }
 
 export const auditService = {

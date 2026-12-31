@@ -18,25 +18,9 @@ export default async function CampaignLayout({
 
   if (!campaign) notFound();
 
-  const favoriteFolders = campaign.favoriteFolders.map((folder) => ({
-    ...folder,
-    entries: folder.entries.map((entry) => ({
-      ...entry,
-      file: entry.file
-        ? {
-            ...entry.file,
-            data: (entry.file.data ?? {}) as Record<string, unknown>,
-            trashedAt: entry.file.trashedAt?.toISOString() ?? null,
-            createdAt: entry.file.createdAt.toISOString(),
-            updatedAt: entry.file.updatedAt.toISOString()
-          }
-        : undefined
-    }))
-  }));
-
   return (
     <div className={styles.shell}>
-      <Sidebar campaignId={campaign.id} campaignName={campaign.name} role={access.role} favoriteFolders={favoriteFolders} />
+      <Sidebar campaignId={campaign.id} campaignName={campaign.name} role={access.role} favoriteFolders={campaign.favoriteFolders} />
       <div className={styles.content}>
         <CampaignHeader campaignId={campaign.id} campaignName={campaign.name} role={access.role} />
         <div className={styles.workspace}>

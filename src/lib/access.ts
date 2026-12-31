@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { requireUser, type PublicUser } from '@/lib/auth';
+import { oncePerRequest } from '@/lib/requestCache';
 
 export type CampaignRole = 'OWNER' | 'PLAYER';
 
@@ -25,20 +26,24 @@ export type CampaignAccess = {
 
 type AccessOptions = { write?: boolean };
 
+const findCampaign = oncePerRequest((campaignId: string) => prisma.campaign.findUnique({
+  where: { id: campaignId },
+  select: { id: true, ownerId: true, isArchived: true }
+}));
+
+const findMembership = oncePerRequest((campaignId: string, userId: string) => prisma.campaignMember.findUnique({
+  where: { campaignId_userId: { campaignId, userId } },
+  select: { role: true }
+}));
+
 export async function getCampaignAccess(campaignId: string, options: AccessOptions = {}): Promise<CampaignAccess> {
   const user = await requireUser();
-  const campaign = await prisma.campaign.findUnique({
-    where: { id: campaignId },
-    select: { id: true, ownerId: true, isArchived: true }
-  });
+  const campaign = await findCampaign(campaignId);
   if (!campaign) throw new AccessDeniedError('Campanha não encontrada.', 404);
 
   if (campaign.ownerId === user.id) return { campaign, role: 'OWNER', user };
 
-  const membership = await prisma.campaignMember.findUnique({
-    where: { campaignId_userId: { campaignId, userId: user.id } },
-    select: { role: true }
-  });
+  const membership = await findMembership(campaignId, user.id);
   if (!membership) throw new AccessDeniedError();
   if (options.write) throw new AccessDeniedError('Jogadores têm acesso somente de leitura.', 403);
   return { campaign, role: 'PLAYER', user };
@@ -60,7 +65,7 @@ export async function assertFileAccess(
 ) {
   const file = await prisma.campaignFile.findUnique({
     where: { id: fileId },
-        select: { id: true, campaignId: true, isTrashed: true, restrictToGrants: true }
+    select: { id: true, campaignId: true, isTrashed: true, restrictToGrants: true }
   });
   if (!file) throw new AccessDeniedError('Arquivo não encontrado.', 404);
   if (options.campaignId && file.campaignId !== options.campaignId) {

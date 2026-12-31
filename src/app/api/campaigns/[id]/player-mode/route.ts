@@ -7,8 +7,7 @@ const schema = z.object({ isEnabled: z.boolean() });
 
 export async function GET(_req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const config = await playerModeService.getOrCreateConfig(params.id);
-    const visibility = await playerModeService.listVisibility(params.id);
+    const [config, visibility] = await Promise.all([playerModeService.getOrCreateConfig(params.id), playerModeService.listVisibility(params.id)]);
     return NextResponse.json({ config, files: visibility });
   } catch (error) {
     return apiErrorResponse(error, 'Não foi possível concluir a operação.');

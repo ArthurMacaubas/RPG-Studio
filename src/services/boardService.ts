@@ -1,6 +1,8 @@
 import { prisma } from '@/lib/prisma';
 import { assertCampaignAccess, getCampaignAccess } from '@/lib/access';
-import { getViewerContext, publishedFileWhere, publicationSelect } from '@/lib/publicationPolicy';
+import { fileSummarySelect } from '@/lib/fileSelects';
+import { getViewerContext, publishedFileWhere, publicationSelect, type ViewerContext } from '@/lib/publicationPolicy';
+import { withAttachments } from '@/services/attachmentService';
 
 export class BoardIntegrityError extends Error {
   status: number;
@@ -13,7 +15,7 @@ export class BoardIntegrityError extends Error {
 }
 
 async function getNode(id: string) {
-  const node = await prisma.boardNode.findUnique({ where: { id }, include: { file: true } });
+  const node = await prisma.boardNode.findUnique({ where: { id }, select: { id: true, campaignId: true } });
   if (!node) throw new BoardIntegrityError('Nó do quadro não encontrado.', 404);
   return node;
 }
@@ -25,14 +27,29 @@ async function assertFileBelongsToCampaign(campaignId: string, fileId: string) {
   return file;
 }
 
+// O Mestre abre o arquivo completo sob demanda; o jogador lê o conteúdo no próprio quadro.
+function listOwnerNodes(campaignId: string) {
+  return prisma.boardNode.findMany({
+    where: { campaignId },
+    select: { id: true, campaignId: true, fileId: true, x: true, y: true, file: { select: fileSummarySelect } },
+    orderBy: { id: 'asc' }
+  });
+}
+
+async function listPublishedNodes(viewer: ViewerContext) {
+  const nodes = await prisma.boardNode.findMany({
+    where: { campaignId: viewer.campaignId, file: publishedFileWhere(viewer) },
+    select: { id: true, campaignId: true, fileId: true, x: true, y: true, file: { select: publicationSelect.file } },
+    orderBy: { id: 'asc' }
+  });
+  const files = new Map((await withAttachments(nodes.map((node) => node.file))).map((file) => [file.id, file]));
+  return nodes.map((node) => ({ ...node, file: files.get(node.fileId) ?? node.file }));
+}
+
 export const boardService = {
   async get(campaignId: string) {
     const viewer = await getViewerContext(campaignId, { requirePlayerMode: true });
-    const nodes = await prisma.boardNode.findMany({
-      where: { campaignId, file: publishedFileWhere(viewer) },
-      select: { id: true, campaignId: true, fileId: true, x: true, y: true, file: { select: publicationSelect.file } },
-      orderBy: { id: 'asc' }
-    });
+    const nodes = await (viewer.kind === 'OWNER' ? listOwnerNodes(campaignId) : listPublishedNodes(viewer));
     const nodeIds = nodes.map((node) => node.id);
     const edges = nodeIds.length === 0 ? [] : await prisma.boardEdge.findMany({ where: { campaignId, fromNodeId: { in: nodeIds }, toNodeId: { in: nodeIds } }, orderBy: { id: 'asc' } });
     return { nodes, edges };
@@ -45,7 +62,7 @@ export const boardService = {
       where: { fileId },
       update: { x, y },
       create: { campaignId, fileId, x, y },
-      include: { file: true }
+      include: { file: { select: fileSummarySelect } }
     });
   },
 
